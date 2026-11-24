@@ -8,5 +8,5 @@ if not defined GODOT (set "GODOT=godot" & set "GODOTC=godot_console") else set "
 where "%GODOT%" >nul 2>&1 || if not exist "%GODOT%" (echo Godot 4.7 not found. Put it in ..\Godot or install it with:  winget install GodotEngine.GodotEngine & pause & exit /b 1)
 if not exist "%GODOTC%" set "GODOTC=%GODOT%"
 echo Preparing the game (new scripts, characters and images)...
-"%GODOTC%" --headless --path . --import >nul 2>&1
-start "" "%GODOT%" --path .
+"%GODOTC%" --headless --path "%~dp0." --import >nul 2>&1
+start "" "%GODOT%" --path "%~dp0."
