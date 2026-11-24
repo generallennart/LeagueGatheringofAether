@@ -16,7 +16,7 @@ const VARS := [
 	"t_mr", "t_mana", "t_max_mana", "t_champion", "t_minion", "t_structure", "t_ranged", "t_level", "t_bonus_hp", "t_ms",
 	"dmg", "dtype", "crit_hit", "is_attack", "is_ability", "is_dot", "is_aoe", "slot", "amount",
 	"in_combat", "combat_time", "since_hit", "since_combat", "gold", "kills", "deaths", "assists", "energy", "legendaries", "moving",
-	"cc", "t_self", "at_base", "t_summon", "dmg_raw", "shield", "t_shield", "t_ward", "bond", "t_bond",
+	"cc", "t_self", "at_base", "t_summon", "dmg_raw", "shield", "t_shield", "t_ward", "bond", "t_bond", "echo",
 ]
 const DAMAGE_TYPES := ["physical", "magic", "true"]
 
@@ -423,6 +423,7 @@ static func _values(ctx: Dictionary) -> Array:
 	vals[72] = 1.0 if tv and t.is_ward else 0.0
 	vals[73] = c.bond if cv else 0.0
 	vals[74] = t.bond if tv else 0.0
+	vals[75] = 1.0 if ctx.get("echo", false) else 0.0
 	return vals
 
 
@@ -515,7 +516,7 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			var c := _caster(ctx)
 			var t = ctx.get("target")
 			if c and is_instance_valid(t) and t is Unit and not t.dead:
-				var ex := {"crit_hit": bool(ctx.get("crit_hit", false)), "onhit": true, "exclude": str(ctx.get("trigger_key", ""))}
+				var ex := {"crit_hit": bool(ctx.get("crit_hit", false)), "onhit": true, "echo": true, "exclude": str(ctx.get("trigger_key", ""))}
 				c.trigger(str(e.get("event", "attack")), t, null, ex)
 		"stun", "root", "silence":
 			var u := _unit(e, ctx)

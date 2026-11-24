@@ -151,6 +151,7 @@ dashes, delays and repeats contain their own effect lists. Any effect may also h
 | `t_summon` | 1 if the target is a summon (turrets, wards, pets...) |
 | `t_ward` | 1 if the target is a ward |
 | `bond`, `t_bond` | your / the target's Bond of Life (in HP, so `bond >= max_hp` means 100%) |
+| `echo` | 1 inside triggers re-run by `fire_event` (not a real attack). Use `"if": "not echo"` on "next attack" buffs so an extra on-hit doesn't use them up |
 
 Functions: `has('id')` (you have a status/mark with that id or type), `t_has('id')` (target has it, from
 you - or any status of that type like `'stun'`), `t_has_any('id')`, `stacks('id')`, `t_stacks('id')`,

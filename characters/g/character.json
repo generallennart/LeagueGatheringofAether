@@ -55,7 +55,7 @@
             "hit_vfx": "claw_red",
             "on_hit": [{"type": "slow", "amount": 0.2, "duration": 1}]
           },
-          "triggers": [{"on": "attack", "consume": true, "effects": []}]},
+          "triggers": [{"on": "attack", "if": "not echo", "consume": true, "effects": []}]},
         {"type": "text", "text": "Cleave", "at": "self", "color": "#ff6b6b", "size": 20}
       ],
       "empowered": {
@@ -73,7 +73,7 @@
                 {"type": "knockback", "distance": 1, "duration": 0.5}
               ]
             },
-            "triggers": [{"on": "attack", "consume": true, "effects": [
+            "triggers": [{"on": "attack", "if": "not echo", "consume": true, "effects": [
               {"type": "dash", "to": "target", "speed": 1800}
             ]}]},
           {"type": "text", "text": "Cleave!", "at": "self", "color": "#ffb833", "size": 22}
@@ -95,7 +95,7 @@
             "add": {"move_speed_bonus": "[0.2, 0.3, 0.4, 0.5, 0.6][rank - 1] + 0.0005 * ap"}},
           {"type": "buff", "target": "self", "id": "g_w_frenzy", "duration": 10,
             "add": {"bonus_attack_speed": "[0.4, 0.5, 0.6, 0.7, 0.8][rank - 1] + 0.002 * ap"},
-            "triggers": [{"on": "attack", "charges": 3, "effects": []}]},
+            "triggers": [{"on": "attack", "if": "not echo", "charges": 3, "effects": []}]},
           {"type": "text", "text": "Resolve", "at": "self", "color": "#ff6b6b", "size": 20}
         ]}
       ],
@@ -111,7 +111,7 @@
               "add": {"move_speed_bonus": "[0.2, 0.3, 0.4, 0.5, 0.6][rank - 1] + 0.0005 * ap + 0.002 * counter('learning')"}},
             {"type": "buff", "target": "self", "id": "g_w_frenzy", "duration": 10,
               "add": {"bonus_attack_speed": "[0.4, 0.5, 0.6, 0.7, 0.8][rank - 1] + 0.002 * ap + 0.006 * counter('learning')"},
-              "triggers": [{"on": "attack", "charges": 6, "effects": []}]},
+              "triggers": [{"on": "attack", "if": "not echo", "charges": 6, "effects": []}]},
             {"type": "text", "text": "Resolve!", "at": "self", "color": "#ffb833", "size": 22}
           ]}
         ]

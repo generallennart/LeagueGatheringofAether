@@ -828,7 +828,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: slot = "i%d" % (k.keycode - KEY_1)
 		if slot != "":
 			if k.pressed and k.alt_pressed and not slot.begins_with("i"):
-				send_command("empower", [slot])
+				# Alt empowers when it can, otherwise it still levels the ability up (as it did before).
+				var me := local_champion
+				send_command("empower" if is_instance_valid(me) and me.can_empower(slot) else "rank_up", [slot])
 				return
 			if k.pressed and k.ctrl_pressed and not slot.begins_with("i"):
 				send_command("rank_up", [slot])
