@@ -82,13 +82,15 @@
     },
     "w": {
       "name": "Iron Resolve",
-      "description": "G. instantly gains a 50/75/100/125/150 (+5% bonus HP, +200% AP) shield for 4/4.5/5/5.5/6s and plants himself for 0.5s (he can't move or act). Then he gains 20/30/40/50/60% (+5% per 100 AP) move speed for 4/4.5/5/5.5/6s and 40/50/60/70/80% (+20% per 100 AP) attack speed for his next 3 attacks within 10s.",
+      "description": "G. instantly gains a 50/75/100/125/150 (+5% bonus HP, +200% AP) shield for 4/4.5/5/5.5/6s and plants himself for 0.5s (he can't move, attack or cast, but can still Flash). Then he gains 20/30/40/50/60% (+5% per 100 AP) move speed for 4/4.5/5/5.5/6s and 40/50/60/70/80% (+20% per 100 AP) attack speed for his next 3 attacks within 10s.",
       "cost": [50, 45, 40, 35, 30],
       "cooldown": [20, 18, 16, 14, 12],
       "targeting": "self",
       "effects": [
         {"type": "shield", "target": "self", "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.05 * bonus_hp + 2.0 * ap", "duration": "[4, 4.5, 5, 5.5, 6][rank - 1]"},
-        {"type": "stun", "target": "self", "id": "g_w_channel", "duration": 0.5},
+        {"type": "root", "target": "self", "id": "g_w_channel", "duration": 0.5},
+        {"type": "silence", "target": "self", "id": "g_w_channel", "duration": 0.5},
+        {"type": "buff", "target": "self", "id": "g_w_channel", "duration": 0.5, "hidden": true, "multiply": {"attack_damage": 0}},
         {"type": "vfx", "kind": "ring", "at": "self", "radius": 90, "color": "#e0303a"},
         {"type": "delay", "time": 0.5, "effects": [
           {"type": "buff", "target": "self", "id": "g_w_speed", "duration": "[4, 4.5, 5, 5.5, 6][rank - 1]",
@@ -104,7 +106,9 @@
         "description": "Like Iron Resolve, but the shield gets +1 per stack, the move speed +0.2% per stack, and the attack speed +0.6% per stack and lasts for 6 attacks.",
         "effects": [
           {"type": "shield", "target": "self", "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.05 * bonus_hp + 2.0 * ap + counter('learning')", "duration": "[4, 4.5, 5, 5.5, 6][rank - 1]"},
-          {"type": "stun", "target": "self", "id": "g_w_channel", "duration": 0.5},
+          {"type": "root", "target": "self", "id": "g_w_channel", "duration": 0.5},
+          {"type": "silence", "target": "self", "id": "g_w_channel", "duration": 0.5},
+          {"type": "buff", "target": "self", "id": "g_w_channel", "duration": 0.5, "hidden": true, "multiply": {"attack_damage": 0}},
           {"type": "vfx", "kind": "ring", "at": "self", "radius": 90, "color": "#ffb833"},
           {"type": "delay", "time": 0.5, "effects": [
             {"type": "buff", "target": "self", "id": "g_w_speed", "duration": "[4, 4.5, 5, 5.5, 6][rank - 1]",
