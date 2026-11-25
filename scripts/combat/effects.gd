@@ -16,9 +16,19 @@ const VARS := [
 	"t_mr", "t_mana", "t_max_mana", "t_champion", "t_minion", "t_structure", "t_ranged", "t_level", "t_bonus_hp", "t_ms",
 	"dmg", "dtype", "crit_hit", "is_attack", "is_ability", "is_dot", "is_aoe", "slot", "amount",
 	"in_combat", "combat_time", "since_hit", "since_combat", "gold", "kills", "deaths", "assists", "energy", "legendaries", "moving",
-	"cc", "t_self", "at_base", "t_summon", "dmg_raw", "shield", "t_shield", "t_ward", "bond", "t_bond", "echo",
+	"cc", "t_self", "at_base", "t_summon", "dmg_raw", "shield", "t_shield", "t_ward", "bond", "t_bond",
+	"t_monster", "t_large_monster", "t_epic", "echo",
 ]
 const DAMAGE_TYPES := ["physical", "magic", "true"]
+const FORMULA_WORDS := [
+	"and", "or", "not", "true", "false", "if", "else",
+	"abs", "min", "max", "clamp", "floor", "ceil", "round", "sqrt", "pow", "sign", "int", "float",
+	"sin", "cos", "tan", "asin", "acos", "atan", "atan2", "log", "exp", "lerp", "inverse_lerp",
+	"fmod", "fposmod", "posmod", "snapped", "smoothstep", "PI", "TAU", "randf", "randf_range", "randi_range",
+	"has", "t_has", "t_has_any", "stacks", "t_stacks", "counter", "empowered", "stat", "t_stat", "base", "bonus",
+	"near_allies", "near_enemies", "near_units", "iff", "cd", "cd_total", "pre", "h_stat", "h_hp",
+	"h_dist", "has_item", "item_count",
+]
 
 
 ## Functions usable inside expressions, e.g. "has('spellblade')" or "30 * t_stacks('kraken')".
@@ -87,7 +97,7 @@ class Env extends RefCounted:
 	func near_enemies(r: float, without := "") -> int:
 		return _count(r, false, true, without)
 
-	## Enemy units (champions, minions, summons) near the caster.
+	## Enemy units (champions, minions, summons) near the caster. Jungle monsters don't count.
 	func near_units(r: float) -> int:
 		return _count(r, false, false)
 
@@ -97,7 +107,7 @@ class Env extends RefCounted:
 			return 0
 		var n := 0
 		for u in Game.world.units:
-			if u == c or u.dead or u.is_structure or (champs and not u.is_champion) or (u.team == c.team) != allies:
+			if u == c or u.dead or u.is_structure or (champs and not u.is_champion) or (u.team == c.team) != allies or u is Monster:
 				continue
 			if without != "" and not u.find_status(without, c).is_empty():
 				continue
@@ -151,6 +161,7 @@ static var _cache := {}
 static var _bad := {}
 static var _failed := {}
 static var _env: Env = null
+static var _formula_token: RegEx
 
 
 static func num(v, ctx: Dictionary, def := 0.0) -> float:
@@ -195,6 +206,10 @@ static func _eval(v: String, ctx: Dictionary):
 		return null
 	var e: Expression = _cache.get(v)
 	if e == null:
+		if not _valid_formula(v):
+			_bad[v] = true
+			push_warning("Unsupported formula syntax: " + v.left(120))
+			return null
 		e = Expression.new()
 		if e.parse(_ternary(v), VARS) != OK:
 			_bad[v] = true
@@ -213,6 +228,23 @@ static func _eval(v: String, ctx: Dictionary):
 			push_warning("Expression failed \"%s\": %s" % [v, e.get_error_text()])
 		return null
 	return r
+
+
+## Expression can call methods on its base instance; allow only formula tokens and our helpers.
+static func _valid_formula(text: String) -> bool:
+	if text.length() > 4096:
+		return false
+	if _formula_token == null:
+		_formula_token = RegEx.create_from_string(r"""\s+|[A-Za-z_][A-Za-z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|==|!=|<=|>=|&&|\|\||[-+*/%(),\[\]<>!]""")
+	var end := 0
+	for token in _formula_token.search_all(text):
+		if token.get_start() != end:
+			return false
+		end = token.get_end()
+		var word := token.get_string()
+		if word.is_valid_ascii_identifier() and not word in VARS and not word in FORMULA_WORDS:
+			return false
+	return end == text.length()
 
 
 ## Godot's Expression has no "a if c else b": rewrite it to iff(c, a, b) before parsing.
@@ -423,7 +455,11 @@ static func _values(ctx: Dictionary) -> Array:
 	vals[72] = 1.0 if tv and t.is_ward else 0.0
 	vals[73] = c.bond if cv else 0.0
 	vals[74] = t.bond if tv else 0.0
-	vals[75] = 1.0 if ctx.get("echo", false) else 0.0
+	if tv and t is Monster:
+		vals[75] = 1.0
+		vals[76] = 1.0 if t.large else 0.0
+		vals[77] = 1.0 if t.epic else 0.0
+	vals[78] = 1.0 if ctx.get("echo", false) else 0.0
 	return vals
 
 
@@ -459,7 +495,7 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 	match type:
 		"damage":
 			var u := _unit(e, ctx)
-			if u and not _blocked(u, ctx):
+			if u and not _blocked(u, ctx, bool(e.get("spellshieldable", false))):
 				var amt := num(e.get("amount"), ctx, 50.0) * rmult
 				var hit := _hit(e, ctx, u)
 				var c := _caster(ctx)
@@ -474,9 +510,12 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				var amt := num(e.get("amount"), ctx, 50.0) * rmult
 				if c:
 					amt *= 1.0 + c.stats.get("heal_power", 0.0)
+					if c is Champion and c.rune_state != null and c.rune_state.has(8224) and ctx.get("src_slot") == "r":
+						amt *= 1.14
 				var healed := u.heal(amt, c, bool(e.get("show", true)), bool(e.get("convert", true)))
 				if c and u != c and u.is_champion and healed > 0.0:
 					c.trigger("heal_ally", u, null, {"amount": healed, "is_proc": bool(ctx.get("proc", false))})
+					if c is Champion and c.rune_state != null: c.rune_state.support(u)
 		"bond_of_life":
 			var u := _unit(e, ctx)
 			if u and (u.team == int(ctx.get("team", -1)) or not _blocked(u, ctx)):
@@ -492,6 +531,12 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				var amt: float = num(e.get("amount"), ctx, 100.0) * rmult * (1.0 + u.stats.get("heal_received", 0.0))
 				if c:
 					amt *= 1.0 + c.stats.get("heal_power", 0.0)
+					if c is Champion and c.rune_state != null and c.rune_state.has(8224) and ctx.get("src_slot") == "r":
+						amt *= 1.14
+				if u is Champion and u != c and u.rune_state != null and u.rune_state.has(8453):
+					amt *= 1.05
+				if u.hp < u.stats.max_hp * 0.4 and ((u is Champion and u.rune_state != null and u.rune_state.has(8453)) or (c is Champion and c.rune_state != null and c.rune_state.has(8453))):
+					amt *= 1.1
 				for s in u.statuses:
 					if s.type == "shield_break":
 						amt *= 1.0 - clampf(s.amount, 0.0, 1.0)
@@ -502,6 +547,7 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				_add(u, sh, e, ctx)
 				if c and u != c and u.is_champion:
 					c.trigger("shield_ally", u, null, {"amount": amt, "is_proc": bool(ctx.get("proc", false))})
+					if c is Champion and c.rune_state != null: c.rune_state.support(u)
 		"shield_break":
 			var u := _unit(e, ctx)
 			if u:
@@ -523,11 +569,11 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			if u and not _blocked(u, ctx):
 				_add(u, {"type": type, "time": _cc_time(u, e, ctx, 1.0)}, e, ctx)
 				_cc_event(type, u, ctx)
-		"invulnerable", "stasis", "stealth", "untargetable":
+		"invulnerable", "stasis", "stealth", "untargetable", "busy":
 			var u := _unit(e, ctx)
 			if u:
 				_add(u, {"type": type, "time": num(e.get("duration"), ctx, 1.0)}, e, ctx)
-				if type == "stasis":
+				if type == "stasis" or type == "busy":
 					u.attack_target = null
 					u.move_goal = null
 		"spellshield":
@@ -552,13 +598,15 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			var u := _unit(e, ctx)
 			if u and (type == "hot" or not _blocked(u, ctx)):
 				var iv := maxf(num(e.get("interval"), ctx, 0.5), 0.1)
-				_add(u, {"type": type, "amount": num(e.get("amount"), ctx, 20.0) * rmult, "interval": iv, "tick": iv,
-					"time": num(e.get("duration"), ctx, 3.0), "dtype": str(e.get("damage_type", "magic")), "col": _color(e, ctx),
+				var amount := num(e.get("amount"), ctx, 20.0) * rmult
+				var duration := num(e.get("duration"), ctx, 3.0)
+				_add(u, {"type": type, "amount": amount, "interval": iv, "tick": iv,
+					"time": duration, "dtype": str(e.get("damage_type", "magic")), "col": _color(e, ctx),
 					"src_slot": str(ctx.get("src_slot", "")), "item": str(ctx.get("item", "")), "raw": bool(e.get("raw", false)),
 					"proc": bool(ctx.get("proc", false))}, e, ctx)
 		"buff":
 			var u := _unit(e, ctx)
-			if u and (u.team == int(ctx.get("team", -1)) or not _blocked(u, ctx)):
+			if u and not _blocked(u, ctx, bool(e.get("spellshieldable", false))):
 				var add := {}
 				var mult := {}
 				var ra = e.get("add", {})
@@ -583,6 +631,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				if e.get("attack") is Dictionary:
 					s.attack = Content.attack_override(e.attack, str(ctx.get("char", "")))
 					s.attack.rank = int(ctx.get("rank", 1))
+				if e.has("anim_set"):
+					s.anim_set = str(e.anim_set)
 				_add(u, s, e, ctx)
 				var c := _caster(ctx)
 				if c and u != c and u.is_champion and u.team == c.team:
@@ -647,6 +697,15 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			_dash(e, ctx)
 		"teleport", "blink":
 			_teleport(e, ctx)
+		"animation":
+			var c := _caster(ctx)
+			if c and not c.dead:
+				c.play_action(str(e.get("action", "attack")), num(e.get("windup"), ctx, 0.0))
+		"camera":
+			var c := _caster(ctx)
+			var u = ctx.get("target") if str(e.get("focus", "target")) == "target" else c
+			if c and is_instance_valid(u) and u is Unit:
+				w.fx("camera", {"v": c.net_id, "t": u.net_id, "dur": num(e.get("duration"), ctx, 1.0)})
 		"swap":
 			var c := _caster(ctx)
 			var u := _unit(e, ctx)
@@ -794,6 +853,11 @@ static func _add(u: Unit, s: Dictionary, e: Dictionary, ctx: Dictionary) -> void
 		s.keep_longer = true
 	if str(ctx.get("item", "")) != "":
 		s.item = str(ctx.item)
+		var caster := _caster(ctx)
+		if u == caster and caster is Champion and caster.rune_state != null and caster.rune_state.has(8352) and s.type in ["hot", "buff"]:
+			if s.item.ends_with("_potion") or s.item.begins_with("elixir_"):
+				s.time *= 1.20
+				caster.rune_state.buff(8352, float(s.time), {"move_speed_bonus": 0.05})
 	if bool(e.get("persist", false)):
 		s.persist = true
 	if s.has("triggers"):
@@ -822,20 +886,20 @@ static func _cc_time(u: Unit, e: Dictionary, ctx: Dictionary, def: float) -> flo
 
 static func _cc_event(type: String, u: Unit, ctx: Dictionary) -> void:
 	var c := _caster(ctx)
-	if c and u.is_champion and u.team != c.team:
+	if c and u.is_champion and u.team != c.team and not u.crowd_control_immune():
 		c.trigger("cc_applied", u, null, {"cc": type})
 		u.trigger("cc_received", c, null, {"cc": type})
 
 
 ## Spell shields block the first enemy ability effect (and the rest of that hit).
-static func _blocked(u: Unit, ctx: Dictionary) -> bool:
+static func _blocked(u: Unit, ctx: Dictionary, spellshieldable := false) -> bool:
 	if u.team == int(ctx.get("team", -99)):
 		return false
 	var key := "_blocked_%d" % u.net_id
 	if ctx.has(key):
 		return ctx[key]
 	var blocked := false
-	if str(ctx.get("src_slot", "")) in ["q", "w", "e", "r"] and u.has_status("spellshield"):
+	if (spellshieldable or str(ctx.get("src_slot", "")) in ["q", "w", "e", "r"]) and u.has_status("spellshield"):
 		u.statuses = u.statuses.filter(func(s): return s.type != "spellshield")
 		Game.world.fx("text", {"pos": u.global_position + Vector2(0, -60), "text": "Blocked!", "color": Color(0.8, 0.65, 1.0), "size": 22})
 		Game.world.fx("ring", {"pos": u.global_position, "radius": u.radius + 30.0, "color": Color(0.8, 0.65, 1.0)})
@@ -923,6 +987,9 @@ static func _area_now(e: Dictionary, ctx: Dictionary, center: Vector2, radius: f
 			"minions":
 				if not u is Minion:
 					continue
+			"large_minions":
+				if not u is Minion or u.minion_type not in ["siege", "super"]:
+					continue
 			"non_champions":
 				if u.is_champion:
 					continue
@@ -981,6 +1048,8 @@ static func _knockback(type: String, e: Dictionary, ctx: Dictionary) -> void:
 			dir = ctx.get("dir", Vector2.RIGHT)
 	if dist > 0.0:
 		u.knockback(dir * dist, dur)
+		if c is Champion and c.rune_state != null:
+			c.rune_state.crowd_control(u, true, dur)
 		_cc_event(type, u, ctx)
 
 
@@ -1000,12 +1069,17 @@ static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 				length = clampf(to.length(), minf(num(e.get("min_distance"), ctx, 0.0), dist), dist)
 		"back", "backward", "backwards":
 			dir = -dir
-		"target":
+		"target", "behind_target":
 			var t = ctx.get("target")
 			if is_instance_valid(t) and t != c:
 				var to2: Vector2 = t.global_position - c.global_position
-				dir = to2.normalized()
-				length = maxf(to2.length() - t.radius - c.radius, 0.0)
+				if str(e.to) == "behind_target":
+					if not to2.is_zero_approx():
+						dir = to2.normalized()
+					length = to2.length() + dist
+				else:
+					dir = to2.normalized()
+					length = maxf(to2.length() - t.radius - c.radius, 0.0)
 	c.start_dash(dir, length, speed, e, sub(ctx))
 	c.trigger("dash", c, c.global_position + dir * length)
 
@@ -1016,17 +1090,28 @@ static func _teleport(e: Dictionary, ctx: Dictionary) -> void:
 	if c == null or c.dead:
 		return
 	var to: Vector2 = ctx.get("pos", c.global_position)
+	var t = ctx.get("target")
+	var around := str(e.get("to", "pos")) == "around_target"
 	match str(e.get("to", "pos")):
 		"target":
-			var t = ctx.get("target")
 			if is_instance_valid(t) and t != c:
 				var d: Vector2 = (t.global_position - c.global_position).normalized()
 				to = t.global_position + d * (t.radius + c.radius + 6.0)
+		"around_target":
+			# a random spot around the target, on a different side than now
+			if is_instance_valid(t) and t != c:
+				var cur: float = (c.global_position - t.global_position).angle()
+				var lo := num(e.get("min_distance"), ctx, 120.0)
+				var dist := randf_range(lo, maxf(num(e.get("distance"), ctx, 220.0), lo))
+				to = t.global_position + Vector2.from_angle(cur + randf_range(0.7, TAU - 0.7)) * (t.radius + dist)
 		"home", "base", "spawn":
 			to = w.map.spawn_point(c.team)
 	to = w.map.nearest_open(to)
-	w.fx("blink", {"from": c.global_position, "to": to, "color": _color(e, ctx), "team": c.team})
+	if bool(e.get("show", true)):
+		w.fx("blink", {"from": c.global_position, "to": to, "color": _color(e, ctx), "team": c.team})
 	c.teleport(to)
+	if around and is_instance_valid(t):
+		c.face(t.global_position)
 	c.trigger("dash", c, to)
 
 
@@ -1082,6 +1167,13 @@ static func _summon(e: Dictionary, ctx: Dictionary) -> void:
 		var at := center
 		if count > 1:
 			at += Vector2.from_angle(TAU * k / count) * 45.0
+		var caster := _caster(ctx)
+		var duration := num(e.get("duration"), ctx, 10.0)
+		if bool(e.get("ward", false)) and caster is Champion and caster.rune_state != null and caster.rune_state.has(8141):
+			var in_river: bool = caster.rune_state.river(at)
+			if (in_river and caster.level >= 9) or (not in_river and at.distance_to(w.map.spawn_point(1 - caster.team)) < at.distance_to(w.map.spawn_point(caster.team))):
+				st.max_hp = float(st.get("max_hp", 4.0)) + 1.0
+				duration += 30.0 + 15.0 * caster.rune_state.progress()
 		var s = w.spawn("summon", {
 			"pos": w.map.nearest_open(at), "team": int(ctx.get("team", 0)), "name": str(e.get("name", "Summon")),
 			"color": _color(e, ctx), "stats": st, "ranged": bool(e.get("ranged", false)),
@@ -1089,5 +1181,5 @@ static func _summon(e: Dictionary, ctx: Dictionary) -> void:
 			"char": str(ctx.get("char", "")), "stationary": bool(e.get("stationary", false)),
 			"ward": bool(e.get("ward", false)), "reveal": bool(e.get("reveal", false)),
 		})
-		s.init_server(_caster(ctx), num(e.get("duration"), ctx, 10.0), e, sub(ctx))
+		s.init_server(caster, duration, e, sub(ctx))
 		w.fx("spawn", {"p": s.global_position, "c": s.color, "r": s.radius})

@@ -12,7 +12,20 @@ var status: Label
 var problems: RichTextLabel
 var editing := 0
 var _map_ids: Array = []
+var _champion_hint: Label
+var _champion_cards: HBoxContainer
+var _champion_scroll: ScrollContainer
 var sum_pick: Array = []   # the two summoner spell OptionButtons
+var rune_button: Button
+var _preview_id := ""
+var _expanded := false
+var _suggest_button: Button
+var _suggest_status: Label
+var _suggest_dialog: AcceptDialog
+var _suggest_list: OptionButton
+var _suggest_preview: RichTextLabel
+var _approve_button: Button
+var _decline_button: Button
 
 
 func _ready() -> void:
@@ -55,6 +68,7 @@ func _ready() -> void:
 		o.item_selected.connect(_pick_summoner.bind(i))
 		srow.add_child(o)
 		sum_pick.append(o)
+	rune_button = UiKit.button(left, "Runes", _edit_runes)
 	var mrow := UiKit.row(left)
 	UiKit.label(mrow, "Map", 50)
 	map_select = OptionButton.new()
@@ -65,6 +79,8 @@ func _ready() -> void:
 	fog_check.text = "Fog of war"
 	fog_check.toggled.connect(func(on): Game.set_setting("fog", on))
 	left.add_child(fog_check)
+	if Game.online:
+		_setup_suggestions(left)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(spacer)
@@ -78,8 +94,10 @@ func _ready() -> void:
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(mid)
-	UiKit.label(mid, "Choose your champion (host can click a bot's name first to pick for it)")
+	_champion_hint = UiKit.label(mid, "")
+	_champion_cards = UiKit.row(mid)
 	var scroll := ScrollContainer.new()
+	_champion_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.add_child(scroll)
 	grid = GridContainer.new()
@@ -108,8 +126,78 @@ func _leave() -> void:
 	main.show_menu("")
 
 
+func _setup_suggestions(parent: VBoxContainer) -> void:
+	if Game.is_host():
+		_suggest_button = UiKit.button(parent, "", func(): _suggest_dialog.popup_centered(Vector2i(520, 360)))
+		_suggest_dialog = AcceptDialog.new()
+		_suggest_dialog.title = "Character suggestions"
+		_suggest_dialog.ok_button_text = "Close"
+		add_child(_suggest_dialog)
+		var panel := VBoxContainer.new()
+		_suggest_dialog.add_child(panel)
+		var note := UiKit.label(panel, "Only approve characters you trust. Approval lasts until you end the hosted session.")
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_suggest_list = OptionButton.new()
+		_suggest_list.clip_text = true
+		panel.add_child(_suggest_list)
+		_suggest_preview = RichTextLabel.new()
+		_suggest_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		panel.add_child(_suggest_preview)
+		var row := UiKit.row(panel)
+		_approve_button = UiKit.button(row, "Approve", _resolve_suggestion.bind(true))
+		_decline_button = UiKit.button(row, "Decline", _resolve_suggestion.bind(false))
+		_suggest_list.item_selected.connect(func(_index): _refresh_suggestion_preview())
+		Game.suggestions_changed.connect(_refresh_suggestions)
+		_refresh_suggestions()
+	else:
+		var picker := FileDialog.new()
+		picker.title = "Choose a folder containing character.json (JSON, PNG, WebP only)"
+		picker.access = FileDialog.ACCESS_FILESYSTEM
+		picker.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+		picker.current_dir = Content.characters_dir()
+		picker.dir_selected.connect(Game.suggest_character)
+		add_child(picker)
+		UiKit.button(parent, "Suggest a character...", func(): picker.popup_centered_ratio(0.7))
+	_suggest_status = UiKit.label(parent, Game.suggestion_status)
+	_suggest_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Game.suggestion_status_changed.connect(func(text): _suggest_status.text = text)
+
+
+func _refresh_suggestions() -> void:
+	var selected := _suggest_list.get_selected_id()
+	_suggest_list.clear()
+	for peer in Game.pending_suggestions:
+		var entry: Dictionary = Game.pending_suggestions[peer]
+		_suggest_list.add_item("%s [%s]" % [entry.preview.name, entry.pack.id], peer)
+	var index := _suggest_list.get_item_index(selected)
+	if _suggest_list.item_count > 0:
+		_suggest_list.select(maxi(index, 0))
+	_suggest_button.text = "Character suggestions (%d)" % _suggest_list.item_count
+	_refresh_suggestion_preview()
+
+
+func _refresh_suggestion_preview() -> void:
+	var peer := _suggest_list.get_selected_id()
+	var entry: Dictionary = Game.pending_suggestions.get(peer, {})
+	_approve_button.disabled = entry.is_empty()
+	_decline_button.disabled = entry.is_empty()
+	if entry.is_empty():
+		_suggest_preview.text = "No pending suggestions."
+		return
+	var preview: Dictionary = entry.preview
+	_suggest_preview.text = "%s\nSuggested by %s\n\n%s\n%s\n\n%s" % [
+		preview.name, Game.players[peer].name, preview.title, preview.description, preview.abilities]
+
+
+func _resolve_suggestion(approve: bool) -> void:
+	# Close so the host sees the result before reviewing another suggestion.
+	_suggest_dialog.hide()
+	Game.resolve_character_suggestion(_suggest_list.get_selected_id(), approve)
+
+
 func _rebuild_grid() -> void:
 	for c in grid.get_children():
+		grid.remove_child(c)
 		c.queue_free()
 	for id in Game.sorted_character_ids():
 		var def: Dictionary = Game.characters[id]
@@ -143,8 +231,13 @@ func _refresh() -> void:
 	if not is_inside_tree():
 		return
 	for c in players_box.get_children():
+		players_box.remove_child(c)
 		c.queue_free()
 	var me := multiplayer.get_unique_id()
+	var aram := Game.Mayhem.is_aram(Game.settings.map)
+	var random_draft := Game.uses_random_draft(Game.settings.map)
+	if editing != 0 and not Game.players.has(editing):
+		editing = 0
 	var ids := Game.players.keys()
 	ids.sort()
 	for pid in ids:
@@ -154,7 +247,8 @@ func _refresh() -> void:
 		sw.color = Game.TEAM_COLORS[clampi(int(p.team), 0, 1)]
 		sw.custom_minimum_size = Vector2(10, 30)
 		row.add_child(sw)
-		var cname: String = Game.characters[p.character].name if Game.characters.has(p.character) else "?"
+		var cid: String = p.get("draft_character", "") if random_draft else p.character
+		var cname: String = Game.characters[cid].name if Game.characters.has(cid) else "?"
 		var can_edit: bool = pid == me or (Game.is_host() and p.bot)
 		var name_btn := Button.new()
 		name_btn.text = "%s  -  %s%s" % [p.name, cname, "  (you)" if pid == me else ""]
@@ -178,8 +272,8 @@ func _refresh() -> void:
 		if _map_ids[i] == Game.settings.map:
 			map_select.select(i)
 	map_select.disabled = not Game.is_host()
-	fog_check.set_pressed_no_signal(bool(Game.settings.get("fog", true)))
-	fog_check.disabled = not Game.is_host()
+	fog_check.set_pressed_no_signal(not aram and bool(Game.settings.get("fog", true)))
+	fog_check.disabled = aram or not Game.is_host()
 	var md = Game.maps.get(Game.settings.map, {})
 	fog_check.tooltip_text = "This map has fog of war turned off." if md is Dictionary and not bool(md.get("fog", true)) else ""
 	if not Game.online:
@@ -193,9 +287,49 @@ func _refresh() -> void:
 	else:
 		status.text = "Connected. Waiting for the host to start..."
 	var mine = Game.players.get(editing if editing != 0 else me)
-	if mine != null:
-		_show_details(mine.character)
+	var picked: String = mine.get("draft_character", "") if random_draft and mine != null else (mine.character if mine != null else "")
+	_champion_hint.text = "%s: choose one of your random champion cards." % md.name if random_draft \
+		else "Choose your champion (host can click a bot's name first to pick for it)"
+	_champion_scroll.visible = not random_draft
+	_champion_cards.visible = random_draft
+	for c in _champion_cards.get_children():
+		_champion_cards.remove_child(c)
+		c.queue_free()
+	if random_draft and mine != null:
+		for cid in mine.get("champion_cards", []):
+			var b := UiKit.button(_champion_cards, str(Game.characters[cid].name),
+				func(): Game.request_change("draft_character", cid, editing))
+			b.icon = UiKit.placeholder(Game.characters[cid])
+			b.expand_icon = true
+			b.custom_minimum_size = Vector2(225, 68)
+			b.modulate = Color("ffd16e") if cid == picked else Color.WHITE
+			b.mouse_entered.connect(_show_details.bind(cid))
+	if not picked.is_empty():
+		_show_details(picked)
 	_refresh_summoners(mine, mine != null and (editing == 0 or (Game.is_host() and bool(mine.bot))))
+	rune_button.disabled = mine == null or (editing != 0 and not (Game.is_host() and bool(mine.bot)))
+	if mine != null:
+		var page: Dictionary = mine.get("runes", {})
+		rune_button.text = "Runes: " + Runes.keystone(page if Runes.valid(page) else Game.default_runes(picked))
+
+
+func _edit_runes() -> void:
+	var me := multiplayer.get_unique_id()
+	var pid := editing if editing != 0 else me
+	var player: Dictionary = Game.players.get(pid, {})
+	if player.is_empty():
+		return
+	var page: Dictionary = player.get("runes", {})
+	var editor := RunePageEditor.new()
+	add_child(editor)
+	var cid: String = player.get("draft_character", player.character) if Game.uses_random_draft(Game.settings.map) else player.character
+	editor.open(player.name, page if Runes.valid(page) else Game.default_runes(cid), func(chosen):
+		if not Game.players.has(pid):
+			return
+		if pid == me:
+			Game.prefs.runes = chosen
+			Game.save_settings()
+		Game.request_change("runes", chosen, pid if pid != me else 0))
 
 
 ## Bot difficulty (host can change it; the choice also becomes the default for new bots).
@@ -219,13 +353,14 @@ func _difficulty_picker(row: Control, pid: int, p: Dictionary) -> void:
 
 ## Fills the two summoner spell pickers for you (or the bot the host is editing).
 func _refresh_summoners(p, can_edit: bool) -> void:
-	var cur: Array = p.get("summoners", []) if p is Dictionary else []
+	var cur := _lobby_summoners(p)
 	for i in 2:
 		var o: OptionButton = sum_pick[i]
 		o.clear()
 		for k in Game.summoner_ids.size():
 			var sp: Dictionary = Game.summoners[Game.summoner_ids[k]]
 			o.add_item(sp.name)
+			o.set_item_disabled(k, Game.Mayhem.is_aram(Game.settings.map) and Game.summoner_ids[k] in Game.Mayhem.DISALLOWED_SPELLS)
 			o.set_item_tooltip(k, sp.description)
 			if i < cur.size() and cur[i] == Game.summoner_ids[k]:
 				o.select(k)
@@ -236,7 +371,7 @@ func _refresh_summoners(p, can_edit: bool) -> void:
 func _pick_summoner(idx: int, slot_i: int) -> void:
 	var me := multiplayer.get_unique_id()
 	var target := editing if editing != 0 and Game.players.has(editing) else me
-	var cur: Array = Game.players.get(target, {}).get("summoners", []).duplicate()
+	var cur := _lobby_summoners(Game.players.get(target))
 	while cur.size() < 2:
 		cur.append("")
 	var id: String = Game.summoner_ids[idx]
@@ -249,13 +384,34 @@ func _pick_summoner(idx: int, slot_i: int) -> void:
 	Game.request_change("summoners", cur, target if target != me else 0)
 
 
+func _lobby_summoners(p) -> Array:
+	var cur: Array = p.get("summoners", []) if p is Dictionary else []
+	if Game.Mayhem.is_aram(Game.settings.map):
+		return Game.aram_summoners(cur)
+	return cur.duplicate()
+
+
 func _set_editing(pid: int) -> void:
 	editing = pid
 	_refresh()
 
 
 func _show_details(id: String) -> void:
-	var def = Game.characters.get(id)
+	_preview_id = id
+	_expanded = Input.is_key_pressed(KEY_SHIFT)
+	_render_details()
+	details.get_v_scroll_bar().value = 0
+
+
+func _process(_delta: float) -> void:
+	var expanded := Input.is_key_pressed(KEY_SHIFT)
+	if _expanded != expanded:
+		_expanded = expanded
+		_render_details()
+
+
+func _render_details() -> void:
+	var def = Game.characters.get(_preview_id)
 	if def == null:
 		details.text = ""
 		return
@@ -269,22 +425,41 @@ func _show_details(id: String) -> void:
 	t += "\n[color=#9aa3b5]HP %d  |  %sAD %d  |  AS %.2f  |  Range %d  |  MS %d  |  Armor %d  |  MR %d[/color]\n" % [
 		s.max_hp, mana, s.attack_damage, s.attack_speed, s.attack_range, s.move_speed, s.armor, s.get("magic_resist", 0.0)]
 	t += "[color=#9aa3b5]%s basic attack[/color]\n\n" % ("Ranged" if def.attack.ranged else "Melee")
-	t += "[b][color=#ffd36b]Passive - %s[/color][/b]\n%s\n\n" % [def.passive.name, def.passive.description]
+	t += "[color=#9aa3b5]%s[/color]\n\n" % ("Release Shift for summaries" if _expanded else "Hold Shift for ability details")
+	t += "[b][color=#ffd36b]Passive - %s[/color][/b]\n%s\n\n" % [def.passive.name, _ability_text(def.passive)]
 	for slot in ["q", "w", "e", "r"]:
 		var ab = def.abilities.get(slot)
 		if ab == null:
 			continue
-		t += "[b][color=#7fc8ff]%s - %s[/color][/b]  [color=#9aa3b5](%ss)[/color]\n%s\n\n" % [slot.to_upper(), ab.name, _per_rank(ab.cooldown), ab.description]
+		t += _ability_entry("%s - %s" % [slot.to_upper(), ab.name], "#7fc8ff", ab)
 		if ab.get("recast") is Dictionary:
-			t += "[b][color=#f080ff]%s recast - %s[/color][/b]  [color=#9aa3b5](%ss)[/color]\n%s\n\n" % [slot.to_upper(), ab.recast.name,
-				_per_rank(ab.recast.cooldown), ab.recast.description]
+			t += _ability_entry("Recast - %s" % ab.recast.name, "#f080ff", ab.recast)
 	details.text = t
+
+
+func _ability_text(ab: Dictionary) -> String:
+	var text: String = ab.description if _expanded else ab.short_description
+	return (text if not text.is_empty() else ab.short_description).replace("[", "[lb]")
+
+
+func _ability_entry(title: String, color: String, ab: Dictionary) -> String:
+	var t := "[b][color=%s]%s[/color][/b]\n" % [color, title]
+	if _expanded:
+		var meta := "Base cooldown: %s s" % _per_rank(ab.cooldown)
+		if ab.cost != 0.0:
+			meta += "  |  Cost: %s %s" % [_per_rank(ab.cost), ab.cost_type]
+		if ab.targeting != "self":
+			meta += "  |  Range: %s" % _per_rank(ab.range)
+		if ab.cast_time != 0.0:
+			meta += "  |  Cast time: %s s" % _per_rank(ab.cast_time)
+		t += "[color=#9aa3b5]%s[/color]\n" % meta.replace("[", "[lb]")
+	return t + _ability_text(ab) + "\n\n"
 
 
 static func _per_rank(v) -> String:
 	if v is Array:
 		var parts := PackedStringArray()
 		for x in v:
-			parts.append(String.num(float(x), 2) if (x is float or x is int) else str(x))
+			parts.append(_per_rank(x))
 		return "/".join(parts)
-	return String.num(float(v), 2) if (v is float or v is int) else str(v)
+	return String.num(float(v), 2).trim_suffix(".0") if (v is float or v is int) else str(v)

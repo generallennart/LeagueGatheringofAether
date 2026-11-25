@@ -14,6 +14,20 @@ class DrawControl extends Control:
 		return tip_func.call() if tip_func.is_valid() and for_text != "" else null
 
 
+class Scoreboard extends DrawControl:
+	var item_cells: Array[Dictionary] = []
+
+	func _get_tooltip(at: Vector2) -> String:
+		for cell in item_cells:
+			if cell.rect.has_point(at):
+				return cell.id
+		return ""
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		var item = Game.items.get(for_text)
+		return ItemUI.tooltip(item) if item != null else null
+
+
 const SLOT_KEYS := ["p", "q", "w", "e", "r"]
 const BAR_W := 966.0
 const SLOT_X := 262.0
@@ -39,13 +53,22 @@ var notice_label: Label
 var _notice_t := 9.0
 var minimap: DrawControl
 var minimap_units: DrawControl
-var scores: DrawControl
+var ping_overlay: DrawControl
+var minimap_dragging := false
+var scores: Scoreboard
+var rune_actions: Button
+var inspected_unit: Unit
+var inspect_label: Label
 var end_panel: PanelContainer
 var end_label: Label
 var menu_panel: PanelContainer
 var feed: Array = []
 var _tooltips_for := ""
 var _tooltip_key := ""
+var _ability_tip: PanelContainer
+var _ability_tip_text: Label
+var _hovered_slot := ""
+var _hover_time := 0.0
 var _items_key := ""
 var _last_hp := -1.0
 var vignette: TextureRect
@@ -152,6 +175,23 @@ func _ready() -> void:
 			b.visible = false
 			bar.add_child(b)
 			plus_buttons[key] = b
+	_ability_tip = PanelContainer.new()
+	_ability_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_tip.z_index = 1
+	_ability_tip.hide()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.08, 0.12, 0.98)
+	style.border_color = Color(0.33, 0.44, 0.60)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(5)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		style.set_content_margin(side, 10.0)
+	_ability_tip.add_theme_stylebox_override("panel", style)
+	root.add_child(_ability_tip)
+	_ability_tip_text = Label.new()
+	_ability_tip_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_tip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ability_tip.add_child(_ability_tip_text)
 	for i in 6:
 		var s := DrawControl.new()
 		var idx := i
@@ -196,11 +236,14 @@ func _ready() -> void:
 	minimap.draw_func = _draw_minimap
 	var mw := 300.0
 	var mh := mw * world.map.size.y / world.map.size.x
+	if mh > 270.0:
+		mw *= 270.0 / mh
+		mh = 270.0
 	_place(minimap, 1.0, 1.0, -mw - 12, -mh - 36, mw, mh)
 	minimap.gui_input.connect(_minimap_input)
 	minimap.clip_contents = true
 	root.add_child(minimap)
-	if world.fog != null and world.fog.enabled:
+	if world.fog != null and world.fog.dark:
 		var mf := TextureRect.new()
 		mf.texture = world.fog.mask_texture()
 		mf.material = world.fog.minimap_mat
@@ -209,7 +252,7 @@ func _ready() -> void:
 		mf.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		mf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# The fog texture covers whole texels, slightly more than the map.
-		var cover: Vector2 = Vector2(world.fog.vp.size) * FogOfWar.SCALE / world.map.size
+		var cover: Vector2 = Vector2(world.fog.vp.size) * world.fog.texel / world.map.size
 		mf.anchor_right = cover.x
 		mf.anchor_bottom = cover.y
 		minimap.add_child(mf)
@@ -218,13 +261,28 @@ func _ready() -> void:
 	minimap_units.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap_units.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	minimap.add_child(minimap_units)
+	ping_overlay = DrawControl.new()
+	ping_overlay.draw_func = _draw_pings
+	ping_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ping_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(ping_overlay)
 
-	scores = DrawControl.new()
+	scores = Scoreboard.new()
 	scores.draw_func = _draw_scores
 	scores.visible = false
-	scores.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scores.mouse_filter = Control.MOUSE_FILTER_STOP
 	_place(scores, 0.5, 0.5, -380, -260, 760, 520)
 	root.add_child(scores)
+	rune_actions = UiKit.button(root, "Rune actions", _open_rune_actions)
+	_place(rune_actions, 0.5, 0.5, 208, 216, 152, 32)
+	rune_actions.hide()
+
+	var inspect_panel := PanelContainer.new()
+	inspect_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(inspect_panel, 0.0, 0.0, 20, 100, 300, 90)
+	root.add_child(inspect_panel)
+	inspect_label = _label(inspect_panel, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	inspect_panel.hide()
 
 	end_panel = _panel(root)
 	var ev := end_panel.get_child(0)
@@ -245,6 +303,96 @@ func _ready() -> void:
 	if Game.is_host():
 		_button(mv, "End match - back to lobby", Game.return_to_lobby)
 	_button(mv, "Leave to main menu", _leave)
+
+	if world.mayhem:
+		_setup_augments(root)
+
+
+var augment_button: Button
+var augment_panel: PanelContainer
+var augment_rows: VBoxContainer
+var _augment_key := ""
+
+
+func _setup_augments(root: Control) -> void:
+	augment_button = UiKit.button(root, "Augments", func(): augment_panel.visible = not augment_panel.visible)
+	augment_button.focus_mode = Control.FOCUS_NONE
+	_place(augment_button, 1.0, 0.0, -184, 142, 164, 34)
+	augment_panel = PanelContainer.new()
+	augment_panel.theme = UiKit.theme()
+	augment_panel.custom_minimum_size.x = 355
+	root.add_child(augment_panel)
+	_place(augment_panel, 1.0, 0.0, -375, 181, 355, 0)
+	var margin := MarginContainer.new()
+	for side in ["top", "bottom", "left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	augment_panel.add_child(margin)
+	augment_rows = VBoxContainer.new()
+	augment_rows.add_theme_constant_override("separation", 6)
+	margin.add_child(augment_rows)
+	augment_button.hide()
+	augment_panel.hide()
+
+
+func _update_augments(ch: Champion) -> void:
+	if augment_button == null:
+		return
+	var available := ch != null and world.started and not world.ended and not ch.is_bot
+	augment_button.visible = available and not shop_open() and not modal_open() and not scores.visible and not menu_panel.visible
+	if not available:
+		augment_panel.hide()
+		return
+	var key := str([ch.augment_offers, ch.augments, ch.augment_rerolled])
+	if key != _augment_key:
+		_augment_key = key
+		_rebuild_augment_panel(ch)
+	if not augment_button.visible:
+		augment_panel.hide()
+
+
+func _rebuild_augment_panel(ch: Champion) -> void:
+	for child in augment_rows.get_children():
+		augment_rows.remove_child(child)
+		child.queue_free()
+	var round_index := ch.augments.size()
+	var choosing := not ch.augment_offers.is_empty()
+	augment_button.text = "Choose augment!" if choosing else "Augments (%d/4)" % round_index
+	if choosing:
+		var title := UiKit.label(augment_rows, "%s augment (%d/4)" % [Game.Mayhem.TIERS[ch.augment_tier], round_index + 1])
+		title.modulate = Game.Mayhem.TIER_COLORS[ch.augment_tier]
+		for slot in ch.augment_offers.size():
+			var id: String = ch.augment_offers[slot]
+			var card: Dictionary = Game.Mayhem.AUGMENTS[id]
+			var row := UiKit.row(augment_rows)
+			var pick := UiKit.button(row, card.name, func(): world.send_command("augment_pick", [round_index, slot, id]))
+			pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pick.focus_mode = Control.FOCUS_NONE
+			var reroll := UiKit.button(row, "Reroll", func(): world.send_command("augment_reroll", [round_index, slot, id]))
+			reroll.disabled = ch.augment_rerolled[slot]
+			reroll.focus_mode = Control.FOCUS_NONE
+			_augment_description(card.desc)
+	else:
+		UiKit.label(augment_rows, "Your augments")
+		if round_index < Game.Mayhem.LEVELS.size():
+			_augment_description("Next choice at level %d." % Game.Mayhem.LEVELS[round_index])
+	if not ch.augments.is_empty():
+		var owned := PackedStringArray()
+		var tooltips := PackedStringArray()
+		for id in ch.augments:
+			var card: Dictionary = Game.Mayhem.AUGMENTS[id]
+			owned.append(card.name)
+			tooltips.append("%s: %s" % [card.name, card.desc])
+		var label := _augment_description("Picked: " + ", ".join(owned))
+		label.tooltip_text = "\n".join(tooltips)
+	augment_panel.reset_size()
+	augment_panel.visible = choosing
+
+
+func _augment_description(text: String) -> Label:
+	var label := UiKit.label(augment_rows, text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 15)
+	return label
 
 
 func _place(c: Control, ax: float, ay: float, x: float, y: float, w: float, h: float) -> void:
@@ -374,6 +522,69 @@ func flash_slot(slot: String) -> void:
 
 func show_scores(on: bool) -> void:
 	scores.visible = on
+	var ch := world.local_champion
+	var picks: Array = ch.rune_page.major + ch.rune_page.minor if ch != null and not ch.rune_page.is_empty() else []
+	rune_actions.visible = on and picks.any(func(id): return id in [8345, 8317, 8124, 8360, 8358, 8313, 8324])
+
+
+func _open_rune_actions() -> void:
+	var ch := world.local_champion
+	if ch == null or ch.rune_page.is_empty():
+		return
+	var picks: Array = ch.rune_page.major + ch.rune_page.minor
+	var dialog := AcceptDialog.new()
+	dialog.title = "Rune actions"
+	dialog.ok_button_text = "Close"
+	add_child(dialog)
+	var box := VBoxContainer.new()
+	dialog.add_child(box)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	var biscuits := int(ch.rune_state.state.get("biscuits", 0)) if ch.rune_state != null else ch.rune_biscuits
+	var current: int = ch.rune_state.rotation[ch.rune_state.rotation_index] if ch.rune_state != null else ch.rune_keystone
+	if 8358 in picks:
+		UiKit.label(box, "Omnistone: " + Runes.keystone_name(current))
+	if 8345 in picks:
+		for option in [["Eat biscuit (%d)" % biscuits, "biscuit"], ["Sell biscuit (%d)" % biscuits, "sell_biscuit"]]:
+			var b := UiKit.button(box, option[0], func():
+				world.send_command("rune", [option[1]])
+				dialog.queue_free())
+			b.disabled = biscuits <= 0
+	if 8124 in picks or (8358 in picks and current == 8124):
+		UiKit.button(box, "Activate Predator", func():
+			world.send_command("rune", ["predator"])
+			dialog.queue_free())
+	if 8317 in picks:
+		UiKit.button(box, "Aim Minion Dematerializer", func():
+			world.dematerializer_armed = true
+			show_scores(false)
+			notice("Click an enemy lane minion; right-click to cancel")
+			dialog.queue_free())
+	if 8324 in picks:
+		UiKit.button(box, "Use Stopwatch (6 min)", func():
+			world.send_command("rune", ["stopwatch"])
+			dialog.queue_free()).disabled = world.time < 360.0
+	if 8313 in picks:
+		for tonic in [[3, "Avarice"], [6, "Force"], [9, "Skill"]]:
+			UiKit.button(box, "Drink Elixir of %s (level %d)" % [tonic[1], tonic[0]], func():
+				world.send_command("rune", ["tonic", tonic[0]])
+				dialog.queue_free()).disabled = ch.level < tonic[0]
+	if 8360 in picks:
+		for i in ch.summoners.size():
+			var picker := OptionButton.new()
+			picker.add_item("Replace " + str(Game.summoners[ch.summoners[i]].name))
+			var available := []
+			for id in Game.summoner_ids:
+				if not ch.summoners.has(id) and (not world.aram or id not in Game.Mayhem.DISALLOWED_SPELLS):
+					picker.add_item(Game.summoners[id].name)
+					available.append(id)
+			picker.disabled = world.time < 360.0
+			picker.item_selected.connect(func(index: int):
+				if index > 0:
+					world.send_command("rune", ["spellbook", i, available[index - 1]])
+					dialog.queue_free())
+			box.add_child(picker)
+	dialog.popup_centered(Vector2i(320, 200))
 
 
 func show_end(t: int) -> void:
@@ -397,8 +608,13 @@ func announce_rich(bbcode: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_inspection()
 	var t := int(world.time)
 	top_label.text = "%s %d  :  %d %s      %02d:%02d" % [Game.TEAM_NAMES[0], world.kills[0], world.kills[1], Game.TEAM_NAMES[1], t / 60, t % 60]
+	if world.urf:
+		top_label.text += "      ARURF"
+	if world.jungle != null:
+		top_label.text += "      Drakes %d : %d" % [world.jungle.drakes[0].size(), world.jungle.drakes[1].size()]
 	var now := Time.get_ticks_msec()
 	var before := feed.size()
 	feed = feed.filter(func(f): return now - f[1] < 10000)
@@ -412,6 +628,8 @@ func _process(_delta: float) -> void:
 	center_label.text = ""
 	if not world.started:
 		center_label.text = "Waiting for players..."
+	elif ch != null and ch.sion != null and ch.sion.form == SionKit.RISING and not world.ended:
+		center_label.text = "GLORY IN DEATH\nRising in %.1f" % maxf(ch.sion.rise_left, 0.0)
 	elif ch != null and ch.dead and not world.ended:
 		center_label.text = "YOU DIED\nRespawning in %d" % ceili(ch.respawn_timer)
 	elif ch != null and ch.recall_timer > 0.0:
@@ -421,6 +639,7 @@ func _process(_delta: float) -> void:
 		_build_tooltips(ch)
 	if ch != null:
 		_update_rank_ui(ch)
+	_update_augments(ch)
 	_update_effects(_delta, ch)
 	_notice_t += _delta
 	notice_label.modulate.a = clampf(2.5 - _notice_t, 0.0, 1.0)
@@ -432,8 +651,10 @@ func _process(_delta: float) -> void:
 	for s in sum_boxes:
 		s.queue_redraw()
 	_place_bar()
+	_update_ability_tip(ch, _delta)
 	minimap.queue_redraw()
 	minimap_units.queue_redraw()
+	ping_overlay.queue_redraw()
 	if scores.visible:
 		scores.queue_redraw()
 
@@ -490,37 +711,95 @@ func _update_effects(delta: float, ch: Champion) -> void:
 			_ready_flash[s] = maxf(float(_ready_flash.get(s, 0.0)) - delta * 2.5, 0.0)
 
 
-func _build_tooltips(ch: Champion) -> void:
-	var p: Dictionary = ch.def.passive
-	slot_boxes.p.tooltip_text = "Passive - %s\n%s" % [p.name, p.description]
-	for slot in ["q", "w", "e", "r"]:
-		var ab = ch.base_ability(slot)
-		if ab == null:
-			slot_boxes[slot].tooltip_text = "(no ability)"
-			continue
-		var r := int(ch.ranks.get(slot, 0))
+func _input(event: InputEvent) -> void:
+	# In the WASD preset, Shift also casts summoner spell 2. Hovering a champion
+	# slot gives the tooltip priority without changing the combat binding.
+	if event is InputEventKey and event.keycode == KEY_SHIFT and event.pressed \
+			and world.local_champion != null and slot_boxes.find_key(get_viewport().gui_get_hovered_control()) != null:
+		get_viewport().set_input_as_handled()
+
+
+func _update_ability_tip(ch: Champion, delta: float) -> void:
+	var hovered := get_viewport().gui_get_hovered_control()
+	var key = slot_boxes.find_key(hovered)
+	var slot: String = key if key != null and ch != null else ""
+	if slot != _hovered_slot:
+		_hovered_slot = slot
+		_hover_time = 0.0
+		_ability_tip.hide()
+	if slot.is_empty():
+		return
+	_hover_time += delta
+	if _hover_time < 0.5:
+		return
+	var expanded := Input.is_key_pressed(KEY_SHIFT)
+	var text := _ability_tip_content(ch, slot, expanded)
+	var width := minf(470.0 if expanded else 320.0, ui_root.size.x - 16.0)
+	if _ability_tip_text.text != text or not _ability_tip.visible or _ability_tip.size.x != width:
+		_ability_tip_text.custom_minimum_size.x = width - 20.0
+		_ability_tip_text.size.x = width - 20.0
+		_ability_tip_text.text = text
+		_ability_tip.reset_size()
+	var rect: Rect2 = hovered.get_global_rect()
+	_ability_tip.position = Vector2(
+		clampf(rect.get_center().x - width * 0.5, 8.0, ui_root.size.x - width - 8.0),
+		maxf(8.0, rect.position.y - _ability_tip.size.y - 12.0))
+	_ability_tip.show()
+
+
+func _ability_tip_content(ch: Champion, slot: String, expanded: bool) -> String:
+	var hint := "Release Shift for summary" if expanded else "Hold Shift for details"
+	if slot == "p":
+		var p: Dictionary = ch.def.passive
+		return "Passive - %s\n%s\n\n%s" % [p.name, _ability_description(p, expanded), hint]
+	var base = ch.def.abilities.get(slot)
+	if base == null:
+		return "(no ability)"
+	var ab: Dictionary = ch.active_ability(slot)
+	if ch.sion != null and ch.sion.form == SionKit.ZOMBIE:
+		return "%s\n%s" % [ab.name, _ability_description(ab, expanded)]
+	var rank := int(ch.ranks.get(slot, 0))
+	var is_emp: bool = ch.empowered.get(slot, false)
+	var lines := PackedStringArray(["%s - %s%s%s" % [slot.to_upper(), ab.name,
+		" (rank %d/%d)" % [rank, base.max_rank] if expanded else "", "   EMPOWERED" if is_emp else ""]])
+	_append_ability_tip(lines, ch, ab, rank, expanded)
+	var cur = ch.base_ability(slot)
+	if cur.get("recast") is Dictionary and ab == cur:
+		lines.append("\nRecast - %s" % cur.recast.name)
+		_append_ability_tip(lines, ch, cur.recast, rank, expanded)
+	var emp = base.get("empowered")
+	if emp is Dictionary and not is_emp:
+		lines.append("\nEmpowered - %s%s" % [emp.name, "   (Alt+%s to empower now)" % Controls.label("ability_" + slot) if ch.can_empower(slot) else ""])
+		lines.append(_ability_description(emp, expanded))
+	if expanded and ab.auto_rank:
+		lines.append("Damage, healing and shielding: +%d%% per rank after rank 1 (additive)." % (50 if slot == "r" else 25))
+	if rank == 0:
+		lines.append("Not learned: Ctrl+%s or + to level up." % Controls.label("ability_" + slot))
+	lines.append("\n" + hint)
+	return "\n".join(lines)
+
+
+static func _ability_description(ab: Dictionary, expanded: bool) -> String:
+	return ab.description if expanded and not ab.description.is_empty() else ab.short_description
+
+
+static func _append_ability_tip(lines: PackedStringArray, ch: Champion, ab: Dictionary, rank: int, expanded: bool) -> void:
+	if expanded:
+		var ctx := {"caster": ch, "rank": maxi(rank, 1)}
 		var cost := ch.ability_cost(ab)
-		var lines := PackedStringArray()
-		lines.append("%s - %s   (rank %d/%d)%s" % [slot.to_upper(), ab.name, r, int(ab.max_rank), "   EMPOWERED" if ch.empowered.get(slot, false) else ""])
-		var meta := "Cooldown: %.1fs" % ch.ability_cooldown(ab)
+		var meta := "Cooldown: %s s" % String.num(ch.ability_cooldown(ab), 2).trim_suffix(".0")
 		if cost > 0.0:
-			meta += "   Cost: %d %s" % [int(cost), "health" if ab.cost_type == "health" else "mana"]
-		meta += "   Range: %d" % int(Effects.num(ab.range, {"caster": ch, "rank": maxi(r, 1)}, 700.0))
+			meta += "  |  Cost: %s %s" % [String.num(cost, 2).trim_suffix(".0"), ab.cost_type]
+		if ab.targeting != "self":
+			meta += "  |  Range: %s" % String.num(Effects.num(ab.range, ctx, 700.0), 2).trim_suffix(".0")
+		var cast_time := Effects.num(ab.cast_time, ctx)
+		if cast_time > 0.0:
+			meta += "  |  Cast time: %s s" % String.num(cast_time, 2).trim_suffix(".0")
 		lines.append(meta)
-		lines.append(str(ab.description))
-		var rc = ab.get("recast")
-		if rc is Dictionary:
-			lines.append("Recast - %s   (cooldown %.1fs)" % [rc.name, ch.ability_cooldown(rc)])
-			lines.append(str(rc.description))
-		var emp = ch.def.abilities[slot].get("empowered")
-		if emp is Dictionary and not ch.empowered.get(slot, false):
-			lines.append("Empowered - %s%s" % [emp.name, "   (Alt+%s to empower now)" % Controls.label("ability_" + slot) if ch.can_empower(slot) else ""])
-			lines.append(str(emp.description))
-		if r == 0:
-			lines.append("Not learned yet: press Ctrl+%s or the + button when you have a skill point." % Controls.label("ability_" + slot))
-		elif ab.get("auto_rank", false) and r < int(ab.max_rank):
-			lines.append("Next rank: +%d%% damage/healing, shorter cooldown." % (50 if slot == "r" else 25))
-		slot_boxes[slot].tooltip_text = "\n".join(lines)
+	lines.append(_ability_description(ab, expanded))
+
+
+func _build_tooltips(ch: Champion) -> void:
 	for i in 2:
 		var sp = ch.summoner_def(i)
 		if sp == null:
@@ -559,6 +838,46 @@ func _place_bar() -> void:
 
 
 # ---------------------------------------------------------------- drawing ---
+
+func _draw_minimap_pings(c: Control, sc: float) -> void:
+	for ping in world.pings.markers:
+		var at: Vector2 = ping.at * sc
+		var tint := Color(World.PINGS.color(ping.kind), minf(1.0, ping.left * 2.0))
+		c.draw_circle(at, 4.0, tint)
+		c.draw_arc(at, 8.0 + fmod((World.PINGS.LIFETIME - ping.left) * 15.0, 7.0), 0.0, TAU, 20, tint, 2.0, true)
+
+
+func _draw_pings(c: Control) -> void:
+	var pings := world.pings
+	for ping in pings.markers:
+		var at: Vector2 = world.get_canvas_transform() * ping.at
+		if not Rect2(Vector2.ZERO, c.size).has_point(at):
+			continue
+		var tint := Color(World.PINGS.color(ping.kind), minf(1.0, ping.left * 2.0))
+		c.draw_arc(at, 14.0 + fmod((World.PINGS.LIFETIME - ping.left) * 25.0, 12.0), 0.0, TAU, 32, tint, 2.0, true)
+		_ping_text(c, at - Vector2(0, 24), World.PINGS.LABELS[ping.kind], tint)
+	if pings.open_action == "":
+		return
+	var origin := pings.origin
+	var rect := Rect2(Vector2.ZERO, c.size).grow(-75.0)
+	var center := origin.clamp(rect.position, rect.end) if rect.has_area() else c.size * 0.5
+	var selected := pings.selection(get_viewport().get_mouse_position())
+	var choices := pings.wheel()
+	c.draw_circle(center, 75.0, Color(0.04, 0.06, 0.09, 0.91))
+	for i in choices.size():
+		var kind: String = choices[i]
+		var at := center + Vector2.UP.rotated(TAU * i / choices.size()) * 58.0
+		var tint := World.PINGS.color(kind)
+		c.draw_circle(at, 10.0, tint if selected == kind else tint.darkened(0.65))
+		_ping_text(c, at + Vector2(0, -13), World.PINGS.LABELS[kind], tint)
+	_ping_text(c, center + Vector2(0, 4), World.PINGS.LABELS[selected], Color.WHITE)
+
+
+func _ping_text(c: Control, at: Vector2, text: String, tint: Color) -> void:
+	var p := at - Vector2(60.0, 0.0)
+	c.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, 4, Color.BLACK)
+	c.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, tint)
+
 
 func _draw_bar(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.05, 0.06, 0.08, 0.92))
@@ -622,8 +941,9 @@ func _draw_bar(c: Control) -> void:
 			c.draw_rect(Rect2(x0 + k * (pw + 3.0), 80, pw, 6), Color(1, 0.82, 0.35) if on else Color(0.22, 0.23, 0.27))
 	var hb := Rect2(SLOT_X, 92, bw, 17)
 	var total := maxf(ch.stats.max_hp, ch.hp + ch.shield)
-	c.draw_rect(hb, Color(0.18, 0.06, 0.06))
-	c.draw_rect(Rect2(hb.position, Vector2(hb.size.x * ch.hp / total, hb.size.y)), Color(0.25, 0.75, 0.3))
+	var colorblind: bool = Game.prefs.colorblind_mode
+	c.draw_rect(hb, Unit.COLORBLIND_HP_TRACK if colorblind else Color(0.18, 0.06, 0.06))
+	c.draw_rect(Rect2(hb.position, Vector2(hb.size.x * ch.hp / total, hb.size.y)), ch.bar_color() if colorblind else Color(0.25, 0.75, 0.3))
 	if ch.shield > 0.0:
 		c.draw_rect(Rect2(hb.position + Vector2(hb.size.x * ch.hp / total, 0), Vector2(hb.size.x * ch.shield / total, hb.size.y)), Color(0.9, 0.9, 0.95))
 	if ch.bond > 0.0:
@@ -635,8 +955,14 @@ func _draw_bar(c: Control) -> void:
 			c.draw_rect(hb.grow(1.0), Color(Unit.BOND_COLOR.lightened(0.3), 0.55 + 0.45 * sin(Time.get_ticks_msec() / 125.0)), false, 2.0)
 		c.draw_string_outline(font, hb.position + Vector2(4, 13), "Bond %d%%" % roundi(bf * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color.BLACK)
 		c.draw_string(font, hb.position + Vector2(4, 13), "Bond %d%%" % roundi(bf * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Unit.BOND_COLOR.lightened(0.6))
-	c.draw_string(font, hb.position + Vector2(0, 13), "%d / %d" % [int(ch.hp), int(ch.stats.max_hp)], HORIZONTAL_ALIGNMENT_CENTER, hb.size.x, 13)
-	c.draw_string(font, hb.position + Vector2(0, 13), "+%.1f " % ch.stats.get("hp_regen", 0.0), HORIZONTAL_ALIGNMENT_RIGHT, hb.size.x, 11, Color(0.8, 1, 0.8, 0.8))
+	var hp_text := "%d / %d" % [int(ch.hp), int(ch.stats.max_hp)]
+	var regen_text := "+%.1f " % ch.stats.get("hp_regen", 0.0)
+	var hp_text_pos := hb.position + Vector2(0, 13)
+	if colorblind:
+		c.draw_string_outline(font, hp_text_pos, hp_text, HORIZONTAL_ALIGNMENT_CENTER, hb.size.x, 13, 4, Color.BLACK)
+		c.draw_string_outline(font, hp_text_pos, regen_text, HORIZONTAL_ALIGNMENT_RIGHT, hb.size.x, 11, 3, Color.BLACK)
+	c.draw_string(font, hp_text_pos, hp_text, HORIZONTAL_ALIGNMENT_CENTER, hb.size.x, 13)
+	c.draw_string(font, hp_text_pos, regen_text, HORIZONTAL_ALIGNMENT_RIGHT, hb.size.x, 11, Color.WHITE if colorblind else Color(0.8, 1, 0.8, 0.8))
 	var mb := Rect2(SLOT_X, 112, bw, 13)
 	if ch.stats.max_mana > 0.0:
 		c.draw_rect(mb, Color(0.06, 0.08, 0.2))
@@ -652,6 +978,38 @@ func _draw_bar(c: Control) -> void:
 	c.draw_string(font, Vector2(gx + 22, 38), str(int(ch.gold)), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.88, 0.4))
 	if ch.can_shop():
 		c.draw_string(font, Vector2(gx, 60), "can shop", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 1, 0.6, 0.8))
+	_draw_jungle_pills(c, ch)
+
+
+const PILLS := [["Blue", Color(0.3, 0.55, 1.0)], ["Red", Color(1.0, 0.4, 0.25)], ["Baron", Color(0.7, 0.4, 1.0)], ["Elder", Color(0.8, 0.75, 1.0)]]
+const DRAKE_COLORS := {"infernal": Color(0.95, 0.4, 0.15), "mountain": Color(0.75, 0.58, 0.35), "ocean": Color(0.25, 0.65, 0.9), "cloud": Color(0.82, 0.9, 0.97)}
+
+
+## Jungle buffs with their time left, then your team's drakes (and Soul), above the stats panel.
+func _draw_jungle_pills(c: Control, ch: Champion) -> void:
+	if world.jungle == null:
+		return
+	var x := 6.0
+	var times := ch.jungle_buff_times()
+	for i in mini(times.size(), PILLS.size()):
+		if times[i] <= 0.0:
+			continue
+		var label := "%s %d:%02d" % [PILLS[i][0], int(times[i]) / 60, int(times[i]) % 60]
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+		c.draw_rect(Rect2(x, -48, w, 19), Color(0.05, 0.06, 0.08, 0.9))
+		c.draw_rect(Rect2(x, -48, w, 19), PILLS[i][1], false, 2.0)
+		c.draw_string(font, Vector2(x + 7, -34), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PILLS[i][1].lightened(0.4))
+		x += w + 6.0
+	var team := clampi(ch.team, 0, 1)
+	for e in world.jungle.drakes[team]:
+		var col: Color = DRAKE_COLORS.get(e, Color.WHITE)
+		var p := Vector2(x + 8, -38)
+		c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0)]), col)
+		c.draw_polyline(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0), p + Vector2(0, -8)]), Color.BLACK, 1.5)
+		x += 18.0
+	var soul: String = world.jungle.soul[team]
+	if soul != "":
+		c.draw_string(font, Vector2(x + 4, -34), "%s Soul" % soul.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DRAKE_COLORS.get(soul, Color.WHITE))
 
 
 func _draw_item_slot(c: Control, i: int) -> void:
@@ -705,6 +1063,16 @@ func _draw_slot(c: Control, slot: String) -> void:
 			nm = ab.name
 	var cd: float = ch.cooldowns.get(slot, 0.0) if slot != "p" else 0.0
 	var learned: bool = slot == "p" or int(ch.ranks.get(slot, 0)) > 0
+	var surge_spent := false
+	if ch.sion != null and slot != "p":
+		if ch.sion.form == SionKit.ZOMBIE:
+			learned = true
+			cd = 0.0
+			recast_t = 1.0 if not ch.sion.surge_used else 0.0
+			surge_spent = ch.sion.surge_used
+		elif slot == "r" and ch.sion.action == SionKit.CHARGE:
+			cd = maxf(0.5 - ch.sion.elapsed, 0.0)
+			recast_t = 1.0
 	if icon != null:
 		c.draw_texture_rect(icon, r.grow(-3), false)
 	elif nm != "":
@@ -730,7 +1098,7 @@ func _draw_slot(c: Control, slot: String) -> void:
 		var txt := ("%.1f" % cd) if cd < 1.0 else str(ceili(cd))
 		c.draw_string_outline(font, Vector2(0, 42), txt, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 22, 5, Color.BLACK)
 		c.draw_string(font, Vector2(0, 42), txt, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 22)
-	elif slot != "p" and (ch.dead or ch.flags & (Unit.F_STUN | Unit.F_SILENCE | Unit.F_STASIS)):
+	elif slot != "p" and (surge_spent or ch.dead or ch.flags & (Unit.F_STUN | Unit.F_SILENCE | Unit.F_STASIS)):
 		c.draw_rect(r, Color(0, 0, 0, 0.55))
 	if not learned:
 		c.draw_rect(r, Color(0.02, 0.02, 0.04, 0.72))
@@ -841,14 +1209,21 @@ func _draw_summoner(c: Control, i: int) -> void:
 func _draw_minimap(c: Control) -> void:
 	var m := world.map
 	var sc := c.size.x / m.size.x
+	var xf := Transform2D(0.0, Vector2(sc, sc), 0.0, Vector2.ZERO)
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), m.ground.darkened(0.2))
 	for l in m.lanes:
 		var pts := PackedVector2Array()
 		for p in l:
 			pts.append(p * sc)
-		c.draw_polyline(pts, m.lane_color, 5.0)
+		c.draw_polyline(pts, m.lane_color, maxf(5.0, m.lane_width * 2.0 * sc))
+	for p in m.rivers:
+		c.draw_colored_polygon(xf * p, Color(0.2, 0.42, 0.55))
+	for p in m.brushes:
+		c.draw_colored_polygon(xf * p, m.ground.darkened(0.45))
 	for r in m.walls:
 		c.draw_rect(Rect2(r.position * sc, r.size * sc), m.wall_color)
+	for p in m.polys:
+		c.draw_colored_polygon(xf * p, m.wall_color)
 	for t in 2:
 		c.draw_circle(m.spawns[t] * sc, 7.0, Color(Game.TEAM_COLORS[t], 0.6))
 
@@ -857,9 +1232,16 @@ func _draw_minimap(c: Control) -> void:
 func _draw_minimap_units(c: Control) -> void:
 	var sc := c.size.x / world.map.size.x
 	var lt := world.local_team
+	if world.jungle != null:
+		_draw_minimap_camps(c, sc)
+	for i in world.relic_positions.size():
+		if world.time >= world.relic_ready[i]:
+			c.draw_circle(world.relic_positions[i] * sc, 4.0, World.RELIC_COLOR)
 	for u in world.units:
 		if u.dead and not u.is_structure:
 			continue
+		if u is Monster and not u.epic:
+			continue  # camps have their own icons
 		if u.team != lt and not u.is_structure and not world.ended and not world.can_see(u, lt):
 			continue
 		var p: Vector2 = u.global_position * sc
@@ -876,19 +1258,57 @@ func _draw_minimap_units(c: Control) -> void:
 	var vs := get_viewport().get_visible_rect().size / world.camera.zoom
 	c.draw_rect(Rect2((world.camera.get_screen_center_position() - vs * 0.5) * sc, vs * sc), Color(1, 1, 1, 0.7), false, 1.0)
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.3, 0.32, 0.38), false, 2.0)
+	_draw_minimap_pings(c, sc)
+
+
+const CAMP_COLORS := {"blue": Color(0.3, 0.55, 1.0), "red": Color(1.0, 0.4, 0.25), "scuttle": Color(0.45, 0.85, 0.9),
+	"baron": Color(0.7, 0.4, 1.0)}
+
+
+## Jungle camp icons: coloured while up, grey with the respawn countdown while down.
+func _draw_minimap_camps(c: Control, sc: float) -> void:
+	var jg := world.jungle
+	for i in jg.camps.size():
+		var cp: Dictionary = jg.camps[i]
+		var p: Vector2 = cp.pos * sc
+		var epic: bool = cp.def.get("epic", false)
+		var r := 6.0 if epic else 4.0
+		var wait := jg.respawn_in(i)
+		var col: Color = CAMP_COLORS.get(cp.kind, Color(0.95, 0.82, 0.35))
+		if cp.kind == "dragon":
+			col = DRAKE_COLORS.get(jg.next_drake, col) if not jg.elder_time() else Color(0.8, 0.75, 1.0)
+		if wait > 0.0:
+			c.draw_circle(p, r, Color(0.15, 0.15, 0.17, 0.85))
+			c.draw_arc(p, r, 0, TAU, 12, Color(col, 0.5), 1.5)
+			if wait < 600.0 or epic:
+				var txt := str(ceili(wait)) if wait < 100.0 else "%d:%02d" % [int(wait) / 60, int(wait) % 60]
+				c.draw_string_outline(font, p + Vector2(-20, -r - 2), txt, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, 3, Color.BLACK)
+				c.draw_string(font, p + Vector2(-20, -r - 2), txt, HORIZONTAL_ALIGNMENT_CENTER, 40, 10, Color(0.9, 0.9, 0.9))
+		elif cp.kind != "scuttle":
+			c.draw_circle(p, r + 1.5, Color.BLACK)
+			c.draw_circle(p, r, col)
 
 
 func _minimap_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		var wp: Vector2 = event.position / minimap.size * world.map.size
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			world.send_command("move", [wp])
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			world.send_command("move", [_minimap_to_world(event.position)])
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			world.cam_locked = false
-			world.camera.global_position = wp
+			minimap_dragging = event.pressed
+			if minimap_dragging:
+				world.camera.global_position = _minimap_to_world(event.position)
+				world.camera.reset_smoothing()
+	elif event is InputEventMouseMotion and minimap_dragging:
+		world.camera.global_position = _minimap_to_world(event.position)
+		world.camera.reset_smoothing()
 
 
-func _draw_scores(c: Control) -> void:
+func _minimap_to_world(point: Vector2) -> Vector2:
+	return (point / minimap.size).clamp(Vector2.ZERO, Vector2.ONE) * world.map.size
+
+
+func _draw_scores(c: Scoreboard) -> void:
+	c.item_cells.clear()
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.05, 0.06, 0.08, 0.92))
 	var y := 44.0
 	for t in 2:
@@ -904,6 +1324,7 @@ func _draw_scores(c: Control) -> void:
 				var r := Rect2(470 + i * 36, y - 22, 32, 32)
 				if it != null:
 					ItemUI.draw_icon(c, r, it)
+					c.item_cells.append({"rect": r, "id": it.id})
 				else:
 					c.draw_rect(r, Color(0.2, 0.21, 0.25), false, 1.0)
 			# Summoner spells (cooldowns only for your team, like LoL).
@@ -923,3 +1344,17 @@ func _draw_scores(c: Control) -> void:
 				c.draw_rect(sr, Color(sp.color), false, 1.0)
 			y += 40.0
 		y += 20.0
+func _update_inspection() -> void:
+	var u := inspected_unit
+	var panel := inspect_label.get_parent() as Control
+	if not is_instance_valid(u) or u.dead or not world.can_see(u, world.local_team):
+		inspected_unit = null
+		panel.hide()
+		return
+	var name_line := u.display_name
+	if u is Champion:
+		name_line += "  Lv %d" % u.level
+	inspect_label.text = "%s\nHP %.0f / %.0f\nAD %.0f   Armor %.0f   MR %.0f\nMove %.0f   Range %.0f   Radius %.0f" % [
+		name_line, u.hp, u.stats.max_hp, u.stats.attack_damage, u.stats.armor, u.stats.magic_resist,
+		u.stats.move_speed, u.stats.attack_range, u.radius]
+	panel.show()
