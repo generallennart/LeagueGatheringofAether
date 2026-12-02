@@ -21,6 +21,11 @@ func _ready() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var c := world.local_champion
 	print("[inputtest] running as %s" % ("host" if world.is_server else "client"))
+	# The test runs with the player's saved settings: put the ones it relies on back to their defaults
+	# (in memory only - nothing is saved).
+	Game.prefs.amove_click = true
+	Game.prefs.amove_target = "cursor"
+	Game.prefs.target_champs_mode = "hold"
 	_check("default Q label", Controls.label("ability_q") == "Q")
 	_check("default summoner keys", Controls.label("summoner_1") == "D" and Controls.label("summoner_2") == "F")
 	var locked := world.cam_locked
