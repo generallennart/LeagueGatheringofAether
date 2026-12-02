@@ -1,0 +1,154 @@
+HACKAN THE SLASHER
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Hackan in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Bloodshed, Q - Slashing, W - Massacre, E - Bleed with me, R - Hackan will Hacken.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: melee fighter with a sword. He pays for his abilities with his own health and gets it back through lifesteal.
+
+DESIGN INTENT
+- No mana. Q, W and E each cost 5% of his current health.
+- His basic attacks are what matters. The abilities deal little damage themselves and exist to set up or multiply attacks.
+- HP is his main stat: the passive turns bonus HP into AD.
+
+STATS (level 1 / per level / level 18)
+HP: 660 / +115 / ~2615 (above average, ends high)
+HP regen (per 5s): 8 / +0.75 / ~21
+Resource: none
+AD: 69 / +3.8 / ~134 (high, ends above average). This is before the passive's conversion.
+Attack speed: 0.6 / +3.6% / ~0.97 (below average, ends above average)
+Attack range: 175 (slightly above average for melee). Doesn't scale.
+Armor: 38 / +3.8 / ~103 (high, ends average)
+MR: 32 / +2.05 / ~67 (normal)
+Move speed: 340 / +1 / 357 (average, ends above average)
+Size: 75 gameplay radius (above average, but not large). Doesn't scale.
+
+
+PASSIVE - BLOODSHED
+All three parts scale with his level where a range is given: the first value is level 1, the second is level 18, and it grows evenly in between.
+
+Lifesteal
+- His basic attacks have 5 - 15% lifesteal.
+
+HP into AD
+- He gains AD equal to 5 - 15% of his bonus HP.
+- Bonus HP means everything above his level 1 HP of 660: the HP from his levels and the HP from items and runes.
+- Example at level 18 with no items: 1955 bonus HP from levels, 15% of that is 293 AD, for 427 AD in total.
+
+Regen from missing health
+- Every second he heals 1 HP for every 100 HP he is missing. At 2000 missing HP that is 20 per second.
+- This comes on top of his normal HP regen.
+
+
+Q - SLASHING
+Type: wind-up, then a half-circle sweep
+Cost: 5% of his current health
+Cooldown: 12 / 10.5 / 9 / 7.5 / 6s
+Wind-up: 1s
+Shape: a 180 degree half circle in front of him, 280 units deep. That is 60% longer than his attack range.
+
+- He prepares for 1s and then sweeps.
+- He can move freely during the wind-up. The sweep goes in the direction he is facing at the moment it lands.
+- Every enemy in the half circle takes 20 / 30 / 40 / 50 / 60 physical damage. This damage is very low on purpose.
+- Outer half: enemies between 140 and 280 units away are also hit as if by 1 / 1 / 2 / 2 / 3 full basic attacks.
+- Each of those counts as a real basic attack in every way: full attack damage, on-hit effects, crit, lifesteal and anything else an attack would do.
+
+
+W - MASSACRE
+Type: self buff
+Cost: 5% of his current health
+Cooldown: 20s at every rank
+Duration: 5s
+
+- He gains a shield of 30 / 45 / 60 / 75 / 90 (+4% of his max HP) for 5s.
+- He gains +30 / 45 / 60 / 75 / 90% attack speed for 5s.
+- He gains +15 / 17.5 / 20 / 22.5 / 25% move speed for 5s.
+- Every basic attack he lands reduces the cooldown of W by 1s. This always works, not only during the buff.
+- Ranks do not shorten the cooldown.
+
+
+E - BLEED WITH ME
+Type: overhead slash in a long, thin line
+Cost: 5% of his current health
+Cooldown: 13 / 11.75 / 10.5 / 9.25 / 8s
+Channel: 0.4s. He cannot move during it.
+Range: 700
+Width: 100
+
+- After the channel he brings the sword down and hits everything in a long, thin line in front of him.
+- Enemies hit take 20 / 30 / 40 / 50 / 60 (+20% AD) physical damage. Again very low on purpose.
+- They are slowed by 50 / 62 / 74 / 87 / 99%. The slow fades to 0 over 3s.
+
+
+R - HACKAN WILL HACKEN
+Type: self buff
+Cost: none
+Cooldown: 120s at every rank
+Duration: 10s
+
+For 10s
+- All damage he deals to himself is reduced to 0. Q, W and E cost no health.
+- Everything his passive gives is increased by 50 / 100 / 200%. That applies to the lifesteal, to the AD from bonus HP and to the regen from missing health.
+- He gains +25 / 50 / 100% move speed.
+- Stuns on him are 25 / 38 / 50% shorter.
+
+Example at rank 3, level 18: 45% lifesteal, 45% of bonus HP as AD and 3 HP per second for every 100 missing HP.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - BLOODSHED
+Hackan's basic attacks have 5 - 15% (by level) lifesteal.
+He gains AD equal to 5 - 15% (by level) of his bonus HP, including the HP from his levels.
+Every second he heals 1 HP for every 100 HP he is missing.
+
+Q - SLASHING
+Cost: 5% current health. Cooldown: 12 / 10.5 / 9 / 7.5 / 6s.
+After 1s, during which he can move, Hackan sweeps a half circle in front of him, 280 units deep, for 20 / 30 / 40 / 50 / 60 physical damage. Enemies in the outer half are also hit by 1 / 1 / 2 / 2 / 3 full basic attacks, with everything an attack does.
+
+W - MASSACRE
+Cost: 5% current health. Cooldown: 20s.
+For 5s, Hackan gains a shield of 30 / 45 / 60 / 75 / 90 (+4% max HP), 30 / 45 / 60 / 75 / 90% attack speed and 15 / 17.5 / 20 / 22.5 / 25% move speed.
+Each basic attack reduces this cooldown by 1s.
+
+E - BLEED WITH ME
+Cost: 5% current health. Cooldown: 13 / 11.75 / 10.5 / 9.25 / 8s. Range: 700.
+After a 0.4s channel in which he cannot move, Hackan slashes a long, thin line. Enemies hit take 20 / 30 / 40 / 50 / 60 (+20% AD) physical damage and are slowed by 50 / 62 / 74 / 87 / 99%, fading over 3s.
+
+R - HACKAN WILL HACKEN
+Cooldown: 120s.
+For 10s, Hackan's abilities cost no health and his passive is 50 / 100 / 200% stronger. He gains 25 / 50 / 100% move speed, and stuns on him are 25 / 38 / 50% shorter.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Hackan's stats.
+
+PASSIVE - BLOODSHED
+Hackan's attacks heal him for [X]% of their damage. He gains [X] AD from his bonus HP, and he heals faster the more health he is missing.
+
+Q - SLASHING
+Costs 5% current health. Hackan winds up and sweeps a half circle for [X] physical damage. Enemies at the outer edge are also hit by [X] full basic attacks.
+
+W - MASSACRE
+Costs 5% current health. Hackan gains a [X] shield, [X]% attack speed and [X]% move speed for 5 seconds. His attacks shorten this cooldown.
+
+E - BLEED WITH ME
+Costs 5% current health. Hackan slashes a long, thin line for [X] physical damage and slows enemies by [X]%, fading over 3 seconds.
+
+R - HACKAN WILL HACKEN
+For 10 seconds, Hackan's abilities cost no health and his passive is [X]% stronger. He moves [X]% faster, and stuns on him are shorter.

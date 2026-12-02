@@ -1,0 +1,163 @@
+WYNN THE WISE
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Wynn in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Vision, Q - Flow, W - Calm, E - Omnipresence, R - Pacify.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: ranged support with a short attack range.
+
+DESIGN INTENT
+- Support-style stats: low damage, good mana regen, not tanky.
+- Her damage is mediocre everywhere, and it is lower still against minions and monsters. She is not meant to farm.
+- Her strengths are getting to allies, moving enemies and keeping allies alive for as long as her mana lasts.
+
+STATS (level 1 / per level / level 18)
+HP: 560 / +90 / ~2090
+HP regen (per 5s): 5.5 / +0.55 / ~15
+Mana: 460 / +35 / ~1055
+Mana regen (per 5s): 11.5 / +0.4 / ~18
+AD: 50 / +3 / ~101
+Attack speed: 0.625 / +2% / ~0.84
+Attack range: 475 (ranged, but short. Most ranged champions have 525 to 550.)
+Armor: 26 / +4.5 / ~103
+MR: 30 / +1.3 / ~52
+Move speed: 335
+Size: 65 gameplay radius (normal)
+
+Minions and monsters: all of her abilities deal only 60% damage to minions and monsters.
+
+
+PASSIVE - VISION
+- Wynn moves faster while she is moving toward an allied champion within 2000 range.
+- If the ally is healthy, the bonus is 10% at level 1, growing evenly to 30% at level 18.
+- The lower the ally's health, the higher the bonus. It rises evenly as the ally loses health and reaches its maximum when the ally is at 33% health or below.
+- The maximum is 50% at level 1, growing evenly to 100% at level 18.
+- With several allies in range, she gets the highest bonus among the allies she is moving toward. The bonuses do not add up.
+
+
+Q - FLOW
+Type: line placed with two points, like Viktor's E
+Cost: 70 / 75 / 80 / 85 / 90 mana
+Cooldown: 14 / 13 / 12 / 11 / 10s
+Range to the first point: 900
+Line length: 800 (always the same)
+Line width: 160
+Delay: 0.5s
+
+How it is cast
+- She picks a first point within 900 range and then a second point. The second point only sets the direction.
+- This sets a line of 800 length, starting at the first point and running toward the second.
+- The two points and the line are never shown in the game, to either team. They only exist for the engine, as with Viktor's E. The one exception is Wynn's own aiming indicator while she places them.
+- After 0.5s a wide projectile shoots quickly along the line, from the first point to the end (speed 2000). The projectile itself is visible to everyone, and it is the only thing enemies see.
+
+What it does to every enemy it hits, in this order
+1. It carries the enemy 300 units along the line, in the direction it is flying. The enemy stops early at a wall.
+2. It deals 70 / 105 / 140 / 175 / 210 (+40% AP) magic damage.
+3. It stuns the enemy for 0.75s, starting when the push ends.
+- Each enemy is hit once. The projectile passes through enemies and hits all of them.
+
+
+W - CALM
+Type: channel around herself, held as long as she wants (like Master Yi's W)
+Cost: 20 / 25 / 30 / 35 / 40 mana per tick. A tick happens every 0.5s, and the first one happens on cast.
+Cooldown: 3s at every rank. It starts when the channel stops.
+Radius: 500
+
+Channel
+- Wynn stands still and channels. She cannot move, attack or cast while she holds it.
+- There is no time limit. It ends when she stops it, when she runs out of mana, or when crowd control interrupts her, as with Master Yi's W.
+- It costs a lot of mana on purpose: 40 / 50 / 60 / 70 / 80 mana per second.
+
+Every tick, allied champions in the area and Wynn herself
+- are healed for 6 / 9 / 12 / 15 / 18 (+4% AP)
+- gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) that lasts only 1s, so it is gone almost at once when they leave or she stops
+- have +10 / 12.5 / 15 / 17.5 / 20% move speed while they are inside
+
+Every tick, enemies in the area
+- take 8 / 12 / 16 / 20 / 24 (+5% AP) magic damage
+- are slowed by 10 / 12.5 / 15 / 17.5 / 20% while they are inside
+
+
+E - OMNIPRESENCE
+Type: global teleport after a long animation
+Cost: 100 mana
+Cooldown: 130 / 109 / 88 / 66 / 45s
+Range: anywhere on the map
+Animation: 5s
+
+- Wynn picks any spot on the map and spends 5s in the cast animation. She cannot move, attack or cast during it.
+- It is an animation, not a channel. Nothing interrupts it, not even crowd control, and she cannot cancel it. Once it has started, the teleport always happens unless she dies.
+- During the 5s her team sees the area around the target spot as if she were standing there.
+- When the 5s are over she teleports to the spot.
+- The target spot has no marker. Enemies do not see where she is going.
+
+
+R - PACIFY
+Type: targeted suppression with a drag
+Cost: 100 mana
+Cooldown: 120 / 100 / 80s
+Range: 550
+
+- Wynn suppresses one enemy champion for up to 2.5s.
+- While it lasts, the enemy is slowly dragged toward her cursor, at 150 units per second. That is up to about 375 units over the full time.
+- The enemy cannot be dragged through walls.
+- It deals 100 / 175 / 250 (+40% AP) magic damage in total, spread evenly over the 2.5s.
+- Wynn has to keep channeling. Anything else she does ends it early: moving, attacking, casting or using an item. Crowd control on her ends it too.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - VISION
+Wynn moves 10 - 30% (by level) faster toward allied champions within 2000 range. The bonus grows the lower the ally's health is, up to 50 - 100% (by level) at 33% health or below.
+All of her abilities deal 60% damage to minions and monsters.
+
+Q - FLOW
+Cost: 70 / 75 / 80 / 85 / 90 mana. Cooldown: 14 / 13 / 12 / 11 / 10s. Range: 900.
+Wynn picks a point and a direction. After 0.5s a wide projectile shoots 800 units along that line. Enemies hit are carried 300 units along with it, take 70 / 105 / 140 / 175 / 210 (+40% AP) magic damage and are then stunned for 0.75s.
+
+W - CALM
+Cost: 20 / 25 / 30 / 35 / 40 mana every 0.5s. Cooldown: 3s after she stops.
+Wynn channels for as long as she likes and cannot move. Crowd control interrupts it. Every 0.5s, she and allied champions within 500 range are healed for 6 / 9 / 12 / 15 / 18 (+4% AP) and gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) for 1s. They also gain 10 / 12.5 / 15 / 17.5 / 20% move speed inside the area.
+Enemies inside take 8 / 12 / 16 / 20 / 24 (+5% AP) magic damage every 0.5s and are slowed by 10 / 12.5 / 15 / 17.5 / 20%.
+
+E - OMNIPRESENCE
+Cost: 100 mana. Cooldown: 130 / 109 / 88 / 66 / 45s. Range: global.
+After a 5s cast animation, Wynn teleports to the chosen spot anywhere on the map. During the animation she sees the area around that spot. Nothing can interrupt it.
+
+R - PACIFY
+Cost: 100 mana. Cooldown: 120 / 100 / 80s. Range: 550.
+Wynn suppresses an enemy champion for up to 2.5s and deals 100 / 175 / 250 (+40% AP) magic damage over that time. Meanwhile she slowly drags the enemy toward her cursor, but not through walls. Doing anything else, moving included, ends it early.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Wynn's stats.
+
+PASSIVE - VISION
+Wynn moves [X]% faster toward nearby allied champions, and much faster when they are low on health.
+
+Q - FLOW
+Wynn picks a point and a direction. A moment later a projectile shoots along that line. It carries enemies with it, deals [X] magic damage and then stuns them.
+
+W - CALM
+Wynn channels as long as she wants, at a high mana cost. She and nearby allies are healed for [X], shielded for [X] and move faster. Nearby enemies take [X] magic damage and are slowed.
+
+E - OMNIPRESENCE
+After 5 seconds, Wynn teleports anywhere on the map. She sees the target area while she waits, and nothing can interrupt her.
+
+R - PACIFY
+Wynn suppresses an enemy champion for up to 2.5 seconds, dealing [X] magic damage, and slowly drags it toward her cursor. Doing anything else ends it early.

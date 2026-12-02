@@ -1,0 +1,207 @@
+NULL
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Null in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Power, Q - Tab, W - Shift, E - Select, R - Delete.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: a basic ranged attacker. Slightly short range and slightly low AD, but solid attack speed.
+
+DESIGN INTENT
+- He is balanced around Q and W. Those two define his builds. E is good to level but less important, though some players should still level it second.
+- AP on-hit build: plays like a Kog'Maw-style Kai'Sa. It lives on W's on-hit damage.
+- AD build: similar, but more of a caster and crit champion, because Q scales with AD and crit and W's on-hit damage can crit.
+- Full AP build: also possible. It plays like a mage who happens to deal huge percent-health damage, with Q for poke and E for the health damage.
+- W's base numbers are good on their own, so both AD and AP get real value from it.
+- E makes him a possible jungler.
+- Every ability has a limit against monsters.
+
+STATS (level 1 / per level / level 18)
+HP: 600 / +100 / ~2300
+HP regen (per 5s): 3.5 / +0.55 / ~13
+Mana: 340 / +40 / ~1020
+Mana regen (per 5s): 8 / +0.7 / ~20
+AD: 55 / +2.8 / ~103 (slightly below average)
+Attack speed: 0.68 / +3% / ~1.03 (solid)
+Attack range: 525 (slightly below the usual 550). Doesn't scale. W adds range for a short time.
+Armor: 26 / +4.5 / ~103
+MR: 30 / +1.3 / ~52
+Move speed: 330
+Size: 65 gameplay radius (normal)
+
+
+PASSIVE - POWER
+
+No collision
+- Null ignores collision with champions and minions, like Fizz. He walks straight through them and never gets stuck on a minion wave.
+- He does not ignore terrain.
+
+Penetration gives power
+- Every point of lethality also gives him +0.5 AD.
+- Every point of flat magic penetration also gives him +1 AP.
+- Only flat values count. Percent armor penetration and percent magic penetration give nothing.
+- He keeps the lethality and the magic penetration themselves. The AD and AP come on top.
+
+
+Q - TAB
+Type: skillshot with a 1s wind-up
+Cost: 50 / 55 / 60 / 65 / 70 mana
+Cooldown: 13 / 11 / 9 / 7 / 5s
+Wind-up: 1s
+Range: 900
+Projectile width: 80
+Projectile speed: 2400
+Burst radius: 175
+
+Wind-up (works like Taliyah's Q)
+- Null winds up for 1s and then flings the projectile.
+- The direction is set when Q is cast. Only the starting point moves with him.
+- He can move freely during the wind-up. The projectile comes out from wherever he is when the 1s is over.
+- He can use W or Flash during the wind-up to change where it comes out. Every other ability and item works too, R included.
+- The only thing he can't do during the wind-up is basic attack.
+- Crowd control does not cancel the wind-up. The projectile still comes out when the 1s is over. Only his death cancels it.
+
+Projectile
+- It flies far and fast. It stops at the first enemy it hits, or at the end of its range, and bursts there.
+- The burst is slightly larger than the projectile, like Hwei's fireball. Projectile and burst are about the size of Hwei's, but this one flies faster and a bit further.
+- Damage to every enemy in the burst: 70 / 110 / 150 / 190 / 230 (+80 / 90 / 100 / 110 / 120% bonus AD) (+50 / 55 / 60 / 65 / 70% AP) physical damage. The ratios grow with rank.
+- Crit: the damage is increased by half of his crit chance, so +50% at 100% crit chance.
+- Slow: enemies hit are slowed by 25 / 37.5 / 50 / 62.5 / 75%. The slow fades to 0 over 1s.
+- Monsters: at most 250 / 325 / 400 / 475 / 550 damage to a monster.
+
+
+W - SHIFT
+Type: blink with a buff
+Cost: 70 mana
+Cooldown: 24 / 21 / 18 / 15 / 12s. It only starts when the 6s buff ends.
+Cooldown floor: ability haste lowers the cooldown as usual, but it can never go below 10s.
+Range: 450
+
+Effect, all at once on cast:
+- Blink: Null teleports to the target spot. It is instant and crosses walls.
+- Speed: +40% move speed that fades to 0 over 1s.
+- Stealth: he is invisible for 1s. It works like most stealth in League:
+    Ends it early: basic attacks, his abilities, and anything hostile, such as Ignite or a damaging item active.
+    Does not end it: walking, Flash, Ghost, Heal, Barrier and item actives that are not hostile.
+- Buff for 6s. It starts on cast, so it already runs down during the stealth:
+    Attack speed: +25 / 35 / 45 / 55 / 65%
+    Attack range: +50 / 75 / 100 / 125 / 150
+    On-hit: his basic attacks deal an extra 20 / 35 / 50 / 65 / 80 (+20% AP) magic damage.
+- The on-hit damage can crit. When the attack crits, the on-hit damage is multiplied by his crit damage too.
+- Monsters: the on-hit damage is at most 120 per attack against monsters.
+
+Why it is built this way
+- The base on-hit damage is high, so an AD crit build gets real value from it through crits.
+- The AP ratio makes it the core of the AP on-hit build.
+- Attack speed, range, AP and crit all matter here, and so does the cooldown: the buff is up for 6s of every 18s at max rank, and for 6s of every 16s with enough ability haste.
+
+
+E - SELECT
+Type: targeted mark
+Cost: 40 mana
+Cooldown: 14 / 13 / 12 / 11 / 10s
+Range: 600
+Mark duration: 8s
+
+Effect
+- Null marks one enemy.
+- His 4th basic attack on the marked enemy sets the mark off. Only Null's own basic attacks count.
+- The enemy then takes magic damage equal to 8 / 10 / 12 / 14 / 16% (+4% per 100 AP) (+3% per 100 bonus AD) of its current health.
+- If the mark runs out before the 4th attack, nothing happens.
+
+Monsters (this is what makes him a jungler)
+- Against monsters the damage is 50% higher.
+- It is at least 60 / 90 / 120 / 150 / 180 and at most 250 / 325 / 400 / 475 / 550.
+
+
+R - DELETE
+Type: dash, then a sweeping kick
+Cost: 100 mana
+Cooldown: 120 / 100 / 80s
+Dash range: 700 (a bit more than Alistar's W, which is 650)
+Kick: a 130 degree arc in front of him, 650 range (about Alistar's W)
+Knockback: 800 units (like Lee Sin's R)
+
+Step 1 - Dash
+- Start-up: the dash is not quite instant. There is a very short moment (0.2s) between the cast and the start of the dash.
+- Flash: during that start-up Null can Flash, and the dash then starts from his new position. From the moment the dash starts until the kick is over, he cannot Flash.
+- Null dashes forward in the target direction.
+- Unstoppable: for the whole dash he is immune to crowd control, like Warwick during his ultimate. Nothing can stop or redirect the dash.
+- If he hits an enemy champion, the dash stops there. That champion takes 100 / 150 / 200 (+50% bonus AD) (+40% AP) physical damage and is knocked up for 0.55s.
+- Minions and monsters do not stop the dash.
+- If he hits no champion, he dashes the full 700.
+
+Step 2 - Sweeping kick
+- 0.6s after the dash ends, by a hit or at full range, Null kicks in a wide arc forward.
+- Every enemy in the arc takes 200 / 300 / 400 (+100% bonus AD) (+70% AP) physical damage.
+- The damage is increased by up to 50%, based on how much health the enemy is missing.
+- Every enemy hit is kicked 800 units away from Null. The knockback carries them over walls.
+- The kick cannot be stopped either. It always happens 0.6s after the dash ends, whether the dash hit a champion or not, and crowd control on Null in those 0.6s does not prevent it.
+- The champion that stopped the dash is hit by the kick 100% of the time, wherever it is by then.
+
+Monsters
+- Each of the two hits deals at most 400 / 600 / 800 damage to a monster.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - POWER
+Null ignores collision with champions and minions.
+He also gains 0.5 AD for every point of lethality and 1 AP for every point of flat magic penetration. Percent penetration gives nothing.
+
+Q - TAB
+Cost: 50 / 55 / 60 / 65 / 70 mana. Cooldown: 13 / 11 / 9 / 7 / 5s. Range: 900.
+Null winds up for 1s and then flings a fast projectile in the chosen direction, from wherever he is standing by then. He can move, blink and cast during the wind-up, but he can't attack. Crowd control does not stop it.
+The projectile bursts on the first enemy hit or at the end of its range. Enemies in the burst take 70 / 110 / 150 / 190 / 230 (+80 / 90 / 100 / 110 / 120% bonus AD) (+50 / 55 / 60 / 65 / 70% AP) physical damage, increased by up to 50% with his crit chance.
+They are also slowed by 25 / 37.5 / 50 / 62.5 / 75%, fading over 1s.
+Deals at most 250 / 325 / 400 / 475 / 550 damage to monsters.
+
+W - SHIFT
+Cost: 70 mana. Cooldown: 24 / 21 / 18 / 15 / 12s, starting when the buff ends (never below 10s). Range: 450.
+Null blinks to the target spot. He turns invisible for 1s, or until he attacks, casts an ability or uses anything hostile, and gains 40% move speed that fades over 1s.
+For 6s from the cast he also gains 25 / 35 / 45 / 55 / 65% attack speed and 50 / 75 / 100 / 125 / 150 attack range, and his attacks deal an extra 20 / 35 / 50 / 65 / 80 (+20% AP) magic damage on hit. This extra damage can crit.
+The on-hit damage is at most 120 against monsters.
+
+E - SELECT
+Cost: 40 mana. Cooldown: 14 / 13 / 12 / 11 / 10s. Range: 600.
+Null marks an enemy for 8s. His 4th basic attack on it deals magic damage equal to 8 / 10 / 12 / 14 / 16% (+4% per 100 AP) (+3% per 100 bonus AD) of its current health.
+Against monsters this deals 50% more: at least 60 / 90 / 120 / 150 / 180 and at most 250 / 325 / 400 / 475 / 550.
+
+R - DELETE
+Cost: 100 mana. Cooldown: 120 / 100 / 80s. Range: 700.
+Null dashes forward. He can Flash in the brief moment before the dash starts, but not after. He is unstoppable during the dash, and the kick cannot be stopped either. The first enemy champion he hits stops the dash, takes 100 / 150 / 200 (+50% bonus AD) (+40% AP) physical damage and is knocked up for 0.55s.
+After 0.6s he kicks in a wide arc in front of him. Enemies hit take 200 / 300 / 400 (+100% bonus AD) (+70% AP) physical damage, increased by up to 50% the lower their health is, and are kicked 800 units away, even over walls. The champion that stopped the dash is always hit.
+Each hit deals at most 400 / 600 / 800 damage to monsters.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Null's stats.
+
+PASSIVE - POWER
+Null walks through champions and minions. Lethality also gives him AD, and magic penetration also gives him AP.
+
+Q - TAB
+Null winds up for a second and flings a fast projectile from where he stands. It bursts on the first enemy hit, dealing [X] physical damage and slowing enemies in the area. He can move during the wind-up but can't attack.
+
+W - SHIFT
+Null blinks, turns invisible for a moment and gains a burst of move speed. For 6 seconds he gains [X]% attack speed and [X] attack range, and his attacks deal [X] extra magic damage that can crit.
+
+E - SELECT
+Null marks an enemy. His 4th attack on it deals [X]% of its current health as magic damage. Stronger against monsters.
+
+R - DELETE
+Null dashes forward. A champion in his way stops him, takes [X] physical damage and is knocked up. He then kicks in a wide arc, dealing [X] physical damage, more to low-health enemies, and sends everyone hit flying back. Crowd control can't stop him during any of it.

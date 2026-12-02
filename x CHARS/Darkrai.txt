@@ -1,0 +1,248 @@
+DARKRAI
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Darkrai in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Bad Dreams, Q - Dark Pulse, W - Shadow Travel, E - Dark Void, R - Dream Eater.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: melee AP assassin built around putting enemies to sleep.
+
+DESIGN INTENT
+- Squishy and dependent on his abilities.
+- His abilities deal solid damage, but he needs R to actually burst someone down.
+- R needs a drowsy or sleeping target, so everything leads through E.
+- Most damage wakes sleeping enemies. His passive is the exception.
+- Abilities scale with their own rank, not with his level. Only the passive scales with level, because it has no rank.
+- E's cooldown is the main balance lever. Change that first when he is too strong or too weak.
+
+STATS (level 1 / per level / level 18)
+HP: 520 / +74 / ~1778 (very low). Exactly 2000 at level 21.
+HP regen (per 5s): 6 / +0.6 / ~16
+Mana: 400 / +40 / ~1080
+Mana regen (per 5s): 8 / +0.8 / ~21.6
+AD: 58 / +2.5 / ~101 (meh)
+Attack speed: 0.69 / +3.7% / ~1.12 (good). 1.2 at level 21.
+Attack range: 125 (melee)
+Armor: 26 / +4.2 / ~97 (below average)
+MR: 28 / +2.6 / ~72 (below average early, above average late)
+Move speed: 355 (rather fast)
+Size: 60 gameplay radius (a bit smaller than the normal 65)
+
+
+SLEEP RULES (used by E, R and the passive)
+- Drowsy: the enemy is slowed and can still act. When the drowsy time is over, it falls asleep.
+- Asleep: the enemy cannot move, attack or cast.
+- Waking: almost any damage wakes a sleeping enemy at once. The hit that wakes it deals bonus damage (see E).
+- Damage over time that was already on the enemy does not wake it, as with other sleep effects in League. Darkrai's passive never wakes it either.
+- The passive and R also work on enemies made drowsy or put to sleep by someone else, for example an allied Zoe or Lillia.
+
+UNTARGETABLE RULES (used by W and by the vanish in R)
+- It works like Fizz's E.
+- He cannot be targeted, and area damage and area effects do not hit him.
+- Damage over time that is already on him keeps ticking.
+- Tethers that are already on him are not broken.
+
+
+PASSIVE - BAD DREAMS
+- Enemies within 1000 range of Darkrai that are drowsy or asleep take a share of their max HP as magic damage every second.
+- The share is 1% at level 1, growing evenly to 3.5% at level 18, plus 0.5% per 100 AP. The level part never goes above 3.5%.
+- This damage never wakes them.
+- It applies in small ticks, 4 times per second.
+- Against monsters it is capped at 100 damage per second.
+- The percentage is high on purpose. Enemies are never drowsy or asleep for long, so this is not a lasting burn like Brand's passive.
+
+
+Q - DARK PULSE
+Type: cone
+Cost: 50 / 55 / 60 / 65 / 70 mana
+Cooldown: 7 / 6.25 / 5.5 / 4.75 / 4s
+Cast time: 0.25s
+Range: 700
+Shape: a thin cone, 35 degrees wide
+
+- Enemies in the cone take 80 / 125 / 170 / 215 / 260 (+50% AP) magic damage and are silenced for 0.5s.
+- The base damage is high on purpose, and the cooldown is short and gets shorter with rank.
+- Like most damage, it wakes sleeping enemies.
+
+
+W - SHADOW TRAVEL
+Type: turn into a shadow that glides toward the cursor
+Cost: 30 mana on cast, then 50 mana per second while active (paid in ticks 4 times per second)
+Cooldown: 20 / 18.5 / 17 / 15.5 / 14s. It is always the same and starts when he resurfaces.
+Out of combat reset: once he has been out of combat for 2s, the cooldown drops to 0.
+
+Out of combat (works like Evelynn's passive)
+- He is out of combat when 4s have passed since he last attacked or cast an ability other than W, and 1.5s since he last took damage from an enemy champion or turret.
+- Using W itself does not put him in combat.
+
+While active
+- Darkrai is untargetable (see the untargetable rules).
+- He is half invisible. Enemies within 1000 range see him as a clearly visible shadow. Enemies further away do not see him at all. The 1000 is large for this kind of ability on purpose.
+- He can move through walls.
+- He cannot attack or use items.
+
+Movement: momentum, not normal walking
+- While active he is not steered by move orders. He behaves like a ball on a surface that is tilted toward the cursor: he is always pulled toward the cursor, wherever it is.
+- He starts with the speed and direction he had when he cast W.
+- Pull toward the cursor: he gains 200 / 225 / 250 / 275 / 300 speed per second in the direction of the cursor. He has to build his speed up. He does not start fast.
+- He keeps his momentum. When the cursor moves, he does not turn on the spot. He curves, and to go back the other way he first has to slow down and then speed up again.
+- Top speed: his normal move speed +80 / 110 / 140 / 170 / 200% (+10% per 100 AP).
+- The numbers depend on W's rank, not on his level.
+- This is why the top speed can be so high: he has to build the speed up, and he cannot stop or turn sharply while he has it.
+- Example at rank 5 without AP, starting from his normal 355: about 655 after 1s and 955 after 2s. He reaches his top speed of 1065 after about 2.4s.
+- So in a fight, where W lasts 2s, he never reaches top speed and covers about 1300 units. That makes it a tool for repositioning. The top speed is for roaming out of combat.
+
+Duration
+- In combat: up to 2s.
+- Out of combat when he casts it (the empowered version): no time limit. It lasts until he ends it or runs out of mana.
+- Near enemies the unlimited version runs out: as soon as he is within 1000 range of an enemy champion, which is the range at which they see his shadow, a 2s timer starts. When it is over, W ends. Moving away again does not stop the timer.
+
+What keeps this mobility in check (all of these are rules, not suggestions)
+- He cannot cast W while he is rooted or grounded. Catching him with a root before he casts it works.
+- In a fight it always has the full cooldown of 20 to 14s, so he cannot dodge with it every few seconds. The cooldown only drops to 0 once he has been out of combat for 2s.
+- He cannot stay a shadow next to enemies. The unlimited version turns into the 2s version once they can see him.
+- The cooldown only starts when he resurfaces. After a long roam he arrives without W.
+- He builds speed slowly and cannot turn sharply, so in a fight it moves him about 1300 units, not across the map.
+- After resurfacing he cannot act for 0.5s, and with his very low health that is when he dies.
+- It is expensive: 130 mana for a full 2s use, and 50 mana for every second of roaming.
+
+Ending it
+- Recasting W ends it at once.
+- When the time or the mana runs out, it ends on its own.
+- If it ends while he is inside a wall, he is pushed out at the closest edge.
+
+Casting out of W (a skill-ceiling move, wanted on purpose)
+- Pressing Q, E or R while W is active queues that ability.
+- He stays in W for another 0.5s, still an untargetable shadow and still gliding. Then he pops out and casts the queued ability at that moment, with no further delay.
+- Example with E: he presses E in W, pops out 0.5s later and is in the air for E right away.
+- The ability is aimed when it is actually cast, at the moment he pops out, not when the key is pressed.
+- There are always 0.5s between the key press and the cast. If W's time or mana runs out during those 0.5s, he pops out early, waits out the rest in the normal resurfacing delay and then casts.
+
+Resurfacing
+- When W ends by recast, time or mana, there is a 0.5s delay. During it he is targetable and can move, but he cannot attack, cast abilities or use items.
+- When W ends through a queued ability, this delay does not come on top. The 0.5s he spent in W before popping out take its place.
+- He can use summoner spells during the delay.
+- Cooling off: he does not drop to his normal speed at once. The extra speed he had when W ended fades away evenly over 1.5s. This is not meant as a bonus. It is the leftover momentum running out.
+- From the moment W ends he is steered by normal move orders again.
+
+
+E - DARK VOID
+Type: rise, then a sleep circle in front of him
+Cost: 80 mana
+Cooldown: 14 / 13 / 12 / 11 / 10s
+Channel: 1s
+
+Channel
+- On cast, Darkrai chooses a direction and rises into the air.
+- For 1s he has +30% move speed. He can move freely during it, also over walls, like Smolder's E.
+- He is not untargetable and can be hit as usual.
+- The channel can be stopped. Silence, stuns and every other effect that interrupts or cancels a channel end E at once. The circle never appears, and the cooldown and the mana are spent.
+- He can use summoner spells during the channel. He cannot attack or cast.
+
+The circle
+- When the channel ends, a circle appears in front of him, in the direction he chose at the cast. Its center is 450 units ahead of where he is at that moment.
+- It grows very quickly to a radius of 350. It does not quite reach the spot where he is standing.
+- It hits each enemy once, as the edge passes over it.
+- Darkrai is free to move, attack and cast the moment the circle is released. He does not have to wait for it to finish growing.
+
+Enemies hit (same times as Zoe's sleep)
+- take 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage
+- become drowsy for 1.4s, slowed more and more up to 10 / 15 / 20 / 25 / 30%
+- then fall asleep for 2.25s
+
+Enemies in the center (within 75 units of the middle, a small spot that is hard to hit)
+- take 25% more damage
+- are rooted for as long as they are drowsy (1.4s), so they cannot walk away before they fall asleep
+- then fall asleep for the normal 2.25s
+- They do not fall asleep any sooner than other enemies.
+
+Waking
+- The hit that wakes an enemy from this sleep deals an extra 40 / 60 / 80 / 100 / 120 (+25% AP) magic damage.
+
+
+R - DREAM EATER
+Type: vanish, then appear at a drowsy or sleeping champion and strike
+Cost: 100 mana
+Cooldown: 60 / 40 / 20s
+Range: 2500 (very long)
+
+Who can be targeted
+- An enemy champion that is asleep.
+- An enemy champion that is drowsy.
+- An enemy champion that was woken up within the last 0.33s, by anyone. This short grace time is there so an ally's stray hit does not block R.
+- Never minions or monsters.
+
+What happens
+1. On cast, Darkrai vanishes. While vanished he is not on the map and is untargetable.
+2. If the target is asleep or was just woken, he appears next to it after 0.25s.
+   If the target is drowsy, he stays vanished until it falls asleep and appears next to it at that moment.
+3. 0.25s after he appears, the target takes 250 / 400 / 550 (+90% AP) magic damage. This is flat damage, not percent health.
+4. Darkrai heals for half of the damage R actually dealt, after the target's resistances and shields.
+5. After the hit he gains +50% move speed that fades over 1.5s.
+
+Rules
+- Once R is cast, the hit always lands. If the target wakes up or moves in the meantime, he still appears next to it and still hits.
+- If the drowsiness is removed while he waits, he appears at once and the hit still lands.
+- If the target dies while he is vanished, he appears where it died. Nothing is refunded: the cooldown and the mana are spent.
+- If the target is still asleep when the hit lands, R wakes it, and E's waking bonus is added on top.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - BAD DREAMS
+Drowsy or sleeping enemies within 1000 range of Darkrai take 1 - 3.5% (by level) (+0.5% per 100 AP) of their max HP as magic damage every second. This never wakes them.
+
+Q - DARK PULSE
+Cost: 50 / 55 / 60 / 65 / 70 mana. Cooldown: 7 / 6.25 / 5.5 / 4.75 / 4s. Range: 700.
+Darkrai fires a thin cone. Enemies hit take 80 / 125 / 170 / 215 / 260 (+50% AP) magic damage and are silenced for 0.5s.
+
+W - SHADOW TRAVEL
+Cost: 30 mana, then 50 mana per second. Cooldown: 20 / 18.5 / 17 / 15.5 / 14s. It drops to 0 once he has been out of combat for 2s.
+Darkrai becomes an untargetable shadow for up to 2s and can pass through walls. Enemies within 1000 range still see the shadow. He cannot cast this while rooted or grounded.
+He glides toward the cursor and builds up momentum: he gains 200 / 225 / 250 / 275 / 300 speed per second, up to 80 / 110 / 140 / 170 / 200% (+10% per 100 AP) extra move speed. He cannot stop or turn sharply while he is fast.
+Cast out of combat, it has no time limit, but it ends 2s after he comes within 1000 range of an enemy champion.
+Recasting W ends it, and he then cannot attack, cast or use items for 0.5s. Pressing another ability during W makes him pop out 0.5s later and cast it at once. His extra speed fades over 1.5s after he pops out.
+
+E - DARK VOID
+Cost: 80 mana. Cooldown: 14 / 13 / 12 / 11 / 10s.
+Darkrai rises for 1s. He moves 30% faster and can cross walls, but he can still be hit, and silence or a stun cancels it. Then a circle bursts open in front of him, in the direction chosen at the cast.
+Enemies hit take 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage, become drowsy for 1.4s and then sleep for 2.25s. Enemies in the small center take 25% more damage and are rooted while they are drowsy.
+The hit that wakes a sleeping enemy deals an extra 40 / 60 / 80 / 100 / 120 (+25% AP) magic damage.
+
+R - DREAM EATER
+Cost: 100 mana. Cooldown: 60 / 40 / 20s. Range: 2500.
+Only usable on an enemy champion that is drowsy, asleep or was woken a moment ago. Darkrai vanishes and appears next to the target. Against a drowsy target he waits, vanished, until it falls asleep.
+Shortly after he appears, the target takes 250 / 400 / 550 (+90% AP) magic damage. Once cast, the hit always lands. Darkrai heals for half of the damage dealt and gains 50% move speed that fades over 1.5s.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Darkrai's stats.
+
+PASSIVE - BAD DREAMS
+Drowsy or sleeping enemies near Darkrai take [X]% of their max HP as magic damage every second. This doesn't wake them.
+
+Q - DARK PULSE
+Darkrai fires a thin cone that deals [X] magic damage and briefly silences.
+
+W - SHADOW TRAVEL
+Darkrai becomes an untargetable shadow that glides toward the cursor, faster and faster, and can pass through walls. Out of combat it lasts as long as his mana does.
+
+E - DARK VOID
+Darkrai rises and then bursts a circle open in front of him. Enemies hit take [X] magic damage, become drowsy and fall asleep. Enemies in the center take [X] magic damage instead and are also rooted until they fall asleep.
+
+R - DREAM EATER
+Darkrai vanishes and appears next to a drowsy or sleeping enemy champion from very far away. He deals [X] magic damage and heals for half of it.

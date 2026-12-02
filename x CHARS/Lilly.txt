@@ -1,0 +1,234 @@
+LILLY OF THE VEIL
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Lilly in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Veiled Necromancer, Q - Curse, W - Topdeck, E - Dreadhorde General, R - Reanimate.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: ranged mage who raises and commands zombies.
+
+LOOK
+- A pale woman with dark hair, dressed in purple. A necromancer.
+
+STATS (level 1 / per level / level 18)
+Ranged, with mage stats.
+HP: 570 / +100 / ~2270
+HP regen (per 5s): 5.5 / +0.55 / ~15
+Mana: 480 / +30 / ~990
+Mana regen (per 5s): 8 / +0.8 / ~21.6
+AD: 52 / +3 / ~103
+Attack speed: 0.625 / +1.5% / ~0.78
+Attack range: 550
+Armor: 22 / +4.8 / ~104
+MR: 30 / +1.3 / ~52
+Move speed: 335
+Size: 65 gameplay radius (normal)
+
+
+PASSIVE - VEILED NECROMANCER
+
+The mark
+- Q marks every enemy it hits. Zombie attacks can mark too (see below).
+- A mark lasts 6s. A new mark refreshes it.
+- Minions and monsters can be marked, not only champions.
+
+Raising zombies
+- When a marked unit dies within 1200 range of Lilly, it rises as a zombie on her side.
+- Minions, monsters and champions all become the same kind of zombie. Epic monsters and structures do not.
+- Zombies stay until they are killed. They have no timer. In practice they die often, because they run into fights.
+- If a new zombie rises while she is at her maximum, the zombie with the lowest health is destroyed to make room.
+
+Maximum number of zombies, by Lilly's level
+    Level  1: 1     Level  7: 5     Level 13: 9      Level 19: 13
+    Level  2: 2     Level  8: 6     Level 14: 9      Level 20: 14
+    Level  3: 2     Level  9: 6     Level 15: 10     Level 21: 15
+    Level  4: 3     Level 10: 7     Level 16: 11
+    Level  5: 4     Level 11: 7     Level 17: 11
+    Level  6: 4     Level 12: 8     Level 18: 12
+(Levels 19 to 21 only exist in special modes such as URF.)
+
+Zombie stats
+- HP: 80 + 20 per Lilly level (100 at level 1, 440 at level 18), +8% of Lilly's bonus HP, +25% of her AP
+- AD: 5 + 1.5 per Lilly level (6.5 at level 1, 32 at level 18), +10% of Lilly's bonus AD, +4% of her AP
+- Attack speed: 0.6, increased by Lilly's bonus attack speed
+- Armor and MR: 5 + 2 per Lilly level
+- Move speed: 300 + 5 per Lilly level. It depends on her level only.
+- Melee, small.
+In short: their stats come mostly from her level, a bit from her AP and a little from her AD.
+
+Zombie attacks
+- They apply Lilly's on-hit effects at 20% strength.
+- They count as ability hits by Lilly, so effects of hers that trigger on ability damage trigger on zombie attacks.
+- Each attack has a chance to mark the enemy it hits: 25% at level 1, +5% per level, 100% from level 16 on.
+
+Zombie behavior
+- They try to stay close to Lilly.
+- A zombie that is attacking an enemy keeps going until it is dead, unless that takes it really far from her (more than 1500 units). Then it returns.
+- E overrides this (see E).
+- When Lilly recalls, her zombies recall with her.
+- Killing a zombie gives 1 gold.
+
+
+Q - CURSE
+Type: X-shaped skillshot placed on the ground. This is her main ability.
+Cost: 45 / 50 / 55 / 60 / 65 mana
+Cooldown: 6 / 5.5 / 5 / 4.5 / 4s
+Cast range: 850 (to the center of the X)
+Shape: an X with four arms of 300 length. The arms are thick at the center (about 120 wide) and thin out to a needle point at the tips.
+Center: the middle of the X, about 90 radius, is the sweet spot.
+
+Every enemy the X touches
+- takes 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s
+- is slowed by 20% for 2s
+- is marked (see passive). This works on minions and monsters too.
+
+Enemies in the center also
+- are stunned for 1s
+- take 25% more damage from this cast
+
+Neither the damage nor the slow is strong. The value of Q is the mark and its short cooldown.
+
+
+W - TOPDECK
+Type: pick a card, then load it into her next attack
+Cost: 50 mana (paid when she picks)
+Cooldown: 10 / 9 / 8 / 7 / 6s. It only starts when the card is thrown, when a loaded card runs out, or when she dies with it.
+
+Step 1 - Pick
+- Pressing W always counts as holding it down, whatever her cast settings are.
+- Two cards appear at her cursor, one to the left and one to the right. They look like tarot cards. They are two different cards, drawn at random from her six.
+- She moves the mouse left or right and releases the button to pick that card. One of the two has to be picked.
+- The picked card floats above her head. Enemies see which card she holds.
+
+Step 2 - Load
+- Recasting W loads the held card into her next basic attack.
+- She can hold a picked card for as long as she likes before she recasts. The cooldown does not run while she holds a card.
+- The loaded attack is thrown as a card, like Twisted Fate's. It has her normal attack range.
+
+- A loaded card lasts 10s. If she has not attacked with it by then, it is discarded and the cooldown starts. There is no other way to discard a card.
+- If she dies while holding or having loaded a card, the card is lost and the cooldown starts.
+
+The six cards
+Every card adds magic damage to the attack. Some add more and some less.
+- Murder: 60 / 90 / 120 / 150 / 180 (+50% AP). The damage is increased by up to 150%, based on how much health the target is missing.
+- Pox: 30 / 45 / 60 / 75 / 90 (+25% AP). It also slows by 30% and deals 15 / 25 / 35 / 45 / 55 (+15% AP) magic damage per second, both for 5s.
+- Smokestax: 30 / 50 / 70 / 90 / 110 (+30% AP). It stuns for 1.25s.
+- BloodMoney: 70 / 105 / 140 / 175 / 210 (+50% AP). If this attack kills, she gains extra gold: +5 for a minion or monster, +10 for a large minion or large monster, +50 for a champion.
+- Exsanguinate: 80 / 115 / 150 / 185 / 220 (+55% AP). This attack heals her for 120% of its damage against champions and 60% against everything else.
+- SawInHalf: 50 / 75 / 100 / 125 / 150 (+40% AP) to the target. Then it splits:
+    From the target, 2 more cards fly to the 2 nearest enemies within half of her attack range (275). Each deals half the damage.
+    From each of those, 2 more cards fly to the nearest enemies not hit yet, within a quarter of her attack range (137). Each deals a quarter of the damage.
+    It can hit up to 7 enemies, and no enemy twice.
+
+
+E - DREADHORDE GENERAL
+Type: long line that gives her zombies their orders
+Cost: 80 mana
+Cooldown: 30 / 27 / 24 / 21 / 18s
+Range: 1400
+Width: 220
+Channel: 0.5s. The line is shown on the ground for both teams during the channel, then it hits.
+
+- It hits every enemy in the line at the same moment for 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage. It is long, fairly wide and fast, so it is very hard to avoid.
+- Enemies hit are hunted for 8s.
+- E does not apply the passive's mark. An enemy that is only hunted does not rise as a zombie when it dies.
+
+What "hunted" means for her zombies
+- All zombies drop what they are doing and attack hunted enemies, even if Lilly is very far away. The 1500 limit from the passive does not apply.
+- They prefer hunted champions over other hunted enemies.
+- They split up roughly evenly between the hunted targets. They do not all pile onto one.
+- Zombies that rise during the 8s join the hunt.
+- Zombies move faster toward hunted enemies: +25% at level 1, growing evenly to +100% at level 18.
+
+
+R - REANIMATE
+Type: targeted mark on a champion or an epic monster, ally or enemy. She cannot cast it on herself.
+Cost: 100 mana
+Cooldown: 240 / 210 / 180s
+Range: 650
+Duration: 4s on an ally, 8s on an enemy
+
+On an enemy
+- It takes 100 / 150 / 200 (+30% AP) magic damage at once.
+- Over the 8s it takes another 150 / 250 / 350 (+50% AP) magic damage plus 8 / 10 / 12% (+1.5% per 100 AP) of its max HP as magic damage.
+- Against epic monsters the max HP part is capped at 800.
+- If the enemy dies while the mark is on it, it rises as a controlled zombie (see below).
+
+On an ally
+- If the ally dies while the mark is on it, it comes back to life, like the effect of Guardian Angel: 4s in stasis, then it stands up again.
+- It returns with 150 + 40 per Lilly level (+150% of her AP) (+15% of her bonus HP) health.
+
+Controlled zombie
+- A champion or epic monster that died with the mark fights for Lilly. This works like Mordekaiser's old ultimate.
+- It lasts 45 / 60 / 75s. It keeps the stats and items it had when it died and starts at full health.
+- Lilly controls it by recasting R: it moves to the spot or attacks the target she orders.
+- It casts its abilities at random. She cannot choose them.
+- She can have one controlled zombie at a time. It does not count toward her zombie maximum.
+- The cooldown of R starts when the mark is cast, not when the zombie ends.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - VEILED NECROMANCER
+When a marked unit dies near Lilly, it rises as a zombie that fights for her. She can have 1 - 12 zombies (by level).
+Zombies grow with her level and gain a little of her AP, AD, HP and attack speed. Their attacks apply her on-hit effects at 20% strength, count as her ability hits, and have a 25 - 100% (by level) chance to mark the enemy.
+Zombies stay near her and recall with her.
+
+Q - CURSE
+Cost: 45 / 50 / 55 / 60 / 65 mana. Cooldown: 6 / 5.5 / 5 / 4.5 / 4s. Range: 850.
+Lilly places an X on the ground. Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.
+Enemies in the center of the X are also stunned for 1s and take 25% more damage.
+
+W - TOPDECK
+Cost: 50 mana. Cooldown: 10 / 9 / 8 / 7 / 6s.
+Hold W to draw two random cards, move the mouse left or right and release to pick one. The card floats above Lilly, and enemies can see it. Recast W to load it into her next attack. A loaded card is discarded if she doesn't attack within 10s. The cooldown only starts when the card is thrown or discarded.
+Murder: 60 / 90 / 120 / 150 / 180 (+50% AP) magic damage, up to 150% more against low-health enemies.
+Pox: 30 / 45 / 60 / 75 / 90 (+25% AP) magic damage, then a 30% slow and 15 / 25 / 35 / 45 / 55 (+15% AP) magic damage per second for 5s.
+Smokestax: 30 / 50 / 70 / 90 / 110 (+30% AP) magic damage and a 1.25s stun.
+BloodMoney: 70 / 105 / 140 / 175 / 210 (+50% AP) magic damage. A kill gives +5 gold (minion or monster), +10 (large minion or monster) or +50 (champion).
+Exsanguinate: 80 / 115 / 150 / 185 / 220 (+55% AP) magic damage. Heals Lilly for 120% of the damage against champions, 60% against others.
+SawInHalf: 50 / 75 / 100 / 125 / 150 (+40% AP) magic damage. Two cards split off to nearby enemies for half damage, and two more from each of those for a quarter.
+
+E - DREADHORDE GENERAL
+Cost: 80 mana. Cooldown: 30 / 27 / 24 / 21 / 18s. Range: 1400.
+After a 0.5s channel, Lilly hits every enemy in a long line for 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage. Enemies hit are hunted for 8s.
+Her zombies attack hunted enemies wherever she is. They go for champions first, split up between the targets and move 25 - 100% (by level) faster toward them.
+
+R - REANIMATE
+Cost: 100 mana. Cooldown: 240 / 210 / 180s. Range: 650.
+Lilly marks a champion or an epic monster, but never herself.
+Enemy (8s): it takes 100 / 150 / 200 (+30% AP) magic damage at once, then 150 / 250 / 350 (+50% AP) plus 8 / 10 / 12% (+1.5% per 100 AP) of its max HP as magic damage over the 8s. If it dies marked, it rises as a zombie under Lilly's control for 45 / 60 / 75s. She orders it around by recasting R, and it casts its abilities at random.
+Ally (4s): if the ally dies marked, it revives after 4s with 150 + 40 per level (+150% AP) (+15% bonus HP) health.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Lilly's stats.
+
+PASSIVE - VEILED NECROMANCER
+Marked units that die near Lilly rise as zombies that fight for her. She can have up to [X] zombies.
+
+Q - CURSE
+Lilly places an X on the ground. Enemies it touches take [X] magic damage over time, are slowed and are marked. Enemies in the center are also stunned.
+
+W - TOPDECK
+Hold W to draw two cards and pick one. Recast to load it into Lilly's next attack. Each card adds magic damage and its own effect.
+
+E - DREADHORDE GENERAL
+Lilly strikes a long line for [X] magic damage. Her zombies hunt the enemies hit, wherever she is, and run faster toward them.
+
+R - REANIMATE
+Lilly marks a champion or an epic monster. A marked enemy takes heavy magic damage over time and rises as her controlled zombie if it dies. A marked ally that dies comes back to life.

@@ -1,0 +1,187 @@
+SON GOKU'S DRITTES BEIN
+
+NOT FOR COMPETITIVE PLAY
+This champion is a joke. It is not balanced and is not meant to be. It must never be available in ranked games, tournaments or any other competitive mode. Nothing in this file should be "fixed" for balance.
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds the leg in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Wide Putin, Q - Walk, W - Jump, E - Kick, R - White Beam.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+LOOK
+- A literal leg that hops around on its own. The designer has a reference picture, and the model should match it.
+- At the bottom: one bare human foot, flat on the ground, with the lower leg standing straight up from it.
+- About halfway up, a head grows out of the side of the leg, placed as in the reference picture. The head is Son Goku's, not the man from the picture. It is seen in profile and looks completely blank.
+- The leg has no knee and no thigh. At the top it turns into an open hand with the fingers stretched straight up.
+- A second, shorter limb branches off the other side at an angle and ends in a single raised finger.
+- It is all bare skin, in one piece. It moves by hopping on its one foot.
+
+DESIGN INTENT
+- Absurdly strong base stats. At level 1 it is about as strong as a normal champion at level 5.
+- With no items at all, its stats grow to what a fully built Sett has. At level 21 every stat lands on a round number.
+- Its move speed is the one modest stat. It is low on purpose.
+- It has no mana and no other resource. Abilities only have cooldowns.
+- Again: not fit for any competitive game.
+
+STATS (level 1 / per level / level 18 / level 21)
+All stats grow evenly, by the same amount every level.
+HP: 1000 / +450 / 8650 / 10000
+HP regen (per second): 2 / +4.9 / ~85 / 100 (that is 500 per 5s at level 21)
+AD: 80 / +21 / 437 / 500
+Attack speed: 0.70 / +0.065 / ~1.81 / 2.00
+Armor: 50 / +12.5 / ~263 / 300
+MR: 40 / +13 / 261 / 300
+Attack range: 150 (melee). Doesn't scale.
+Move speed: 325 (low). Doesn't scale.
+Resource: none
+Size: 65 gameplay radius (normal)
+
+
+PASSIVE - WIDE PUTIN
+- The leg gathers aura whenever it deals damage or takes damage.
+- Hits against champions count double: 2 aura for every hit it deals to a champion or takes from one. Every other hit, dealt or taken, gives 1 aura.
+- Limit per second: at most 10 aura per second in total, and at most 5 of those from minions, monsters and other non-champions.
+- So going from 0 to 100 takes at least 10s of fighting champions, or at least 20s on minions and monsters alone.
+- Maximum: 100 aura.
+- Each point of aura gives +1 move speed, so up to +100.
+- Above 50 aura the leg is unstoppable: it is immune to all crowd control.
+- Damage taken counts exactly like damage dealt: 1 aura per hit, or 2 if the hit comes from a champion.
+- Decay: while the leg is out of combat (5s without dealing or taking damage), it loses 3 aura per second.
+- Apart from that, aura is only spent by E and R.
+
+
+Q - WALK
+Type: dash that drags enemies along
+Cooldown: 10 / 9 / 8 / 7 / 6s
+Range: 400, plus 4 per point of aura (800 at 100 aura)
+
+The dash
+- The leg dashes in the target direction.
+- Every enemy it touches is dragged along for the rest of the dash.
+- At the end, the dragged enemies are knocked 300 units further forward and take 100 / 175 / 250 / 325 / 400 (+60% AD) physical damage.
+- An enemy that is flung into a wall takes 50% more damage.
+
+After the dash
+- The leg gains +60% move speed that fades over 1s.
+- It is invisible for 3s. This is normal stealth: attacking or casting ends it.
+- Its next basic attack deals bonus physical damage equal to 25% of the sum of all its bonus stats.
+- The bonus damage also works against towers.
+- That attack hits a huge area: every enemy within 600 units of the target takes the attack's full damage and the bonus damage.
+- "Bonus stats" means every stat it has gained from items, runes and buffs, each counted as its plain number and all added up: bonus HP, bonus AD, AP, bonus armor, bonus MR, bonus move speed, and every other stat there is. The base stats from the table above do not count.
+
+
+W - JUMP
+Type: leap into the sky, then drop anywhere on the map
+Cooldown: 90 / 75 / 60 / 45 / 30s
+Range: the whole map
+
+1. The leg winds up for 1.3s. Crowd control interrupts it, unless the leg is unstoppable, and W then goes on its full cooldown. The leg's own player cannot cancel it.
+2. It vanishes into the sky. While it is up there it is not on the map and cannot be hit. Its player sees the map from high above.
+3. The player picks a spot. They have up to 6s. If they pick nothing, the leg drops back where it jumped.
+4. The leg comes down fast. Enemies only get a 0.4s warning at the landing spot.
+5. All enemies within 350 units of the landing spot take 150 / 250 / 350 / 450 / 550 (+100% AD) physical damage and are knocked up for 1 / 2 / 3 / 4 / 5s.
+Yes, that is a knockup of up to 5 seconds.
+
+
+E - KICK
+Type: wind-up, then a dash that kicks the first enemy hit
+Cooldown: 12 / 11 / 10 / 9 / 8s
+Wind-up: 1.25s. The direction is chosen at the cast, before the wind-up.
+Dash range: 600
+
+- After the wind-up the leg dashes in the chosen direction. The dash stops at the first enemy it hits, and the leg kicks it.
+- All damage of the kick is true damage.
+- The kick spends aura. It always uses the highest step the leg can pay: 0, 10, 20, 30, 40 or 50 aura.
+
+    Aura spent   What the kick does
+    0            60 / 90 / 120 / 150 / 180 (+20% AD) true damage. A weak kick.
+    10           120 / 180 / 240 / 300 / 360 (+50% AD) true damage.
+    20           The same damage as 10, and the enemy is knocked back 400 units.
+    30           The same as 20, and the leg gains +50% move speed that fades over 1.5s.
+    40           300 / 425 / 550 / 675 / 800 (+150% AD) true damage, the knockback and the move speed.
+    50           The enemy dies instantly. The cooldown of E is refunded. The leg gains the move speed.
+
+- A kill with 50 aura also stops every revive: Guardian Angel, resurrection passives and anything similar do not trigger.
+- The instant kill works on champions, minions and all monsters, epic monsters included. Against structures the kick uses the 40 step instead.
+
+
+R - WHITE BEAM
+Type: channelled beam that burns all aura
+Cooldown: 120 / 100 / 80s
+It can only be cast with more than 80 aura.
+
+- The leg channels and fires a white beam in the target direction.
+- The beam uses up all of its aura. It lasts 1s for every 20 aura it had, so 5s at 100 aura and just over 4s at the minimum of 80.
+- The beam turns toward the cursor slowly, like Vel'Koz's ultimate.
+- Width: 150.
+
+Damage
+- The beam deals true damage every second to all enemies in it, in small ticks.
+- Damage per second: 0.0625 for every single point of every stat the leg has, all added up.
+- Every stat counts, base and bonus, each as its plain number: max HP, HP regen, AD, AP, armor, MR, move speed, attack range, attack speed, every percent of tenacity, and every other stat on its sheet.
+- Example at level 21 with no items and 100 aura: 10000 + 100 + 500 + 300 + 300 + 425 + 150 + 2 = 11777 stat points, so about 736 true damage per second.
+
+Range
+- The beam's length is 0.075 for every stat point, which is 1.2 times its damage per second. In the example above it reaches about 883 units.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - WIDE PUTIN
+Dealing or taking damage gathers aura: 1 per hit, or 2 per hit against champions. It gains up to 10 per second (5 from non-champions) and holds 100 in total. Out of combat it loses 3 per second. Each point of aura gives 1 move speed. Above 50 aura the leg is unstoppable.
+
+Q - WALK
+Cooldown: 10 / 9 / 8 / 7 / 6s. Range: 400 (+4 per aura).
+The leg dashes and drags every enemy it touches along. At the end they are knocked 300 units forward and take 100 / 175 / 250 / 325 / 400 (+60% AD) physical damage, 50% more if they hit a wall.
+The leg then gains 60% move speed that fades over 1s and turns invisible for 3s. Its next attack hits every enemy within 600 units of the target and deals bonus physical damage equal to 25% of all its bonus stats added together. This also works on towers.
+
+W - JUMP
+Cooldown: 90 / 75 / 60 / 45 / 30s. Range: global.
+After a 1.3s wind-up that can be interrupted, the leg vanishes into the sky and picks any spot on the map. It drops there with only 0.4s of warning, dealing 150 / 250 / 350 / 450 / 550 (+100% AD) physical damage and knocking enemies up for 1 / 2 / 3 / 4 / 5s.
+
+E - KICK
+Cooldown: 12 / 11 / 10 / 9 / 8s. Range: 600.
+After a 1.25s wind-up the leg dashes in the chosen direction and kicks the first enemy it hits for true damage. The kick spends the highest aura step it can pay:
+0 aura: 60 / 90 / 120 / 150 / 180 (+20% AD).
+10 aura: 120 / 180 / 240 / 300 / 360 (+50% AD).
+20 aura: the same, and a knockback.
+30 aura: the same, and 50% move speed that fades over 1.5s.
+40 aura: 300 / 425 / 550 / 675 / 800 (+150% AD), with the knockback and the move speed.
+50 aura: the enemy dies instantly and cannot be revived. This works on epic monsters too. The cooldown is refunded, and the leg gains the move speed.
+
+R - WHITE BEAM
+Cooldown: 120 / 100 / 80s. Needs more than 80 aura.
+The leg spends all its aura on a white beam that lasts 1s per 20 aura (5s at 100) and turns slowly. It deals true damage per second equal to 0.0625 for every point of every stat the leg has. The beam's range is 0.075 per stat point, 1.2 times its damage per second.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and the leg's stats.
+
+PASSIVE - WIDE PUTIN
+Dealing or taking damage gathers aura. Aura gives move speed, and above 50 aura the leg is unstoppable.
+
+Q - WALK
+The leg dashes and drags enemies along, then knocks them forward for [X] physical damage. It turns invisible, and its next attack deals [X] bonus damage in a huge area.
+
+W - JUMP
+The leg leaps into the sky and drops anywhere on the map, dealing [X] physical damage and knocking enemies up for [X] seconds.
+
+E - KICK
+The leg winds up, dashes and kicks the first enemy for [X] true damage. The more aura it has, the stronger the kick. At 50 aura the kick kills instantly.
+
+R - WHITE BEAM
+The leg spends all its aura on a slowly turning white beam that deals [X] true damage per second. Needs more than 80 aura.

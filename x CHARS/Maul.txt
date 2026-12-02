@@ -1,0 +1,155 @@
+MAUL
+
+This file has three parts:
+PART 1 - ENGINE SPEC: the complete ruleset, for whoever builds Maul in the engine.
+PART 2 - THE DETAILED SHIFT VERSION: the tooltip text players see while holding Shift.
+PART 3 - THE SHORT NO-SHIFT VERSION: the tooltip text players see by default.
+
+Ability names: Passive - Titanic Presence, Q - Skullbashing, W - True Juggernaut, E - Seismic Leap, R - Hands On.
+
+
+======================================================================
+PART 1 - ENGINE SPEC
+======================================================================
+This part is the goal. It holds every number, timing and edge case. If a tooltip in part 2 or 3 ever disagrees with it, this part is right.
+
+Role: melee tank who grows physically larger with her stats.
+
+LOOK
+- A fat tank in full armor, with two morning stars in each hand.
+
+STATS (level 1 / per level / level 18)
+HP: 690 / +120 / ~2730 (high, ends high)
+HP regen (per 5s): 9 / +0.9 / ~24
+Mana: 300 / +45 / ~1065
+Mana regen (per 5s): 7.5 / +0.7 / ~19
+AD: 62 / +4.5 / ~139 (average, ends high)
+Attack speed: 0.5 / +2% / ~0.67 (dreadful, ends low)
+Attack range: 150 (average for melee) before size. Doesn't scale with level.
+Armor: 40 / +5.2 / ~128 (high, ends high)
+MR: 32 / +2.05 / ~67 (normal)
+Move speed: 340 (average). It doesn't grow, so champions whose speed grows end up slightly faster than her.
+Size: 80 gameplay radius (big) before her passive. It doesn't scale with level.
+
+
+PASSIVE - TITANIC PRESENCE
+
+Size
+- Maul grows with her stats. Her size bonus in percent is: 4% of her armor, plus 4% of her AD, plus 1% of her max HP. Total values count, base included.
+- All of her ranges and hitboxes grow by the same percentage: her attack range, the area of her attacks and every range, radius and width of her abilities. So does her model.
+- Every range and radius in this file is the base value, before size.
+- Examples:
+    Level 1, no items: 40 armor, 62 AD, 690 HP gives +11%. Radius 89, attack range 166.
+    Level 18, no items: 128 armor, 139 AD, 2730 HP gives +38%. Radius 110, attack range 207.
+    Level 18, tank items (350 armor, 200 AD, 5000 HP): +72%. Radius 138, attack range 258.
+
+Wide attacks
+- Her basic attacks also hit every other enemy within 175 units of the target for 50% of the damage.
+- All enemies hit, the target included, are slowed by 20% at level 1, growing evenly to 30% at level 18, for 0.5s.
+- The area damage can crit, together with the attack.
+
+
+Q - SKULLBASHING
+Type: ground strike in front of her
+Cost: 60 / 45 / 30 / 15 / 1 mana
+Cooldown: 10 / 9.25 / 8.5 / 7.75 / 7s
+Area: a small circle with 200 radius, centered 250 units in front of her
+
+- Enemies in the circle are stunned for 1s.
+- They take 10 / 15 / 20 / 25 / 30 (+105 / 110 / 115 / 120 / 125% AD) physical damage. That is a bit more than one basic attack.
+- The hit counts as a basic attack: it applies on-hit effects and can crit. It also applies her passive's slow.
+- It does not cause the passive's area splash on top. It is already an area.
+
+
+W - TRUE JUGGERNAUT
+Type: stance, can be switched off
+Cost: 40 mana
+Cooldown: 14 / 13.5 / 13 / 12.5 / 12s, starting when the stance ends
+Duration: 4 / 5 / 6 / 7 / 8s
+
+While it lasts
+- She moves 50 / 45 / 40 / 35 / 30% slower.
+- She is immune to slows, stuns and every kind of displacement (knockups, knockbacks, pulls). Her own slow from this ability is not removed.
+- She takes half damage.
+- After the first second she can end it at any time by recasting W.
+
+
+E - SEISMIC LEAP
+Type: leap to a target area
+Cost: 60 / 66 / 72 / 78 / 84 mana
+Cooldown: 18 / 17 / 16 / 15 / 14s
+Range: 600 / 660 / 720 / 780 / 840
+Landing area: 325 radius, with a small center of 100 radius
+
+- She jumps up and lands on the target area. The jump goes far but is not fast (speed 900), so it can be seen coming.
+- Enemies in the landing area take 70 / 100 / 130 / 160 / 190 (+50% AD) physical damage, are stunned for 0.5s and are pushed 150 units away from the center.
+- Enemies in the center take 110 / 155 / 200 / 245 / 290 (+80% AD) physical damage instead. They are knocked up and stunned for 1.5s and are not pushed away.
+
+
+R - HANDS ON
+Type: lunge and grapple
+Cost: 100 mana
+Cooldown: 150 / 100 / 50s
+Range: 450
+Carry distance: 600
+
+Passive part
+- From the first rank on, she gains 10 / 15 / 20% more armor from items.
+
+Active
+- She lunges at an enemy within 450 range and grabs it.
+- Valid targets: anything that can be displaced. That means champions, minions and normal monsters. It does not work on Baron, dragons or anything else that cannot be moved.
+- She then dashes on in the direction of her lunge for up to 600 units, carrying the enemy with her, and lets go at the end. The cursor does not steer it.
+- If they hit a wall on the way, the dash stops there. The enemy takes 150 / 275 / 400 (+80% AD) (+120% of her armor) physical damage and is stunned for 1.5s.
+- If they hit no wall, the enemy takes no damage. It is only moved.
+
+
+======================================================================
+PART 2 - THE DETAILED SHIFT VERSION
+======================================================================
+This is the tooltip text players see while holding Shift. It gives every rank and every scaling ratio, plus the rules a player needs to play around. It leaves out what only the engine needs.
+
+PASSIVE - TITANIC PRESENCE
+Maul grows with her stats: +4% size per 100 armor, +4% per 100 AD and +1% per 100 max HP. All her ranges and hitboxes grow with her.
+Her basic attacks hit enemies within 175 units of the target for 50% damage and slow everyone hit by 20 - 30% (by level) for 0.5s.
+
+Q - SKULLBASHING
+Cost: 60 / 45 / 30 / 15 / 1 mana. Cooldown: 10 / 9.25 / 8.5 / 7.75 / 7s.
+Maul strikes the ground in front of her. Enemies in the small circle are stunned for 1s and take 10 / 15 / 20 / 25 / 30 (+105 / 110 / 115 / 120 / 125% AD) physical damage. This counts as a basic attack and can crit.
+
+W - TRUE JUGGERNAUT
+Cost: 40 mana. Cooldown: 14 / 13.5 / 13 / 12.5 / 12s. Duration: 4 / 5 / 6 / 7 / 8s.
+Maul moves 50 / 45 / 40 / 35 / 30% slower, takes half damage and is immune to slows, stuns and displacement. She can end it after 1s.
+
+E - SEISMIC LEAP
+Cost: 60 / 66 / 72 / 78 / 84 mana. Cooldown: 18 / 17 / 16 / 15 / 14s. Range: 600 / 660 / 720 / 780 / 840.
+Maul leaps to the target area. Enemies hit take 70 / 100 / 130 / 160 / 190 (+50% AD) physical damage, are stunned for 0.5s and are pushed away.
+Enemies in the small center take 110 / 155 / 200 / 245 / 290 (+80% AD) instead and are knocked up and stunned for 1.5s.
+
+R - HANDS ON
+Cost: 100 mana. Cooldown: 150 / 100 / 50s. Range: 450.
+Passive: Maul gains 10 / 15 / 20% more armor from items.
+Active: Maul grabs an enemy and carries it 600 units in the direction of her lunge. If they hit a wall, the enemy takes 150 / 275 / 400 (+80% AD) (+120% armor) physical damage and is stunned for 1.5s. It does not work on enemies that cannot be displaced.
+
+
+======================================================================
+PART 3 - THE SHORT NO-SHIFT VERSION
+======================================================================
+This is the tooltip text players see by default. It only says what the ability does, so it can be read at a glance. It never lists ranks or scaling ratios.
+A number in [brackets] is filled in by the game: one current total for the ability's rank and Maul's stats.
+
+PASSIVE - TITANIC PRESENCE
+Maul grows larger with armor, AD and HP, and all her ranges grow with her. Her attacks hit a small area and slow.
+
+Q - SKULLBASHING
+Maul strikes the ground in front of her, stunning enemies and dealing [X] physical damage. It counts as a basic attack.
+
+W - TRUE JUGGERNAUT
+Maul slows herself, takes half damage and cannot be slowed, stunned or moved for [X] seconds.
+
+E - SEISMIC LEAP
+Maul leaps to an area, dealing [X] physical damage, briefly stunning enemies and pushing them away. Enemies in the center take [X] and are knocked up.
+
+R - HANDS ON
+Passive: Maul gains [X]% more armor from items.
+Maul grabs an enemy and carries it forward. If they hit a wall, the enemy takes [X] physical damage and is stunned.
