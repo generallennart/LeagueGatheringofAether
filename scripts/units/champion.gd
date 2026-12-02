@@ -1150,6 +1150,8 @@ func on_takedown(victim, assist: bool) -> void:
 func _cheat_death() -> bool:
 	if sion != null and sion.form == SionKit.ZOMBIE:
 		return false
+	if has_meta("no_revive"):   # set for one killing blow by an "execute" with "no_revive" (nothing may save it)
+		return false
 	if trigger("lethal", self):
 		hp = maxf(hp, 1.0)
 		return true
@@ -2243,7 +2245,8 @@ func can_attack() -> bool:
 
 
 func crowd_control_immune() -> bool:
-	return sion != null and sion.action == SionKit.CHARGE
+	# Stat "cc_immune" above 0 (a kit or buff gives it): immune to all crowd control, slows included.
+	return (sion != null and sion.action == SionKit.CHARGE) or float(stats.get("cc_immune", 0.0)) > 0.0
 
 
 func land_attack(t, dmg: float, crit := false, a = null, pierce := false, shot_dir := Vector2.ZERO) -> void:
@@ -2392,6 +2395,8 @@ func _level_up() -> void:
 	if level <= SKILL_POINT_LEVELS:
 		skill_points += 1
 	var growth := 0.65 + 0.035 * level
+	if def.get("rules") is Dictionary and bool(def.rules.get("linear_growth", false)):
+		growth = 1.0   # "rules": {"linear_growth": true}: every level adds exactly the listed per_level values
 	if char_id not in ["zeri", "sion"] or level <= 18:
 		for k in def.per_level:
 			base_stats[k] = float(base_stats.get(k, 0.0)) + def.per_level[k] * growth
@@ -2448,7 +2453,7 @@ func _on_death() -> void:
 		_close_recast(slot)
 	respawn_timer = world.respawn_time(level)
 	trigger("death", self)
-	if sion != null:
+	if sion != null and not has_meta("no_revive"):
 		sion.begin_death()
 
 

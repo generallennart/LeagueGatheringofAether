@@ -880,3 +880,29 @@ portrait made by `tools/darkrai_sprites/make_sprites.py`). Generic engine parts 
 - Scripted tests: `characters/darkrai/TEST.md`. Itemtest steps added for him: `cursor:X/Y` / `ecursor:X/Y` (A's cursor
   relative to A / the enemy), `astat` (A's statuses, speed, targetable, seen by the enemy), `eact:S` (the enemy walks
   back and forth) and `ehit:X` (the enemy takes X magic damage from A).
+
+### The leg's kit (parts any character can use)
+`characters/leg` ("Son Goku's Drittes Bein") is a deliberately unbalanced joke champion, **not for competitive play**
+(`"rules": {"competitive": false}`; the game has no ranked mode yet, so a future ranked or tournament mode should leave
+out every character with that flag). Its kit is LegKit (`scripts/combat/leg_kit.gd`), its drawn effects LegFx
+(`scripts/vfx/leg_fx.gd`), its sprites are rendered by `tools/leg_sprites/` (leg_blender.py, pack.py). Tests with the
+expected numbers: `characters/leg/TEST.md`.
+
+Engine keys (any character):
+- `"rules": {"linear_growth": true}`: every level adds exactly the `per_level` values (no 0.65 + 0.035 x level curve).
+- `"rules": {"resource_bar": {"counter", "max", "label", "color"}}`: a manaless champion shows that counter in the HUD's
+  mana bar (the leg's aura).
+- `"rules": {"competitive": false}`: marks a joke / test character that a competitive mode must not offer.
+- stat `cc_immune` (above 0): immune to all crowd control, slows and knockups included (stronger than `unstoppable`).
+- `"rules": {"track_cursor": true}` (Wynn's, the same lines): the host knows the player's cursor (`champion.cursor_pos`).
+- A `dash` can take `"hits_structures": true` (its `on_hit` can hit towers).
+- An `execute` with `"no_revive": true` sets the unit's meta `no_revive` for that one killing blow: `lethal` triggers
+  (Guardian Angel) and Sion's passive don't save it.
+- Ability key `"cc_interrupts": true` (LegKit): silence, taunt, sleep and suppression also cancel the cast time (stuns
+  and knockbacks always do); the cooldown set at the cast stays.
+
+LegKit rules: `aura` {counter, max, per_hit, per_champion_hit, rate, rate_other, combat_time, decay, move_speed_per,
+unstoppable_above} and `stat_sums` {all_counter, bonus_counter, plain [stats], percent [stats]} (see the header of
+leg_kit.gd). Effect types: `aura_hit`, `drag_dash`, `fading_buff`, `sky_jump` + `sky_drop` (a recast with
+`"status": "sky_jump"`), `spend_tier`, `execute`, `turning_beam`, `leg_vfx`. Itemtest steps: `hits:N` (the enemy hits A N
+times at once) and `mhits:N` (a minion does).

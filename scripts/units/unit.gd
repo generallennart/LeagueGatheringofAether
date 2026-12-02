@@ -1279,7 +1279,7 @@ func _forced_process(delta: float) -> void:
 		var hr: float = radius + 10.0
 		if e.has("hit_radius"):
 			hr = Effects.num(e.hit_radius, f.ctx, hr)
-		for u in world.query(global_position, hr, team, str(e.get("affects", "enemies")), false):
+		for u in world.query(global_position, hr, team, str(e.get("affects", "enemies")), bool(e.get("hits_structures", false))):
 			if u == self or f.hit.has(u.net_id):
 				continue
 			f.hit[u.net_id] = true

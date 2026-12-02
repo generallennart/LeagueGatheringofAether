@@ -61,6 +61,7 @@ extends Node
 ##   astat          A's statuses, speed, position, targetable / seen by the enemy team, distance to the enemy
 ##   eact:S         the enemy walks back and forth for S seconds (to check that sleep stops it)
 ##   ehit:X         the enemy takes X magic damage from A (an ability hit: it wakes a sleeping enemy)
+##   hits:N         the enemy hits A N times at once (1 damage each)   mhits:N   a fresh enemy minion hits A N times at once
 
 var world: World
 var a: Champion
@@ -497,6 +498,17 @@ func _ready() -> void:
 			"estat":
 				print("[itemtest] enemy statuses %s hp %.0f/%.0f ms %.0f visible_to_A %s" % [str(b.statuses.map(func(x): return "%s%s(%.1fs)" % [x.type, (":" + str(x.id)) if x.has("id") else "", x.time])),
 					b.hp, b.stats.max_hp, b.stats.move_speed, str(b.visible_to(a.team))])
+			"hits", "mhits":
+				# N hits at the same moment (the leg's aura caps per second), from the enemy champion or a fresh minion.
+				var hsrc: Unit = b
+				if what == "mhits":
+					hsrc = world.spawn("minion", {"team": 1, "lane": 0, "type": "melee", "pos": a.global_position + Vector2(0, 400), "scale": 1.0})
+				for k in maxi(int(v), 1):
+					a.take_damage(1.0, hsrc, "true", {"raw": true})
+				if what == "mhits":
+					world.despawn(hsrc)
+				print("[itemtest] %d hits on A from %s" % [maxi(int(v), 1), "a minion" if what == "mhits" else "the enemy"])
+				await _wait(0.05)
 			"wait":
 				await _wait(v)
 			"stats":
