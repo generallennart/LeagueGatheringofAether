@@ -1535,15 +1535,18 @@ func _test_feedback() -> void:
 	checks["ItemAdvisor suggests items the champion doesn't own"] = sugg.size() == 3 and sugg.all(func(sg): return not c.has_item(sg.id) and Game.items.has(sg.id))
 	checks["every bundled character has a preset build"] = Game.characters.keys().all(func(id): return not BotKit.preset_build(Game.characters[id]).is_empty())
 
-	# Pithing Needle: the chosen enemy's damage can't scale with your non-health stats.
-	c.add_gold(300)
+	# Pithing Needle: enemy champions' damage can't scale with your non-health stats.
+	var nctx := {"caster": foe, "target": c, "rank": 1}
+	var before_more := Effects.num("100 + t_armor", nctx)
+	c.add_gold(1200)
 	var had_free := c._free_slot() >= 0
 	c.buy("pithing_needle")
-	var nctx := {"caster": foe, "target": c, "rank": 1}
-	var before_more := Effects.dmg_num("100 + t_armor", nctx)
-	foe.add_status({"type": "mark", "id": Effects.NEEDLE_MARK, "time": 99999.0}, c, "needle_test")
 	checks["Pithing Needle: armor-scaling damage reads 0 armor"] = had_free and c.has_item("pithing_needle") and before_more > 100.0 \
-		and is_equal_approx(Effects.dmg_num("100 + t_armor", nctx), 100.0)
+		and is_equal_approx(Effects.num("100 + t_armor", nctx), 100.0)
+	var foe2: Champion = world.spawn("champion", {"peer": 2003, "team": 1, "character": "zeri", "name": "Foe2", "pos": center + Vector2(700, 200)})
+	var mate: Champion = world.spawn("champion", {"peer": 2004, "team": c.team, "character": "zeri", "name": "Mate", "pos": center + Vector2(-700, 200)})
+	checks["... against every enemy champion, but not allies"] = is_equal_approx(Effects.num("100 + t_armor", {"caster": foe2, "target": c, "rank": 1}), 100.0) \
+		and Effects.num("100 + t_armor", {"caster": mate, "target": c, "rank": 1}) > 100.0
 	checks["... damage that falls with your stats reads them as 9999"] = Effects.num("500 - 2 * t_stat('lethality')", nctx) <= 0.0 \
 		and is_equal_approx(Effects.num("300 / (1 + t_mr / 100)", nctx), 300.0 / 100.99)
 	checks["... mixed scalings get the best combination"] = Effects.num("200 + t_armor - t_mr", nctx) <= 200.0 - 9998.0
@@ -1563,11 +1566,24 @@ func _test_feedback() -> void:
 	var hp0 := c.hp
 	Effects.run([{"type": "damage", "damage_type": "true", "amount": "50 + 10 * t_armor"}], {"caster": foe, "target": c, "rank": 1})
 	checks["... and applies to real hits"] = is_equal_approx(hp0 - c.hp, 50.0)
-	checks["... other champions are unaffected"] = Effects.dmg_num("100 + t_armor", {"caster": c, "target": foe, "rank": 1}) > 100.0
-	c.remove_status_id(Effects.NEEDLE_MARK)
-	foe.remove_status_id(Effects.NEEDLE_MARK)
-	checks["Anathema's Chains builds from Pithing Needle at the same combine cost"] = Game.items.anathemas_chains.from.has("pithing_needle") \
-		and Game.items.anathemas_chains.cost == 2750
+	checks["... other champions are unaffected"] = Effects.num("100 + t_armor", {"caster": c, "target": foe, "rank": 1}) > 100.0
+	for i in Champion.ITEM_SLOTS:
+		if c.items[i] != null and c.items[i].id == "pithing_needle":
+			c.sell(i)
+	checks["... selling it ends the protection"] = Effects.num("100 + t_armor", nctx) > 100.0
+	var page_before: Dictionary = c.rune_page
+	c.rune_page = {"major": [], "minor": [Effects.NEEDLE_RUNE]}
+	var ana_full: int = Game.items.anathemas_chains.cost
+	checks["the Pithing Needle rune protects the same way"] = is_equal_approx(Effects.num("100 + t_armor", nctx), 100.0) \
+		and Runes.tree_of(Effects.NEEDLE_RUNE) == "Resolve"
+	checks["... and makes Anathema's Chains 250 gold cheaper"] = int(c.price_for("anathemas_chains").cost) == ana_full - 250
+	c.rune_page = page_before
+	var ng: Dictionary = Game.items.pithing_needle
+	checks["Anathema's Chains costs the same in total; Pithing Needle carries the leftover gold and stats"] = Game.items.anathemas_chains.from.has("pithing_needle") \
+		and ana_full == 2750 and ana_full == Game.items.kindlegem.cost + Game.items.giants_belt.cost + ng.cost and ng.active == null \
+		and is_equal_approx(float(ng.stats.max_hp), 100.0)
+	world.despawn(foe2)
+	world.despawn(mate)
 
 	# Runes: AD champions with mana get AD rune pages; keystones are announced and shown on the HUD.
 	checks["Gizmo counts as a marksman (not a mage)"] = Champion.role_of(c.def) == "marksman" and Champion.role_of(Game.characters.ember) == "mage"

@@ -75,12 +75,12 @@
     },
     {
       "name": "Silver Bullet",
-      "description": "Your Nemesis's damage against you can't scale with your stats except health: wherever it would read your armor, magic resist, lethality, tenacity, move speed, mana or the like, it reads whichever value deals you the least damage. Damage based on your health (or a % of it) works normally."
+      "description": "Enemy champions' (and their summons') damage and effects can't scale with your stats except health: wherever they would read your armor, magic resist, lethality, tenacity, move speed, mana or the like, they read whichever value is best for you. Damage based on your health (or a % of it) works normally."
     }
   ],
   "active": {
     "name": "Vow",
-    "description": "Choose an enemy champion anywhere on the map as your Nemesis, even while dead; Vendetta stacks restart from 0 and Silver Bullet now applies to them. Can't be used within 15s of fighting champions.",
+    "description": "Choose an enemy champion anywhere on the map as your Nemesis, even while dead; Vendetta stacks restart from 0. Can't be used within 15s of fighting champions.",
     "cooldown": 90,
     "targeting": "unit",
     "range": 30000,
@@ -97,22 +97,12 @@
           {
             "type": "remove",
             "id": "anathemas_chains_nemesis"
-          },
-          {
-            "type": "remove",
-            "id": "pithing_needle_mark"
           }
         ]
       },
       {
         "type": "mark",
         "id": "anathemas_chains_nemesis",
-        "duration": 99999,
-        "persist": true
-      },
-      {
-        "type": "mark",
-        "id": "pithing_needle_mark",
         "duration": 99999,
         "persist": true
       },

@@ -342,11 +342,11 @@ lime, c2 red, c3 violet, c4 orange, c5 cyan), and `none`. They come from `assets
 | `camera` | points the caster's camera at the target (`focus` "target", or "self") for `duration` 1 second |
 
 ### Pithing Needle (nothing to do for you)
-The Pithing Needle item (and Anathema's Chains) lets a player pick an enemy whose formulas can't scale with
-that player's stats. **You don't need to do anything for it**: every number and condition the engine
+The Pithing Needle (the item, the Resolve rune of the same name, and Anathema's Chains) makes every enemy
+champion's formulas (and their summons') unable to scale with its owner's stats. **You don't need to do anything for it**: every number and condition the engine
 works out through `Effects.num` / `Effects.damage_type` (all effect fields, `if`, `chance`, `force_crit`,
-live dots, kit code that calls `Effects.num`...) is checked automatically. When the caster is the
-picked enemy and the target (or a mark's holder) is the Needle owner, everything the formula reads about
+live dots, kit code that calls `Effects.num`...) is checked automatically. When the caster is an
+enemy champion (or its summon) and the target (or a mark's holder) is the Needle owner, everything the formula reads about
 them is tried at 0 and at 9999 and the best value for the owner is used:
 - target variables `t_...` (also new ones you add to `VARS`) except health and "what kind of unit" ones
   (`t_hp`, `t_max_hp`, `t_missing_hp`, `t_bonus_hp`, `t_shield`, `t_champion`, `t_ranged`...),

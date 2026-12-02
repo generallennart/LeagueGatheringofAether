@@ -206,10 +206,11 @@ static func num(v, ctx: Dictionary, def := 0.0) -> float:
 	return def
 
 
-## Pithing Needle (and Anathema's Chains): the chosen enemy's formulas can't scale with the holder's stats.
-## This works for every number any effect computes (damage, durations, slows, conditions, damage types...),
-## including characters and items that don't exist yet: whenever a formula with the chosen enemy as caster
-## and the holder as target (or as the "holder" of a mark/buff) reads something about the holder, each
+## Pithing Needle (the item, the Resolve rune, and Anathema's Chains): enemy champions' formulas can't scale
+## with the owner's stats. This works for every number any effect computes (damage, durations, slows,
+## conditions, damage types...), including characters and items that don't exist yet: whenever a formula
+## with an enemy champion (or its summon) as caster and the owner as target (or as the "holder" of a
+## mark/buff) reads something about the owner, each
 ## thing it reads is tried at 0 and at 9999 and the value best for the holder is used (normally the
 ## lowest). Nothing has to be marked up by whoever writes the formula. What it reads is found from the
 ## formula's text:
@@ -219,7 +220,7 @@ static func num(v, ctx: Dictionary, def := 0.0) -> float:
 ##     holder's stats are pinned together, since we can't know which one it reads.
 ## Stats are pinned by swapping the holder's whole stats dictionary for the evaluation, so every way of
 ## reading them is caught. Health (and shields) and what kind of unit the holder is still count.
-const NEEDLE_MARK := "pithing_needle_mark"
+const NEEDLE_RUNE := 9990   # the Resolve rune "Pithing Needle"
 const NEEDLE_LOW := 0.0
 const NEEDLE_HIGH := 9999.0
 const NEEDLE_KEEP_VARS := ["t_hp", "t_max_hp", "t_missing_hp", "t_bonus_hp", "t_shield", "t_bond", "t_champion",
@@ -230,29 +231,24 @@ const NEEDLE_KEEP_FUNCS := ["t_has", "t_has_any", "t_stacks", "t_facing_away", "
 const NEEDLE_STAT_VARS := {"t_armor": "armor", "t_mr": "magic_resist", "t_ms": "move_speed", "t_max_mana": "max_mana"}
 const NEEDLE_MAX_KEYS := 8
 static var _needle_keys := {}      # formula -> Array of pins it needs ("t_level", "stat:armor", "*")
-static var _needle_frame := -1
-static var _needle_any := false
 static var _ident_re: RegEx
 static var _statarg_re: RegEx
 
 
-## Whether `c`'s formulas against `t` fall under t's Pithing Needle (t chose c with it). Summons count as
-## their owner.
+## Whether `t` owns a Pithing Needle effect (the item, Anathema's Chains or the rune).
+static func has_needle(t) -> bool:
+	return t is Champion and (t.has_item("pithing_needle") or t.has_item("anathemas_chains") or t.has_page_rune(NEEDLE_RUNE))
+
+
+## Whether `c`'s formulas against `t` fall under t's Pithing Needle: `c` is an enemy champion or one of its
+## summons.
 static func needled(c, t) -> bool:
-	if not (is_instance_valid(c) and c is Unit and is_instance_valid(t) and t is Champion and c != t):
-		return false
-	var f := Engine.get_physics_frames()
-	if f != _needle_frame:
-		# Cheap early-out: nobody owns the item, nothing to do.
-		_needle_frame = f
-		_needle_any = Game.world != null and Game.world.champions.values().any(func(ch): return is_instance_valid(ch) \
-			and (ch.has_item("pithing_needle") or ch.has_item("anathemas_chains")))
-	if not _needle_any:
+	if not (is_instance_valid(c) and c is Unit and t is Champion and is_instance_valid(t) and c != t):
 		return false
 	var src: Unit = c
 	if c is Summon and is_instance_valid(c.owner_unit):
 		src = c.owner_unit
-	return not src.find_status(NEEDLE_MARK, t).is_empty() and (t.has_item("pithing_needle") or t.has_item("anathemas_chains"))
+	return src is Champion and src.team != t.team and has_needle(t)
 
 
 ## The holder a formula in `ctx` must be protected from reading, or null.

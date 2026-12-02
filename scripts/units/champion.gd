@@ -1226,6 +1226,8 @@ func price_for(id: String) -> Dictionary:
 	if it.rarity == "boots" and id != "boots" and has_page_rune(8304) and (rune_state.state.get("shoes", false) if rune_state != null else rune_shoes):
 		var boots_slot := used.any(func(slot): return items[slot] != null and items[slot].id == "boots")
 		if boots_slot: discount += 50
+	if id == "anathemas_chains" and has_page_rune(Effects.NEEDLE_RUNE):
+		discount += 250   # the Pithing Needle rune
 	return {"cost": maxi(it.cost - discount, 0), "uses": used}
 
 
