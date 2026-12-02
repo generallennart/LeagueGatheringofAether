@@ -655,6 +655,15 @@ ability (targeting, range, `cooldown`, `effects`, `requires`, `cast_time`, `star
 
 Test them with the item test harness: `--summoners=flash,ignite --steps=sum:0,sum_self:1,sum_tower:0`.
 
+## Bots and kit abilities
+Bots learn a character's abilities by reading their effects (`scripts/ai/bot_kit.gd`). Abilities made by a
+character kit (summons, channels, charges, jumps, beams, cards...) can't be read that way, so
+`scripts/ai/char_bot.gd` (CharBot, registered last in `Kits._kits`) casts them for bots, one small routine
+per character (Ava, Darkrai, the leg, Lilly, Null, XxTheRealShadowSniperKing2(FirstWasTaken)xX, Wynn, Sion,
+Sniff). It only casts - movement and decisions stay with the bot AI. To teach a new kit character: add its
+id to `ROUTINES` and a `_<id>(ch, s)` routine using the helpers there (`focus`, `foes`, `allies`, `ready`,
+`recast_up`, `fighting`, `low`, `lost`, `lead`).
+
 ## Item looks (visuals on the holder)
 Any item can show on the champion holding it with a `"looks"` list in its JSON - no code needed. Every
 client draws them (from the item, its cooldown and stacks, and the holder's status flags), e.g.:
