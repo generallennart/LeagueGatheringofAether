@@ -158,6 +158,30 @@ func _ready() -> void:
 	click.pressed = false
 	world.hud._minimap_input(click)
 	_check("releasing minimap peek stops dragging", not world.hud.minimap_dragging)
+	# An armed skillshot fired by clicking the minimap goes toward that map spot (the camera stays put).
+	c.cheat("ranks")
+	c.mana = c.stats.max_mana
+	var shot_slot := ""
+	for s in ["q", "w", "e"]:
+		var sab = c.active_ability(s)
+		if sab != null and str(sab.targeting) in ["direction", "point"] and c.cooldowns[s] <= 0.0:
+			shot_slot = s
+			break
+	if shot_slot != "":
+		world.send_command("stop")
+		await _frames(40)   # let a basic attack in progress finish (it would block any cast)
+		world.aim_slot = shot_slot
+		var side := 1.0 if c.global_position.x < world.map.size.x * 0.5 else -1.0
+		click.pressed = true
+		click.position = world.hud.minimap.size * Vector2(0.5 + 0.45 * side, 0.5)
+		world.hud._minimap_input(click)
+		for i in 90:   # abilities with a cast time go on cooldown when it ends
+			if c.cooldowns[shot_slot] > 0.0:
+				break
+			await _frames(1)
+		click.pressed = false
+		_check("clicking the minimap fires the armed %s toward that spot" % shot_slot.to_upper(), world.aim_slot == ""
+			and c.cooldowns[shot_slot] > 0.0 and signf(c.facing) == side and not world.hud.minimap_dragging)
 	_check("G opens the tactical ping wheel", world._handle_ping_input(ping_key, minimap_center) and world.pings.open_action == "ping")
 	ping_key.pressed = false
 	world._handle_ping_input(ping_key, minimap_center)

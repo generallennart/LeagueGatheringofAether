@@ -1836,6 +1836,10 @@ func _minimap_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			world.send_command("move", [_minimap_to_world(event.position)])
+		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed and world.aim_slot != "":
+			# An armed ability (normal cast) aims at the clicked map spot instead of moving the camera.
+			world.cast_aimed_at(_minimap_to_world(event.position))
+			minimap.accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			minimap_dragging = event.pressed
 			if minimap_dragging:
@@ -1848,6 +1852,11 @@ func _minimap_input(event: InputEvent) -> void:
 
 func _minimap_to_world(point: Vector2) -> Vector2:
 	return (point / minimap.size).clamp(Vector2.ZERO, Vector2.ONE) * world.map.size
+
+
+## Minimap position (relative to the minimap) -> world position.
+func minimap_to_world(point: Vector2) -> Vector2:
+	return _minimap_to_world(point)
 
 
 func _draw_scores(c: Scoreboard) -> void:

@@ -99,6 +99,7 @@ var _cursor_t := 0.0              # "track_cursor" characters: time until the cu
 var _cursor_sent := Vector2.INF
 var _champs_toggle := false        # target-champions-only switched on (its key, a tap of it, or the HUD button)
 var _champs_press_ms := 0
+var _minimap_cast := false         # an armed ability is being fired by a minimap click
 var pings := PINGS.new()
 
 
@@ -1426,7 +1427,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if not pressed and _press_slot == slot:
 			_press_slot = ""
-			send_command("slot_release", [slot, get_global_mouse_position()])
+			send_command("slot_release", [slot, aim_point()])
 			return
 		if pressed:
 			var ab = aim_ability(slot)
@@ -1492,9 +1493,35 @@ func _is_vector(slot: String) -> bool:
 	return ab != null and str(ab.get("targeting", "")) == "vector"
 
 
+## Where abilities aim: the cursor in the world, or - while the cursor is over the minimap - the map
+## spot under it (a skillshot then flies in that direction, like clicking the map in League).
+func aim_point() -> Vector2:
+	if test_aim != null:
+		return test_aim
+	if _mouse_on_minimap():
+		var r := hud.minimap.get_global_rect()
+		return hud.minimap_to_world(get_viewport().get_mouse_position() - r.position)
+	return get_global_mouse_position()
+
+
+func _mouse_on_minimap() -> bool:
+	return test_aim == null and hud != null and hud.minimap != null and hud.minimap.is_visible_in_tree() \
+		and hud.minimap.get_global_rect().has_point(get_viewport().get_mouse_position())
+
+
+## Casts the armed ability (normal cast mode) at `at` - e.g. a click on the minimap.
+func cast_aimed_at(at: Vector2) -> void:
+	if aim_slot == "":
+		return
+	_minimap_cast = true
+	_cast(aim_slot, at)
+	_minimap_cast = false
+	aim_slot = ""
+
+
 ## The first point of a vector ability: the cursor, pulled in to the ability's range.
 func _vector_start(slot: String) -> Vector2:
-	var m: Vector2 = test_aim if test_aim != null else get_global_mouse_position()
+	var m: Vector2 = aim_point()
 	var c := local_champion
 	var ab = aim_ability(slot)
 	if c == null or ab == null:
@@ -1631,7 +1658,11 @@ func _cast(slot: String, at := Vector2.INF) -> void:
 	var ab = aim_ability(slot)
 	if ab == null or (c.dead and not (not slot in Champion.SLOTS and ab.get("while_dead", false))):
 		return
-	var m := at if at.is_finite() else get_global_mouse_position()
+	var via_map := _minimap_cast or (not at.is_finite() and _mouse_on_minimap())
+	if via_map and str(ab.get("targeting", "")) in ["unit", "ally"]:
+		hud.notice("Pick that target on the battlefield, not the minimap")
+		return
+	var m := at if at.is_finite() else aim_point()
 	if c.sion != null and slot in Champion.SLOTS:
 		if c.sion.form == SionKit.ZOMBIE or (slot == "r" and c.sion.action == SionKit.CHARGE):
 			send_command("cast", [slot, m, 0])
@@ -1819,7 +1850,7 @@ func _draw_indicator(n: Node2D) -> void:
 		var spd = c.summoner_def(int(aim_slot.substr(1)))
 		on_cd = spd != null and c.sum_cd[int(aim_slot.substr(1))] > 0.0 and ab == spd.active
 	var col := Color(0.6, 0.6, 0.6) if on_cd else Color(0.45, 0.82, 1.0)
-	var m: Vector2 = test_aim if test_aim != null else get_global_mouse_position()
+	var m: Vector2 = aim_point()
 	var to := m - p
 	var dir := to.normalized() if to.length() > 1.0 else Vector2(c.facing, 0)
 	var end := p + dir * minf(to.length(), rng)

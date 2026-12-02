@@ -105,7 +105,7 @@ units are gray. The HUD health bar and ground rings use the same palette.
 | Esc | menu (Resume / **Settings** / leave) |
 | F11 or Alt+Enter | fullscreen on/off anywhere (also Settings > Display; saved) |
 | F1 / F2 / F3 / F4 | Practice only: level up / +1000 gold / reset cooldowns & mana / max ability ranks |
-| Minimap | left-click and drag to look around without changing camera lock; right-click to move there |
+| Minimap | left-click and drag to look around without changing camera lock; right-click to move there. Skillshots and ground-targeted abilities aim at the map spot under the cursor while it's over the minimap: quick cast with the cursor there, or arm the ability and left-click the minimap, and it fires in that direction (targeted abilities still need a target on the battlefield). |
 
 **HUD:** the top right shows your K / D / A, creep score and the game time, with FPS (and your ping
 online) below. Kills appear underneath with the killer's portrait (smaller portraits for assists),
