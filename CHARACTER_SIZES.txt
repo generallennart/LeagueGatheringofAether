@@ -1,0 +1,76 @@
+CHARACTER FILE SIZES - which characters are over the 15 MB multiplayer limit, and ideas to fix them
+=====================================================================================================
+(written 2 Dec 2026 - nothing has been changed yet; pick ideas and I'll do them)
+
+Rule: a character whose files are bigger than 15 MB can't be played in multiplayer.
+Measured: everything in characters/<id>/ (sprite sheets, portrait, sounds, json).
+
+
+1. WHO IS OVER THE LIMIT
+------------------------
+  Character                                     Size     Why it is big
+  Sniff                                         95.6 MB  42 sheets: every animation exists 3 times (base, red, black color)
+  XxTheRealShadowSniperKing2(FirstWasTaken)xX   40.2 MB  18 sheets, 272 frames per direction, 8 directions, 320x320
+  G.                                            35.8 MB  20 sheets, 289 frames per direction, 8 directions, 318x320
+  Ava                                           34.8 MB  16 sheets, 235 frames per direction, 8 directions, 256x256
+  Null                                          16.5 MB  15 sheets, 228 frames per direction, 8 directions, 316x320
+
+  Fine (for comparison): Clorinde 10.5 MB, the leg 4.1 MB (8 directions, 320x320 but only 84 frames
+  per direction and a simple shape that compresses well), Sir Bonk 2.9 MB, Darkrai 0.6 MB, the rest
+  have no sprites yet (0 MB).
+
+  Sound files are tiny everywhere (0.0 - 0.3 MB). It is all sprite sheets.
+
+
+2. IDEAS (each with what it saves, measured on real sheets where possible)
+-----------------------------------------------------------------------------
+  A) Re-encode the sheets with stronger WebP compression (quality 80, best method).
+     No re-render, no visible change at the size characters are drawn in game.
+     Measured: Shadowsniper run 2.17 -> 1.10 MB, Sniff black_recall 2.86 -> 1.40 MB,
+     Ava run 1.85 -> 0.98 MB. => about HALF the size.  Effort: tiny (a script over the sheets).
+
+  B) Lower the frame resolution to 75% (e.g. 320x320 -> 240x240).
+     Characters are drawn at roughly 150-200 px tall, so 240 px frames are still sharper than the
+     screen needs. Measured together with A: Shadowsniper run 2.17 -> 0.85 MB (-61%).
+     Effort: tiny (resize + re-encode, adjust "scale" in character.json so they look the same size).
+
+  C) Sniff only: make the red and black colors at runtime instead of 3 copies of every sheet.
+     A small color-swap shader (or tint) on the base sheet gives the red/black look, so 2/3 of his
+     files go away (95.6 -> ~32 MB), then A brings him to ~16, A+B to ~12.
+     Effort: medium (shader + check the look matches the current red/black renders).
+
+  D) Fewer frames / fewer extra animations.
+     Long or rarely seen clips (recall, spawn, fidget, hurt, second attack variants, empowered
+     copies of G.'s spells) could use fewer frames (e.g. 16 -> 10) or be dropped (fallback to
+     idle/cast). Typically 15-30% less.  Effort: small (re-pack with a frame step), but it changes
+     how smooth those animations look.
+
+  E) 5 rendered directions + mirroring instead of 8.
+     Render N, NE, E, SE, S and mirror them for the other 3 -> 37.5% less.
+     Needs a small engine change (flip mirrored direction rows) and a re-pack.
+     NOT good for asymmetric looks: Shadowsniper's hair covers one eye, Ava holds her shield in one
+     hand - mirrored they would swap sides. Fine for G. and Null.
+
+  F) Engine-side alternative (no art change): don't send sprites at all when the other player
+     already has them. All of you pull the same repo, so the host could just compare a checksum of
+     the character files and only send what's missing / different. Then the 15 MB limit only matters
+     for brand-new characters someone hasn't pulled yet.
+     Effort: medium (multiplayer transfer code), but it fixes the problem for every character
+     forever, including future ones. Could be combined with A to keep downloads small anyway.
+
+
+3. PROPOSED PLAN PER CHARACTER (estimates)
+-------------------------------------------
+  Sniff          C + A (+B for margin)      95.6 -> ~16 MB (C+A) / ~12 MB (C+A+B)
+  Shadowsniper   A + B                      40.2 -> ~15.5 MB, add D (recall/spawn frames) -> ~13 MB
+  G.             A + B  (or A + E)          35.8 -> ~14 MB (A+B) / ~11 MB (A+E)
+  Ava            A + B                      34.8 -> ~13.5 MB
+  Null           A                          16.5 -> ~8.5 MB
+
+  Simplest overall: A + B for everyone over the limit, plus C for Sniff. No re-rendering in
+  Blender needed, the look stays the same in game. F is the long-term fix if you'd rather not
+  touch the art at all.
+
+  To keep future characters under the limit: the Blender pack.py scripts can write quality-80 WebP
+  and 240 px frames from the start, and a selftest check could fail when a character folder is
+  over 15 MB.
