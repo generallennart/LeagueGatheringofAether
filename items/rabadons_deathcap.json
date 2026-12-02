@@ -21,5 +21,11 @@
   ],
   "stats_mult": {
     "ability_power": 1.4
-  }
+  },
+  "looks": [
+    {
+      "kind": "halo",
+      "color": "#b86bff"
+    }
+  ]
 }

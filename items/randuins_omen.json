@@ -66,5 +66,13 @@
         ]
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "ring",
+      "color": "#ffd060",
+      "when": "used:0.8",
+      "range": 500
+    }
+  ]
 }

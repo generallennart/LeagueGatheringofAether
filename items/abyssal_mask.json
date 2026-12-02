@@ -56,5 +56,12 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "ring",
+      "color": "#8a4dff",
+      "range": 450
+    }
   ]
 }

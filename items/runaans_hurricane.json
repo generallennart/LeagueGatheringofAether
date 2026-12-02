@@ -75,5 +75,15 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "orbs",
+      "color": "#bff6ff",
+      "count": 2,
+      "radius": 1.7,
+      "speed": 0.55,
+      "size": 5
+    }
   ]
 }

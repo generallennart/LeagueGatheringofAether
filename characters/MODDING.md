@@ -655,6 +655,24 @@ ability (targeting, range, `cooldown`, `effects`, `requires`, `cast_time`, `star
 
 Test them with the item test harness: `--summoners=flash,ignite --steps=sum:0,sum_self:1,sum_tower:0`.
 
+## Item looks (visuals on the holder)
+Any item can show on the champion holding it with a `"looks"` list in its JSON - no code needed. Every
+client draws them (from the item, its cooldown and stacks, and the holder's status flags), e.g.:
+
+```json
+"looks": [{"kind": "bubble", "color": "#ffd36a", "when": "ready", "crown": true},
+          {"kind": "tint", "color": "#ffcf3f", "when": "stasis", "strength": 1.0, "pulse": true}]
+```
+
+- `kind`: `tint` (recolors the champion; `strength` 0-1, `pulse`), `orbs` (`count`, `radius` x body radius,
+  `speed` turns per second, `size`), `bubble` (`radius`, `crown`), `halo`, `heart`, `sparks` (`count`),
+  `mist`, and on the ground `ring` (`radius` or `range` in world units), `flames`, `frost`, `spikes`
+  (`radius`, `count`) and `trail` (streaks behind a moving champion).
+- `when`: `always` (default), `ready` (the item's cooldown is up, e.g. Crown's Safeguard), `cooldown`,
+  `used:S` (its active was used in the last S seconds), `stacks:N` (its shown stacks/counter >= N),
+  `stasis`, `spellshield`, `energized`, `moving`, `hurt`.
+- `scale_stacks: N` grows the look with the item's stacks up to N. Drawing lives in `scripts/vfx/item_looks.gd`.
+
 ## Testing items
 ```
 godot --headless --path . -- --auto=practice --map=arena --itemtest=kraken_slayer,sheen

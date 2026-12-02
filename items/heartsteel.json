@@ -92,5 +92,12 @@
       "name": "Mythic Passive",
       "description": "Each other legendary item also raises your max health by 1% (and your size by 6%)."
     }
+  ],
+  "looks": [
+    {
+      "kind": "heart",
+      "color": "#ff4a5e",
+      "scale_stacks": 600
+    }
   ]
 }

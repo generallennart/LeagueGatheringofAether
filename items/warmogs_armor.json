@@ -50,5 +50,12 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "mist",
+      "color": "#58e27a",
+      "when": "hurt"
+    }
   ]
 }

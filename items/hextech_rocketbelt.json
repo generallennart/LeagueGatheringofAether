@@ -75,5 +75,12 @@
         ]
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "trail",
+      "color": "#ff9a4a",
+      "when": "used:0.8"
+    }
+  ]
 }

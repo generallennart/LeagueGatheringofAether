@@ -107,5 +107,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "frost",
+      "color": "#c8f2ff",
+      "radius": 1.2,
+      "count": 6
+    }
   ]
 }

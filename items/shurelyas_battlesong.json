@@ -147,5 +147,18 @@
         ]
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "tint",
+      "color": "#ffe27a",
+      "when": "used:4",
+      "strength": 0.45
+    },
+    {
+      "kind": "trail",
+      "color": "#ffe27a",
+      "when": "used:4"
+    }
+  ]
 }

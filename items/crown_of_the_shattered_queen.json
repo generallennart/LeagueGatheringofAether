@@ -118,5 +118,14 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "bubble",
+      "color": "#ffd36a",
+      "when": "ready",
+      "crown": true,
+      "radius": 1.5
+    }
   ]
 }

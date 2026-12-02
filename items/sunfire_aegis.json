@@ -74,5 +74,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "flames",
+      "color": "#ff8a2a",
+      "radius": 1.35,
+      "count": 10
+    }
   ]
 }

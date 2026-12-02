@@ -72,5 +72,12 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "halo",
+      "color": "#ffe9a0",
+      "when": "ready"
+    }
   ]
 }

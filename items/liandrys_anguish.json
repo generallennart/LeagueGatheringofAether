@@ -52,5 +52,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "flames",
+      "color": "#7a5cff",
+      "radius": 1.1,
+      "count": 6
+    }
   ]
 }

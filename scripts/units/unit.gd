@@ -1423,6 +1423,8 @@ func _process(delta: float) -> void:
 		_afterimages(delta)
 	_update_status_fx()
 	_update_stealth_look()
+	if self is Champion and shown and world != null:
+		ItemLooks.tick(self, delta)
 	# Off-screen units pause their sprite animation (it resumes when they come into view).
 	if sprite != null and (shown or _anim_idle_t <= 0.0):
 		_update_sprite(delta + _anim_skipped)
@@ -1910,6 +1912,10 @@ func _update_stealth_look() -> void:
 
 
 func _tint() -> Color:
+	if self is Champion and has_meta("looks_now"):
+		var it = ItemLooks.tint(self)
+		if it != null:
+			return it
 	if flags & F_SLEEP:
 		return Color(0.72, 0.72, 1.05)
 	if flags & F_STUN:
@@ -1942,6 +1948,10 @@ func ring_color() -> Color:
 
 func body_color() -> Color:
 	var c := color
+	if self is Champion and has_meta("looks_now"):
+		var it = ItemLooks.tint(self)   # item tints (Zhonya's gold...) on champions without a sprite too
+		if it != null:
+			c = c * it
 	if flags & F_SLOW:
 		c = c.lerp(Color(0.5, 0.7, 1.0), 0.3)
 	return c.lerp(Color.WHITE, 0.7) if flash > 0.0 else c
@@ -1990,6 +2000,10 @@ func _draw_ground() -> void:
 	draw_set_transform(Vector2(0, radius * 0.75), 0.0, Vector2(1.0, 0.45))
 	if (sprite_info == null or sprite_info.shadow) and stealth_look != 2:
 		draw_circle(Vector2.ZERO, radius * 1.05, Color(0, 0, 0, 0.32 if stealth_look == 0 else 0.14))
+	if self is Champion and not dead and has_meta("looks_now"):
+		draw_set_transform(Vector2.ZERO)
+		ItemLooks.draw_ground(self, self)
+		draw_set_transform(Vector2(0, radius * 0.75), 0.0, Vector2(1.0, 0.45))
 	if world != null and not dead:
 		if not is_structure:
 			draw_arc(Vector2.ZERO, radius * 1.22, 0, TAU, 40, Color(ring_color(), 0.85 if is_champion else 0.5), 5.0 if is_champion else 3.0, true)

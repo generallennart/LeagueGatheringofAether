@@ -34,5 +34,13 @@
         "color": "#e6ecff"
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "tint",
+      "color": "#ffffff",
+      "when": "used:0.8",
+      "strength": 0.8
+    }
+  ]
 }

@@ -47,5 +47,18 @@
       "name": "Dread",
       "description": "+5 ability power per Glory. With at least 10 Glory, gain 10% move speed."
     }
+  ],
+  "looks": [
+    {
+      "kind": "mist",
+      "color": "#a14dff",
+      "when": "stacks:10"
+    },
+    {
+      "kind": "sparks",
+      "color": "#c98bff",
+      "when": "stacks:10",
+      "count": 2
+    }
   ]
 }

@@ -57,5 +57,13 @@
         ]
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "tint",
+      "color": "#ff3a3a",
+      "when": "used:0.7",
+      "strength": 0.6
+    }
+  ]
 }

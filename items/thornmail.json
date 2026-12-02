@@ -36,5 +36,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "spikes",
+      "color": "#c9d98a",
+      "radius": 1.3,
+      "count": 12
+    }
   ]
 }

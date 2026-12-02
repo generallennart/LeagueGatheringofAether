@@ -36,5 +36,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "sparks",
+      "color": "#ffae4a",
+      "when": "energized",
+      "count": 4
+    }
   ]
 }

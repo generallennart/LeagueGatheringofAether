@@ -254,6 +254,7 @@ static func _item(id: String, raw: Dictionary, holder: Dictionary, errors: Packe
 			if p is Dictionary:
 				it.passives.append(p)
 				_validate(p.get("effects", []), "%s passive '%s'" % [where, p.get("name", "?")], errors)
+	it.looks = raw.get("looks", []) if raw.get("looks") is Array else []   # visuals on the holder (ItemLooks)
 	it.active = null
 	var a = raw.get("active")
 	if a is Dictionary:

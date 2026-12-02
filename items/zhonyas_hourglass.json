@@ -39,5 +39,19 @@
         "size": 24
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "tint",
+      "color": "#ffcf3f",
+      "when": "stasis",
+      "strength": 1.0,
+      "pulse": true
+    },
+    {
+      "kind": "mist",
+      "color": "#ffd76a",
+      "when": "stasis"
+    }
+  ]
 }

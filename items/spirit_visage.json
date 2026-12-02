@@ -29,5 +29,11 @@
       "name": "Boundless Vitality",
       "description": "Heals, shields and health regeneration on you are 25% stronger."
     }
+  ],
+  "looks": [
+    {
+      "kind": "mist",
+      "color": "#59e0c4"
+    }
   ]
 }

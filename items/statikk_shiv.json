@@ -59,5 +59,12 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "sparks",
+      "color": "#7fdcff",
+      "count": 2
+    }
   ]
 }

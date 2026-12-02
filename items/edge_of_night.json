@@ -73,5 +73,13 @@
         }
       ]
     }
+  ],
+  "looks": [
+    {
+      "kind": "bubble",
+      "color": "#7a6bd6",
+      "when": "spellshield",
+      "radius": 1.45
+    }
   ]
 }

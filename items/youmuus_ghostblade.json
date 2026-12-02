@@ -82,5 +82,18 @@
         }
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "tint",
+      "color": "#b07cff",
+      "when": "used:6",
+      "strength": 0.55
+    },
+    {
+      "kind": "trail",
+      "color": "#9b5cff",
+      "when": "used:6"
+    }
+  ]
 }

@@ -88,5 +88,13 @@
         ]
       }
     ]
-  }
+  },
+  "looks": [
+    {
+      "kind": "bubble",
+      "color": "#ffe08a",
+      "when": "used:2.5",
+      "radius": 1.5
+    }
+  ]
 }
