@@ -601,7 +601,8 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 	var e: Dictionary = st.e
 	var ctx: Dictionary = st.ctx
 	if mode == "aim":
-		if ch.dead:
+		# Dead, or the aim stance was stripped from outside (e.g. a test clearing every status): stop aiming.
+		if ch.dead or ch.find_status("mg_e_a").is_empty():
 			_e_reset(ch)
 			return
 		var cur := _cursor(ch)
