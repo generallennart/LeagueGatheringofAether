@@ -58,8 +58,8 @@ per second). Self-test: `godot --headless --path . -- --auto=practice --map=aren
 | Steps | Expected |
 |---|---|
 | `hits:1,counter:leg_aura=80,try:r,counter:leg_aura=81,try:r` | `false` at 80, `true` at 81 |
-| `far:500,hits:1,counter:leg_aura=100,kit,cast_now:r,wait:5.3,kit` | "fires a beam: 5.00s, length 512, width 150, 427.1 damage per second" (`leg_stat_sum` 6832.9 x 0.0625; length x 0.075), ticks of 106.8 true `aoe ab:r` every 0.25s, "the beam ends" 5s later; aura spent (it gains some back from the beam's own hits) |
-| (level 21, no runes, no items, 100 aura) | the spec's example: 11777 stat points, 736 damage per second, 883 range |
+| `far:500,hits:1,counter:leg_aura=100,kit,cast_now:r,wait:5.3,kit` | "fires a beam: 5.00s, length 1537, width 150, 427.1 damage per second" (`leg_stat_sum` 6832.9 x 0.0625; length x 0.225), ticks of 106.8 true `aoe ab:r` every 0.25s, "the beam ends" 5s later; aura spent (it gains some back from the beam's own hits) |
+| (level 21, no runes, no items, 100 aura) | 11777 stat points, 736 damage per second, 2650 range (tripled from the original spec) |
 
 ## Tooltips
 `--steps=tips` prints the short texts with live numbers and the Shift texts.
