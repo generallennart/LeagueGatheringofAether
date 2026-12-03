@@ -16,7 +16,7 @@ signal suggestion_status_changed(text: String)
 const CharacterSuggestions = preload("res://scripts/character_suggestions.gd")
 const Mayhem = preload("res://scripts/mayhem.gd")
 const ARURF_MAP_ID := "arurf"
-const PROTOCOL := 11
+const PROTOCOL := 12
 const DEFAULT_PORT := 7777
 const MAX_APPROVED_SUGGESTIONS := 8
 const SUGGESTION_INTERVAL_MS := 3000
@@ -55,7 +55,7 @@ var cmdline := {}
 var debug_log := false  # --itemtest prints every damage/heal/proc
 ## Player preferences, saved in user://settings.cfg (see the Settings menu). Key bindings live in Controls.
 var prefs := {
-	"move_mode": "click",       # "click" (right-click to move) or "wasd"
+	"move_mode": "click",       # control scheme: "click" (right-click to move), "wasd", or "action" (WASD + Genshin-style auto-targeting)
 	"amove_target": "cursor",   # attack-move attacks the enemy closest to the "cursor" or to your "champion"
 	"amove_click": true,        # false preserves the old instant attack-move behavior
 	"cast_mode": "quick",       # quick, indicator (on release), or normal (click to confirm)
@@ -83,11 +83,19 @@ func _ready() -> void:
 	load_settings()
 	if cmdline.has("wasd"):
 		prefs.move_mode = "wasd"
+	if cmdline.has("action"):
+		prefs.move_mode = "action"
+	if not prefs.move_mode in Controls.MODES:
+		prefs.move_mode = "click"
 	if cmdline.has("autobuy"):
 		prefs.autobuy = str(cmdline.autobuy) != "0"
 	if cmdline.has("spells"):
 		prefs.summoners = Array(str(cmdline.spells).split(",", false))
 	Controls.setup(_saved_keys, prefs.move_mode)
+	if DisplayServer.get_name() != "headless":
+		get_window().focus_entered.connect(_sync_fullscreen_mouse)
+		get_window().focus_exited.connect(_sync_fullscreen_mouse)
+		get_window().size_changed.connect(_sync_fullscreen_mouse)
 	apply_window_mode.call_deferred()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -126,6 +134,13 @@ func apply_window_mode() -> void:
 	var full_now := now == DisplayServer.WINDOW_MODE_FULLSCREEN or now == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if full_now != bool(prefs.fullscreen):
 		DisplayServer.window_set_mode(want)
+	_sync_fullscreen_mouse()
+
+
+func _sync_fullscreen_mouse() -> void:
+	var mode := DisplayServer.window_get_mode()
+	var fullscreen := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if fullscreen and get_window().has_focus() else Input.MOUSE_MODE_VISIBLE
 
 
 # ---------------------------------------------------------------- content ---
@@ -219,6 +234,15 @@ func sorted_character_ids() -> Array:
 func default_character() -> String:
 	var ids := sorted_character_ids()
 	return ids[0] if not ids.is_empty() else ""
+
+
+## Characters bots may get at random: all except those whose "rules" set "bot_pick": false (characters bots
+## can't play, e.g. Link). A bot can still be given one on purpose (--bot_char, the lobby).
+func bot_character_ids() -> Array:
+	var ids := characters.keys().filter(func(id) -> bool:
+		var rules = characters[id].get("rules") if characters[id] is Dictionary else null
+		return not (rules is Dictionary and rules.get("bot_pick", true) == false))
+	return ids if not ids.is_empty() else characters.keys()
 
 
 # ---------------------------------------------------------------- session ---
@@ -587,7 +611,7 @@ func set_setting(key: String, value) -> void:
 func add_bot(team: int, difficulty := "") -> void:
 	if not is_host() or characters.is_empty():
 		return
-	var ids := characters.keys()
+	var ids := bot_character_ids()
 	var cid: String = ids[randi() % ids.size()]
 	players[_next_bot] = {"name": "Bot %d" % -_next_bot, "team": team, "character": cid, "bot": true,
 		"summoners": default_summoners(cid), "difficulty": BotBrain.level_name(difficulty if difficulty != "" else prefs.bot_difficulty),
@@ -613,7 +637,7 @@ func _redeal_champion_cards() -> void:
 
 
 func _deal_champion_cards(pid: int) -> void:
-	var pool := characters.keys()
+	var pool := bot_character_ids() if players[pid].get("bot", false) else characters.keys()
 	if pool.is_empty():
 		return
 	var available := pool.duplicate()

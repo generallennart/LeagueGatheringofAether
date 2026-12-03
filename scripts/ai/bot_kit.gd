@@ -28,6 +28,8 @@ const BUILDS := {
 		"support": ["moonstone_renewer", "ionian_boots_of_lucidity", "redemption", "ardent_censer", "mikaels_blessing", "zhonyas_hourglass"]},
 	"clorinde": {"start": ["dorans_blade", "health_potion"],
 		"items": ["guinsoos_rageblade", "berserkers_greaves", "blade_of_the_ruined_king", "@antiheal", "nashors_tooth", "wits_end", "guardian_angel"]},
+	"nad": {"start": ["dorans_ring", "health_potion", "health_potion"],
+		"items": ["shurelyas_battlesong", "ionian_boots_of_lucidity", "imperial_mandate", "zhonyas_hourglass", "rylais_crystal_scepter", "knights_vow"]},
 	# Ava heals from all omnivamp (passive): Riftmaker + Sanguine Treads, then AP health and Spirit Visage.
 	"ava": {"start": ["dorans_ring", "health_potion", "health_potion"],
 		"items": ["riftmaker", "sanguine_treads", "demonic_embrace", "rylais_crystal_scepter", "spirit_visage", "zhonyas_hourglass", "@defense"]},
@@ -70,7 +72,7 @@ const CLASSES := {"ava": "bruiser", "clorinde": "bruiser", "ember": "mage", "g":
 const SKILL_ORDER := {
 	"sion": ["q", "w", "e"],
 	"sir_bonk": ["q", "e", "w"], "honk_lord": ["q", "e", "w"], "gizmo": ["q", "w", "e"],
-	"ember": ["q", "w", "e"], "mender": ["q", "w", "e"], "clorinde": ["e", "q", "w"],
+	"ember": ["q", "w", "e"], "mender": ["q", "w", "e"], "clorinde": ["e", "q", "w"], "nad": ["q", "w", "e"],
 }
 const ROLE_START := {"mage": ["dorans_ring", "health_potion", "health_potion"], "marksman": ["dorans_blade", "health_potion"],
 	"bruiser": ["dorans_shield", "health_potion"]}
@@ -116,8 +118,8 @@ static func analyze(ab) -> Dictionary:
 	var top := "self"
 	if p.targeting == "unit":
 		top = "enemy"
-	elif p.targeting == "ally":
-		top = "ally"
+	elif p.targeting == "ally" or p.targeting == "champion":
+		top = "ally"   # "champion" (any champion): bots pick an ally or themselves
 	_walk(ab.get("effects", []), p, _state(top, top != "enemy"), 0)
 	if ab.get("recast") is Dictionary:
 		p.recast = analyze(ab.recast)
@@ -170,8 +172,9 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 						"mults": s.mults + [e.get("duration", 3.0)], "conds": s.conds, "dflt": 20.0})
 					p.dot = true
 					_mark(p, s, false)
-			"stun", "root", "silence", "taunt":
-				var cct: String = "stun" if type == "taunt" else type
+			"stun", "root", "silence", "taunt", "pin":
+				# A pin (Stasis) holds the target in place like a root.
+				var cct: String = "stun" if type == "taunt" else ("root" if type == "pin" else type)
 				if foe:
 					p.cc[cct] = maxf(float(p.cc.get(cct, 0.0)), _n(e.get("duration"), 1.0))
 					_mark(p, s, true)
@@ -317,6 +320,11 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 				if p.shape == "":
 					p.shape = "blink"
 				p.blink = true
+			"wall":
+				# A temporary wall (the "wall" effect, Nad's W): bots raise it behind an enemy (BotBrain._wall_value).
+				if p.shape == "":
+					p.shape = "wall"
+					p.length = _n(e.get("length"), 500.0)
 			"zone", "trap":
 				var aff := str(e.get("affects", "enemies"))
 				if p.shape == "":
@@ -649,12 +657,18 @@ static func heals(c: Champion) -> bool:
 ## Basic abilities in the order to max them: curated for known characters, otherwise by damage
 ## (and crowd control / healing) per second of cooldown.
 ## A character's fixed recommended build (the shop's "preset" and the first items of a bot's plan):
-## its "build" list in character.json, the curated one above, or [] (then Champion.recommended_build
-## falls back to a role build). Situational "@" entries take sensible defaults here.
+## its "build" list in character.json, its first curated "rules.builds" entry (Champion.curated_builds),
+## the curated one above, or [] (then Champion.recommended_build falls back to a role build).
+## Situational "@" entries take sensible defaults here.
 static func preset_build(d: Dictionary) -> Array:
 	var own = d.get("build")
 	if own is Array and not own.is_empty():
 		return own.filter(func(id): return id is String and Game.items.has(id))
+	var curated := Champion.curated_builds(d)
+	if not curated.is_empty() and curated.values()[0] is Array:
+		var first: Array = curated.values()[0].filter(func(id): return id is String and Game.items.has(id))
+		if not first.is_empty():
+			return first
 	var b = BUILDS.get(str(d.get("id", "")))
 	if b == null:
 		return []

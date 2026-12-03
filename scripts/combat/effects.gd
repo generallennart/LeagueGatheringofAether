@@ -18,6 +18,7 @@ const VARS := [
 	"in_combat", "combat_time", "since_hit", "since_combat", "gold", "kills", "deaths", "assists", "energy", "legendaries", "moving",
 	"cc", "t_self", "at_base", "t_summon", "dmg_raw", "shield", "t_shield", "t_ward", "bond", "t_bond",
 	"t_monster", "t_large_monster", "t_epic", "cast_dist",
+	"charge",
 ]
 const DAMAGE_TYPES := ["physical", "magic", "true"]
 const FORMULA_WORDS := [
@@ -557,7 +558,8 @@ static func _word_char(c: String) -> bool:
 
 
 static func _values(ctx: Dictionary) -> Array:
-	var c = ctx.get("caster")
+	# "stats_from": whose stats the formulas read (a reflected projectile keeps its thrower's numbers).
+	var c = ctx.get("stats_from") if is_instance_valid(ctx.get("stats_from")) else ctx.get("caster")
 	var t = ctx.get("target")
 	var cv: bool = is_instance_valid(c) and c is Unit
 	var tv: bool = is_instance_valid(t) and t is Unit
@@ -660,6 +662,7 @@ static func _values(ctx: Dictionary) -> Array:
 	# cast_dist: from the caster to the aimed point (ground-targeted abilities, e.g. a crescent at that distance).
 	if cv and ctx.get("pos") is Vector2:
 		vals[78] = c.global_position.distance_to(ctx.pos)
+	vals[79] = float(ctx.get("charge", 0.0))
 	var pin = ctx.get("_needle")
 	if pin is Dictionary and ctx.get("_needle_u") == t:
 		for k in pin:
@@ -719,7 +722,10 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					hit.dot = true
 				if bool(e.get("no_wake", false)):   # doesn't wake a sleeping target (Darkrai's passive)
 					hit.no_wake = true
-				u.take_damage(amt, c, damage_type(e.get("damage_type"), ctx), hit)
+				var dealt := u.take_damage(amt, c, damage_type(e.get("damage_type"), ctx), hit)
+				# "hitstop": a short cosmetic freeze of the attacker and the victim on a landed hit.
+				if dealt > 0.0 and e.has("hitstop") and c:
+					w.fx("hitstop", {"v": [c.net_id, u.net_id], "d": num(e.hitstop, ctx, 0.05), "p": u.global_position})
 		"heal":
 			var u := _unit(e, ctx)
 			if u:
@@ -783,7 +789,7 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			if c and is_instance_valid(t) and t is Unit and not t.dead:
 				var ex := {"crit_hit": bool(ctx.get("crit_hit", false)), "onhit": true, "exclude": str(ctx.get("trigger_key", ""))}
 				c.trigger(str(e.get("event", "attack")), t, null, ex)
-		"stun", "root", "silence":
+		"stun", "root", "silence", "pin":
 			var u := _unit(e, ctx)
 			if u and not _blocked(u, ctx):
 				var cc := {"type": type, "time": _cc_time(u, e, ctx, 1.0)}
@@ -793,6 +799,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					cc.suppress = true
 				_add(u, cc, e, ctx)
 				_cc_event(type, u, ctx)
+				if type == "pin":
+					u.path = PackedVector2Array()
 		"invulnerable", "stasis", "stealth", "untargetable", "busy", "no_summoners":
 			var u := _unit(e, ctx)
 			if u:
@@ -859,8 +867,6 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					s.max_stacks = int(num(e.max_stacks, ctx, 1.0))
 					s.add_stacks = int(num(e.get("stacks"), ctx, 1.0))
 					s.refresh = bool(e.get("refresh", true))
-				if bool(e.get("hidden", false)):
-					s.hidden = true
 				if e.get("triggers") is Array:
 					s.triggers = e.triggers
 				if e.get("attack") is Dictionary:
@@ -942,7 +948,10 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 		"animation":
 			var c := _caster(ctx)
 			if c and not c.dead:
-				c.play_action(str(e.get("action", "attack")), num(e.get("windup"), ctx, 0.0))
+				if e.has("clip"):
+					c.play_clip(str(e.clip), num(e.get("windup"), ctx, 0.0), bool(e.get("hold", false)))
+				else:
+					c.play_action(str(e.get("action", "attack")), num(e.get("windup"), ctx, 0.0))
 		"camera":
 			var c := _caster(ctx)
 			var u = ctx.get("target") if str(e.get("focus", "target")) == "target" else c
@@ -1046,8 +1055,9 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 			if opts is Array and not opts.is_empty():
 				run(opts[randi() % opts.size()], sub(ctx))
 		"cooldown":
-			var c := _caster(ctx)
-			if c is Champion:
+			# Your cooldowns, or with "target" ("target" / "self") that champion's (enemy spell shields block it).
+			var c = _caster(ctx) if not e.has("target") else _unit(e, ctx)
+			if c is Champion and (c == _caster(ctx) or not _blocked(c, ctx)):
 				c.change_cooldown(str(e.get("slot", "all")), num(e.get("amount"), ctx, 1.0), bool(e.get("reset", false)), bool(e.get("percent", false)))
 		"item_cooldown":
 			var c := _caster(ctx)
@@ -1080,7 +1090,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				"color": _color(e, ctx, Color.WHITE), "size": int(num(e.get("size"), ctx, 28.0)), "team": int(ctx.get("team", 0))})
 		"sound":
 			w.fx("sound", {"char": str(ctx.get("char", "")), "file": str(e.get("file", "")),
-				"pos": _pos(e.get("at", "self"), ctx), "volume": num(e.get("volume"), ctx, 0.0)})
+				"pos": _pos(e.get("at", "self"), ctx), "volume": num(e.get("volume"), ctx, 0.0),
+				"pitch": num(e.get("pitch"), ctx, 1.0), "pitch_var": num(e.get("pitch_var"), ctx, 0.0)})
 		"vfx":
 			_vfx(e, ctx)
 		"sight":
@@ -1129,6 +1140,8 @@ static func _champ(ctx: Dictionary) -> Champion:
 static func _add(u: Unit, s: Dictionary, e: Dictionary, ctx: Dictionary) -> void:
 	if e.has("id"):
 		s.id = str(e.id)
+	if bool(e.get("hidden", false)):
+		s.hidden = true
 	if bool(e.get("keep_longer", false)):
 		s.keep_longer = true
 	if str(ctx.get("item", "")) != "":
@@ -1142,6 +1155,9 @@ static func _add(u: Unit, s: Dictionary, e: Dictionary, ctx: Dictionary) -> void
 		s.persist = true
 	if s.has("triggers"):
 		s.trig_sig = str(s.triggers).hash()
+	# Which ability slot it came from (kits' "incoming_status" hook: Link's parry lets ultimates through).
+	if not s.has("src_slot") and ctx.has("src_slot"):
+		s.src_slot = str(ctx.src_slot)
 	u.add_status(s, _caster(ctx), _key(e, ctx))
 	if Game.debug_log and s.type != "dot" and s.type != "hot":
 		print("[status] t=%.2f %s gets %s%s %.2fs %s" % [Game.world.time, u.display_name, s.type, (":" + s.id) if s.has("id") else "",
@@ -1154,7 +1170,8 @@ static func _hit(e: Dictionary, ctx: Dictionary, u: Unit) -> Dictionary:
 	return {"vfx": str(e.get("vfx", "ability")), "col": _color(e, ctx), "dir": ang,
 		"ability": str(ctx.get("src_slot", "")), "item": str(ctx.get("item", "")), "aoe": bool(ctx.get("aoe", false)),
 		"proc": bool(ctx.get("proc", false)), "onhit": bool(e.get("onhit", ctx.get("onhit", false))),
-		"attack": bool(e.get("attack", false)), "raw": bool(e.get("raw", false)), "targeted": bool(ctx.get("targeted", false))}
+		"attack": bool(e.get("attack", false)), "raw": bool(e.get("raw", false)), "targeted": bool(ctx.get("targeted", false)),
+		"unblockable": bool(ctx.get("unblockable", false)), "from": from}
 
 
 static func _cc_time(u: Unit, e: Dictionary, ctx: Dictionary, def: float) -> float:
@@ -1182,7 +1199,7 @@ static func _blocked(u: Unit, ctx: Dictionary, spellshieldable := false) -> bool
 	if ctx.has(key):
 		return ctx[key]
 	var blocked := false
-	if (spellshieldable or str(ctx.get("src_slot", "")) in ["q", "w", "e", "r"]) and u.has_status("spellshield"):
+	if (spellshieldable or str(ctx.get("src_slot", "")) in ["q", "w", "e", "r", "reflect"]) and u.has_status("spellshield"):
 		u.statuses = u.statuses.filter(func(s): return s.type != "spellshield")
 		Game.world.fx("text", {"pos": u.global_position + Vector2(0, -60), "text": "Blocked!", "color": Color(0.8, 0.65, 1.0), "size": 22})
 		Game.world.fx("ring", {"pos": u.global_position, "radius": u.radius + 30.0, "color": Color(0.8, 0.65, 1.0)})
@@ -1391,11 +1408,18 @@ static func _knockback(type: String, e: Dictionary, ctx: Dictionary) -> void:
 		if dir == Vector2.ZERO:
 			dir = ctx.get("dir", Vector2.RIGHT)
 	if dist > 0.0:
-		u.knockback(dir * dist, dur)
+		var prev = u.forced
+		u.knockback(dir * dist, dur, false, c, str(ctx.get("src_slot", "")))
+		if e.has("arc") and u.forced != null and not is_same(u.forced, prev):
+			Game.world.fx("arc", {"v": u.net_id, "d": dur, "h": num(e.arc, ctx, 80.0)})
 		if bool(e.get("over_walls", false)) and u.forced != null:
 			# Carried over terrain; whoever ends inside a wall is put on the nearest open ground.
 			u.forced["phase"] = true
-			Game.world.schedule(dur + 0.05, func(): if is_instance_valid(u) and not u.dead and Game.world.map.is_wall(u.global_position): u.global_position = Game.world.map.nearest_open(u.global_position))
+			Game.world.schedule(dur + 0.05, func(): if is_instance_valid(u) and not u.dead and Game.world.map.blocked_at(u.global_position, u.pathing_radius()): u.global_position = Game.world.map.nearest_open(u.global_position))
+		elif e.get("on_wall") is Array and u.forced != null and not is_same(u.forced, prev):
+			# "on_wall": effects on the unit if it slams into terrain (or a "wall" effect's wall) on the way.
+			u.forced["on_wall"] = e.on_wall
+			u.forced["wall_ctx"] = sub(ctx, {"target": u})
 		if c is Champion and c.rune_state != null:
 			c.rune_state.crowd_control(u, true, dur)
 		_cc_event(type, u, ctx)
@@ -1403,7 +1427,7 @@ static func _knockback(type: String, e: Dictionary, ctx: Dictionary) -> void:
 
 static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 	var c := _caster(ctx)
-	if c == null or c.dead or c.is_structure:
+	if c == null or c.dead or c.is_structure or c.has_status("pin"):
 		return
 	var dist := num(e.get("distance"), ctx, 350.0)
 	var speed := maxf(num(e.get("speed"), ctx, 1400.0), 50.0)
@@ -1430,13 +1454,15 @@ static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 						dir = to2.normalized()
 					length = maxf(to2.length() - t.radius - c.radius, num(e.get("min_distance"), ctx, 0.0))
 	c.start_dash(dir, length, speed, e, sub(ctx))
+	if e.has("arc"):
+		Game.world.fx("arc", {"v": c.net_id, "d": length / speed, "h": num(e.arc, ctx, 80.0)})
 	c.trigger("dash", c, c.global_position + dir * length)
 
 
 static func _teleport(e: Dictionary, ctx: Dictionary) -> void:
 	var w = Game.world
 	var c := _caster(ctx)
-	if c == null or c.dead:
+	if c == null or c.dead or (c.has_status("pin") and str(e.get("to", "pos")) != "home"):
 		return
 	var to: Vector2 = ctx.get("pos", c.global_position)
 	var t = ctx.get("target")

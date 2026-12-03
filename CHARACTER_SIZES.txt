@@ -54,6 +54,14 @@ Omitting wolf renders preserves the checked-in wolf strips. The current base
 sprites and portrait used SHADOW_SAMPLES=4. His W now rotates around the hips
 instead of the feet, keeping the backflip on-screen without shrinking the model.
 
+Finn update integration (3 December 2026):
+Link's transmitted multiplayer pack is 14,689,202 bytes (was 16,704,612).
+His atlas resolution, directions, anchors and all animation frames are unchanged;
+the packer now uses quality-60 WebP and 32 alpha levels. His approximately 18.2 MB
+development folder also includes Blender/source artwork, which is not transmitted.
+Nad's character folder is 13,640 bytes. The engine's actual pack-size regression
+passes for all bundled characters.
+
 The following is the original pre-optimization investigation:
 
 CHARACTER FILE SIZES - which characters are over the 15 MB multiplayer limit, and ideas to fix them

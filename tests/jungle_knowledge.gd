@@ -39,7 +39,7 @@ func _run() -> void:
 	for unit in world.units:
 		if unit != blue and unit != red:
 			unit.stats.vision = 0.0
-	world.time = 90.0
+	world.time = 110.0
 	jg.tick(0.01)
 	var camp: Dictionary = jg.camps.filter(func(c): return c.kind == "blue" and c.side == 1)[0]
 	var monster: Monster = camp.alive[0]

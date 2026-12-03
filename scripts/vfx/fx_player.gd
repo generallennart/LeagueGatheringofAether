@@ -25,8 +25,41 @@ static func play(w: World, kind: String, d: Dictionary) -> bool:
 		"sight":   # vision of a spot for one team ("sight" effect); the host already added it
 			if not w.is_server and w.fog != null:
 				w.fog.add_sight(int(d.get("team", 0)), d.get("pos", Vector2.ZERO), float(d.get("radius", 0.0)), float(d.get("dur", 0.0)))
+		"hitstop": hitstop(w, d)
+		"arc":
+			var u = _unit(w, d)
+			if u is Unit:
+				# "from_current": the arc starts at the body's present height (falling from a hover).
+				u.start_arc(float(d.get("d", 0.4)), float(d.get("h", 80.0)), u.lift if d.get("from_current", false) else -1.0)
+		"lift":
+			var u = _unit(w, d)
+			if u is Unit:
+				if d.get("hold", false):
+					# Stay at the present height (hovering mid-jump) until the next "lift" / "arc".
+					u._arc_dur = 0.0
+					u.base_lift = u.lift
+				else:
+					u.base_lift = float(d.get("h", 0.0))
+		"screen_flash":
+			if w.local_champion != null and int(d.get("v", -1)) == w.local_champion.net_id:
+				w.hud.screen_flash(d.get("color", Color.WHITE), float(d.get("d", 0.15)))
 		_: return Kits.play_fx(w, kind, d)   # fx kinds a character kit added
 	return true
+
+
+## Cosmetic hit-stop: the units in "v" (net ids) hold their pose for "d" seconds; the camera kicks a little
+## (more for the local player's own hits).
+static func hitstop(w: World, d: Dictionary) -> void:
+	var dur := float(d.get("d", 0.05))
+	var ids = d.get("v", [])
+	var mine := false
+	for id in (ids if ids is Array else [ids]):
+		var u = w.entities.get(int(id))
+		if u is Unit:
+			u.hit_stop(dur)
+			mine = mine or u == w.local_champion
+	if d.get("p") is Vector2:
+		w.shake_at(d.p, clampf(dur * 70.0, 1.5, 9.0) * (1.3 if mine else 0.8))
 
 
 static func kill(w: World, d: Dictionary) -> void:
@@ -125,7 +158,7 @@ static func hit(w: World, d: Dictionary) -> void:
 	var important: bool = victim != null and (victim.is_champion or victim is Dummy)
 	if amt >= 1.0 and (important or mine or on_me):
 		var c := COL_HURT if on_me else (Color.WHITE if d.get("t") == "true" else (COL_PHYSICAL if d.get("t") == "physical" else COL_MAGIC))
-		number(w, pos + Vector2(randf_range(-16, 16), -rad - 46), str(int(round(amt))), c, amt, style == "dot")
+		number(w, pos + Vector2(randf_range(-16, 16), -rad - 46), str(int(round(amt))), c, amt, style == "dot", bool(d.get("crit", false)))
 	if on_me and style != "dot":
 		w.shake(clampf(amt / 30.0, 2.0, 9.0))
 		w.hud.hurt(amt / maxf(lc.stats.max_hp, 1.0))
@@ -133,10 +166,12 @@ static func hit(w: World, d: Dictionary) -> void:
 		w._sfx("hit", pos, -13.0)
 
 
-static func number(w: World, pos: Vector2, text: String, col: Color, amt: float, small := false) -> void:
+static func number(w: World, pos: Vector2, text: String, col: Color, amt: float, small := false, crit := false) -> void:
 	var f := Fx.new()
 	var size := 13 if small else int(15 + clampf(amt / 14.0, 0.0, 17.0))
-	f.setup("num", {"pos": pos, "text": text, "color": col, "size": size, "big": amt >= 150.0 and not small,
+	if crit:
+		size += 4
+	f.setup("num", {"pos": pos, "text": text + ("!" if crit else ""), "color": col, "size": size, "big": crit or (amt >= 150.0 and not small),
 		"drift": randf_range(-30, 30), "dur": 0.7 if small else 0.95})
 	w.fx_layer.add_child(f)
 
