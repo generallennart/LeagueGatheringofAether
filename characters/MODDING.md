@@ -1100,3 +1100,13 @@ New generic engine parts:
 
 ### Scripted tests for Margulon
 See `characters/margulon/TEST.md`.
+
+## Voice lines (VoiceKit, any character)
+Add `"voice"` to `rules` and put .ogg files in your folder:
+`"voice": {"lines": {"select": ["voice/a.ogg"], "move": [...], "attack": [...], "q": [...], "w": [...], "e": [...], "r": [...],
+"kill": [...], "laugh": [...], "death": [...], "recall": [...], "taunt": [...], "cough": [...]}, "volume": -2,
+"laugh_chance": 0.25, "min_gap": 1.5, "chance": {"move": 0.3}, "gap": {"move": 4}}`. Every slot is optional.
+select plays once at the start; move/attack on orders (30%, at most every 4 s, only the owner hears them); q/w/e/r on cast
+(new generic champion hook `cast_done(ch, slot)`, called after the "cast" trigger); kill on a champion kill (or laugh);
+death; recall on recall start; cough after 12-25 s without orders (at most every 40 s); taunt/laugh via command
+`"voice" ["taunt"]`. The host sends fx "voice"; clients play it at the champion with 2D falloff.

@@ -46,7 +46,65 @@
     "ratio": 0.06,
     "final": true
    }
-  ]
+  ],
+  "voice": {
+   "lines": {
+    "select": [
+     "voice/select_1.ogg",
+     "voice/select_2.ogg"
+    ],
+    "move": [
+     "voice/move_1.ogg",
+     "voice/move_2.ogg",
+     "voice/move_3.ogg"
+    ],
+    "attack": [
+     "voice/attack_1.ogg",
+     "voice/attack_2.ogg"
+    ],
+    "q": [
+     "voice/q_1.ogg",
+     "voice/q_2.ogg"
+    ],
+    "w": [
+     "voice/w_1.ogg",
+     "voice/w_2.ogg"
+    ],
+    "e": [
+     "voice/e_1.ogg",
+     "voice/e_2.ogg"
+    ],
+    "r": [
+     "voice/r_1.ogg"
+    ],
+    "kill": [
+     "voice/kill_1.ogg",
+     "voice/kill_2.ogg"
+    ],
+    "death": [
+     "voice/death_1.ogg"
+    ],
+    "recall": [
+     "voice/recall_1.ogg"
+    ],
+    "taunt": [
+     "voice/taunt_1.ogg",
+     "voice/taunt_2.ogg"
+    ],
+    "laugh": [
+     "voice/laugh_1.ogg",
+     "voice/laugh_2.ogg",
+     "voice/laugh_3.ogg"
+    ],
+    "cough": [
+     "voice/cough_1.ogg",
+     "voice/cough_2.ogg",
+     "voice/cough_3.ogg"
+    ]
+   },
+   "volume": -2,
+   "laugh_chance": 0.25
+  }
  },
  "stats": {
   "max_hp": 660,

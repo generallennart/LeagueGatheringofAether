@@ -722,6 +722,8 @@ func _execute(ab: Dictionary, ctx: Dictionary) -> void:
 		Effects.run(ab.effects, ctx)
 	trigger("cast", self, ctx.pos, {"cast_slot": ab.slot, "amount": float(ctx.get("cost_paid", 0.0)),
 		"exclude_unique": "spellblade_charge" if char_id == "zeri" and ab.slot == "q" else ""})
+	if hooks.has("cast_done"):
+		hooks.cast_done.call(self, str(ab.slot))
 	if ab.get("recast") is Dictionary and not dead and not bool(ab.get("manual_recast", false)) and not (sion != null and ab.slot == "r"):
 		_open_recast(ab, ctx)
 
