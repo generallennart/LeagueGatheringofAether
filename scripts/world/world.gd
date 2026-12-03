@@ -1568,7 +1568,13 @@ func _unhandled_input(event: InputEvent) -> void:
 						if target is Minion:
 							send_command("rune", ["dematerialize", target.net_id])
 						return
-					if aim_slot != "":
+					# A kit can turn a plain left click into a recast (hook "click_cast" returns the slot, "" = no),
+					# e.g. Margulon firing the aimed rocket.
+					var cc = local_champion.hooks.get("click_cast") if local_champion != null else null
+					var click_slot: String = str(cc.call(local_champion)) if aim_slot == "" and cc is Callable else ""
+					if click_slot != "":
+						_cast(click_slot, click_world)
+					elif aim_slot != "":
 						_cast(aim_slot, click_world)
 						aim_slot = ""
 					elif action_mode() and not amove_armed:

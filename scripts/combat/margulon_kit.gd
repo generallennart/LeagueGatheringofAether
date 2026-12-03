@@ -79,6 +79,9 @@ static func install(ch: Champion) -> void:
 				prev_tick.call(c, delta)
 			_tick(c, delta)
 		ch.hooks["move"] = func(c: Champion, _delta: float) -> bool: return _rooted(c)
+		# Left click while aiming the rocket fires it (runs on the clicking client; the aim stance status is synced).
+		ch.hooks["click_cast"] = func(c: Champion) -> String:
+			return "" if c.find_status("mg_e_a").is_empty() else "e"
 		# The steered rocket's recovery plays "cast_e_recover" (cast_e itself is drawing the launcher on the press).
 		var prev_clip = ch.hooks.get("clip_variant")
 		ch.hooks["clip_variant"] = func(c: Unit, k: String) -> String:
@@ -971,11 +974,9 @@ static func _tick_buffer(ch: Champion) -> void:
 
 
 static func _command(ch: Champion, cmd: String, _args: Array) -> bool:
-	if e_mode(ch) == "aim" and cmd == "stop":
+	# Right-click (move / attack / attack-move) or Stop cancels the aim; left click and E fire (hook "click_cast").
+	if e_mode(ch) == "aim" and cmd in ["stop", "move", "attack", "amove"]:
 		cancel_aim(ch)
-		return true
-	if e_mode(ch) == "aim" and cmd in ["move", "attack", "amove"]:
-		fire_rocket(ch)
 		return true
 	return false
 

@@ -1090,7 +1090,9 @@ New generic engine parts:
 - `"rules": {"burst_attack": {shots, ad, ap, onhit, time, speed, width, color}}`: every basic attack is a burst of real
   bullets (see the kit's header for every key).
 - Effect types: `bouncing_grenade`, `lock_on`, `rocket`, `gunship`, `margulon_vfx` (keys and defaults in the kit's header).
-- Rocket aim: Stop (S) cancels the aim (no shot, mana refunded, `cancel_cooldown` 1 s).
+- Rocket aim: left click or E fires, right-click or Stop (S) cancels (no shot, mana refunded, `cancel_cooldown` 1 s).
+- Kit hook `"click_cast"`: `func(champion) -> String` on the clicking client; a plain left click (no armed cast) casts the
+  returned slot instead ("" = normal click). Margulon uses it to fire the aimed rocket.
 - A cast pressed during a short lock window (burst recovery, the rocket's end lag, W's stop animation) is buffered for
   up to 1.2 s and cast on the first free frame. Hard CC is never buffered.
 
