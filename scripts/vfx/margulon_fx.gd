@@ -540,6 +540,7 @@ class MgLayer extends Node2D:
 	var _cigar_t := {}           # unit id -> time of the next cigar puff
 	var _w_t := {}               # caster id -> W bookkeeping
 	var _steam := {}             # caster id -> steam time left (W recast end animation)
+	var _steam_puffs := {}       # caster id -> big puffs already done in this window (0..2)
 	var _steam_dur := {}         # caster id -> its total (the punish window), for the fading barrel glow
 	var _t := 0.0
 
@@ -701,6 +702,7 @@ class MgLayer extends Node2D:
 			"w_end":
 				_steam[int(d.get("c", -1))] = float(d.get("dur", 1.0))
 				_steam_dur[int(d.get("c", -1))] = float(d.get("dur", 1.0))
+				_steam_puffs.erase(int(d.get("c", -1)))
 			"e_aim":
 				_e_aim(d)
 			"e_lock":
@@ -873,6 +875,7 @@ class MgLayer extends Node2D:
 		if bool(d.get("recast", false)):
 			_steam[c] = 1.0
 			_steam_dur[c] = 1.0
+			_steam_puffs.erase(c)
 		var st: Dictionary = states.get(c, {})
 		var t := MargulonFx.unit(st.get("w", d.get("t", -1)))
 		if t != null:
@@ -1090,10 +1093,22 @@ class MgLayer extends Node2D:
 			if left <= 0.0:
 				_steam.erase(id)
 				_steam_dur.erase(id)
+				_steam_puffs.erase(id)
 				continue
 			_steam[id] = left
 			var u := MargulonFx.unit(id)
 			var k: float = left / maxf(float(_steam_dur.get(id, 1.0)), 0.01)   # 1 -> 0 over the punish window
+			# two big puffs, at the start and halfway (in time with the two cooling-fan sweeps of the clip)
+			var puffs: int = int(_steam_puffs.get(id, 0))
+			if u != null and ((puffs == 0) or (puffs == 1 and k <= 0.5)):
+				_steam_puffs[id] = puffs + 1
+				var pm := u.global_position + MargulonFx.socket(u, "muzzle")
+				for j in 7:
+					spawn({"p": pm + Vector2(randf_range(-14.0, 14.0), randf_range(-6.0, 6.0)),
+						"v": Vector2(randf_range(-70.0, 70.0), randf_range(-170.0, -90.0)), "drag": 1.4, "acc": Vector2(0, -25),
+						"life": 1.0, "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2, "frame": randi() % 8,
+						"s0": 26.0, "s1": 110.0, "c0": Color(STEAM, 0.0), "cm": Color(STEAM, 0.75), "c1": Color(STEAM, 0.0),
+						"rot": randf() * TAU, "av": randf_range(-1.2, 1.2), "layer": 1})
 			if u != null:
 				# heat shimmer off the barrels, cooling with the window
 				var hm := u.global_position + MargulonFx.socket(u, "muzzle")
@@ -1104,8 +1119,8 @@ class MgLayer extends Node2D:
 				var m := u.global_position + MargulonFx.socket(u, "muzzle")
 				spawn({"p": m + Vector2(randf_range(-10.0, 10.0), 0), "v": Vector2(randf_range(-30.0, 30.0), -110.0),
 					"drag": 0.8, "acc": Vector2(0, -30), "life": 1.1, "tex": MargulonFx.tex("smoke"), "frames": 8,
-					"cols": 4, "rows": 2, "frame": randi() % 8, "s0": 14.0, "s1": 56.0, "c0": Color(STEAM, 0.0),
-					"cm": Color(STEAM, 0.6), "c1": Color(STEAM, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0),
+					"cols": 4, "rows": 2, "frame": randi() % 8, "s0": 20.0, "s1": 84.0, "c0": Color(STEAM, 0.0),
+					"cm": Color(STEAM, 0.68), "c1": Color(STEAM, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0),
 					"layer": 1})
 				if randf() < 0.3:
 					spawn({"p": m, "v": Vector2(randf_range(-60.0, 60.0), randf_range(-120.0, -40.0)), "drag": 2.0,
