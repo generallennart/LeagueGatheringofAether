@@ -12,7 +12,7 @@ same totals:
   leg            4,267,035     lilly            105,570
   maul           7,664,673     mender             4,747
   null           3,968,641     prism_gauge        2,402
-  shadowsniper   6,282,547     sion               5,604
+  shadowsniper   6,349,300     sion               5,604
   sir_bonk       3,034,222     sniff         10,995,676
   wynn              12,413     zeri               4,044
 
@@ -44,9 +44,14 @@ all Maul animations plus the portrait with `tools\maul_sprites\maul_blender.py`,
 then run `python tools\maul_sprites\pack.py <render-directory>`. The checked-in
 Maul sprites were rendered with MAUL_SAMPLES=4; the portrait used 8 samples.
 Shadowsniper's updated packer also preserves the existing metadata, crops the
-original 320px renders to the existing cell geometry and downsamples each frame.
+original renders to the existing cell geometry and downsamples each frame.
 W uses a 320x384 canvas (160x192 packed), keeping its world scale and origin
 unchanged while adding room for the backflip and weapon.
+Empowered sword strikes use a 384x448 source canvas (192x224 packed), also
+preserving world scale and origin. Four named phase clips share one 24-frame
+sheet, packed only once. To regenerate just the changed sheets, render
+`base attack_finisher,cast_w`, then pass `attack_finisher cast_w` after the
+render and FX directory arguments to the packer.
 Render all base animations and the portrait using
 `tools\shadow_sprites\shadow_blender.py`, then run
 `python tools\shadow_sprites\pack.py <render-directory> <render-directory>\fx`.

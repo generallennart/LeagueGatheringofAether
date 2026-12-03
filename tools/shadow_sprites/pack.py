@@ -1,11 +1,12 @@
 """Packs the frames rendered by shadow_blender.py (and wolf_blender.py) for characters/shadowsniper.
 
-  python tools/shadow_sprites/pack.py [render dir] [fx render dir]
+  python tools/shadow_sprites/pack.py [render dir] [fx render dir] [sheet names...]
       (needs Pillow; defaults: %TEMP%/shadow_render and %TEMP%/shadow_fxr)
 
 Preserves existing character.json geometry and timing. Crops original renders
-around their center (including W's expanded canvas) and downsamples each cell independently into quality-80 WebP
-with 32 alpha levels. Also packs the portrait and optional ghost-wolf strips.
+around their center (including expanded flip/sword canvases) and downsamples each cell independently into quality-80
+WebP with 32 alpha levels. Named clip aliases share one packed sheet. An optional sheet-name filter skips the
+portrait and ghost-wolf strips; otherwise those are packed when present.
 """
 import glob
 import json
@@ -17,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TMP = os.environ.get("TEMP", "/tmp")
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TMP, "shadow_render")
 FXSRC = sys.argv[2] if len(sys.argv) > 2 else os.path.join(TMP, "shadow_fxr")
+ONLY = set(sys.argv[3:])
 CHAR = os.path.join(HERE, "..", "..", "characters", "shadowsniper")
 OUT = os.path.join(CHAR, "sprites")
 DIRS = 8
@@ -75,11 +77,24 @@ def main():
     path = os.path.join(CHAR, "character.json")
     with open(path, encoding="utf-8") as source:
         sprite = json.load(source)["sprite"]
+    jobs = {}
     for clips in sprite["animations"].values():
         for clip in clips if isinstance(clips, list) else [clips]:
-            pack(os.path.splitext(os.path.basename(clip["sheet"]))[0], clip)
+            name = os.path.splitext(os.path.basename(clip["sheet"]))[0]
+            count = clip.get("start", 0) + clip["frames"]
+            if name not in jobs:
+                jobs[name] = dict(clip, frames=count)
+            else:
+                if any(jobs[name][key] != clip[key] for key in ("frame_width", "frame_height")):
+                    raise ValueError(f"{name}: clip aliases must share frame geometry")
+                jobs[name]["frames"] = max(jobs[name]["frames"], count)
+    if ONLY - jobs.keys():
+        raise ValueError(f"Unknown sheets: {sorted(ONLY - jobs.keys())}")
+    for name, spec in jobs.items():
+        if not ONLY or name in ONLY:
+            pack(name, spec)
     p = os.path.join(SRC, "base", "portrait.png")
-    if os.path.exists(p):
+    if not ONLY and os.path.exists(p):
         im = Image.open(p).convert("RGBA").resize((96, 96), Image.LANCZOS)
         bg = Image.new("RGBA", (96, 96))
         px = bg.load()
@@ -91,8 +106,9 @@ def main():
         bg.alpha_composite(im)
         bg.save(os.path.join(CHAR, "portrait.png"), optimize=True)
         print("portrait.png")
-    for name in ("wolf_howl", "wolf_run"):
-        pack_strip(name)
+    if not ONLY:
+        for name in ("wolf_howl", "wolf_run"):
+            pack_strip(name)
 
 
 if __name__ == "__main__":

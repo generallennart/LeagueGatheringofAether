@@ -47,9 +47,9 @@ static func register() -> void:
 		if ch != null:
 			ch.add_status({"type": "buff", "id": "ssk_q_attack", "time": 5.0, "add": {}, "mult": {}}, ch, "ssk_q_attack")
 			_sync_visuals(ch, rules(ch).get("visuals", {}), _state(ch), true))
-	Kits.add_effect("ssk_double_strike", func(_e: Dictionary, ctx: Dictionary) -> void:
+	Kits.add_effect("ssk_q_damage", func(_e: Dictionary, ctx: Dictionary) -> void:
 		if (ctx.get("is_attack", false) or ctx.get("onhit", false)) and ctx.get("dmg_info") is Dictionary:
-			ctx.dmg_info.amount *= 2.0)
+			ctx.dmg_info.amount *= 1.5)
 	Kits.add_effect("ssk_spend_charge", func(_e: Dictionary, ctx: Dictionary) -> void:
 		var ch := ctx.get("caster") as Champion
 		if ch != null:
@@ -72,6 +72,15 @@ static func register() -> void:
 		var ch := ctx.get("caster") as Champion
 		if ch != null:
 			_cancel_howl(ch))
+	Kits.add_effect("ssk_cancel_strike", func(_e: Dictionary, ctx: Dictionary) -> void:
+		var ch := ctx.get("caster") as Champion
+		if ch != null:
+			_cancel_strike(ch))
+	Kits.add_effect("ssk_w_followup", func(_e: Dictionary, ctx: Dictionary) -> void:
+		var ch := ctx.get("caster") as Champion
+		if ch != null:
+			# The sweep grants its recast after the initial cast has already ended.
+			ch._open_recast(ch.base_ability("w"), ctx))
 
 
 ## The "ssk_vfx" effect: {"type": "ssk_vfx", "fx": "<ShadowFx kind>", "at": "self"|"target"|"pos", ...numbers}.
@@ -113,8 +122,11 @@ static func vfx(e: Dictionary, ctx: Dictionary) -> void:
 	w.fx("ssk", d)
 
 
-## The "attack_override" hook: R's empowered attack plays the leap-and-drop clip ("attack_finisher").
+## The committed attack snapshots its own damage while preserving ordinary crit/on-hit handling.
 static func attack_override(ch: Champion, _t) -> Dictionary:
+	var strike: Dictionary = _state(ch).get("strike", {})
+	if not strike.is_empty():
+		return {"damage": "1.5 * ad", "leap": false} if strike.r else {"leap": false}
 	var v = rules(ch).get("visuals")
 	if v is Dictionary and v.has("finisher_status") and not ch.find_status(str(v.finisher_status)).is_empty():
 		var override := {"finisher_anim": true}
@@ -144,14 +156,26 @@ static func install(ch: Champion) -> void:
 	if r.has("visuals"):
 		ch.hooks["attack_override"] = func(c: Champion, t) -> Dictionary: return attack_override(c, t)
 	if r.has("hunt"):
+		ch.hooks["attack_start"] = func(c: Champion, t: Unit) -> bool: return _start_strike(c, t)
+		ch.hooks["attack_delivery"] = func(c: Champion, t: Unit, damage: float, crit: bool, attack: Dictionary, pierce: bool) -> bool:
+			return _deliver_strike(c, t, damage, crit, attack, pierce)
+		ch.hooks["move"] = func(c: Champion, _delta: float) -> bool:
+			if _state(c).get("strike", {}).is_empty():
+				return false
+			c.velocity = Vector2.ZERO
+			return true
 		ch.hooks["dealt"] = func(c: Champion, t: Unit, amount: float, dtype: String, hit: Dictionary) -> void: dealt(c, t, amount, dtype, hit)
 		ch.hooks["cast_slot"] = func(c: Champion, slot: String, _aim: Vector2, _tid: int) -> int:
+			if not _state(c).get("strike", {}).is_empty():
+				return 0
 			if float(_state(c).get("e_end", 0.0)) > 0.0:
 				_cancel_howl(c)
 				if slot == "e":
 					return 1
 			return -1
 		ch.hooks["command"] = func(c: Champion, cmd: String, _args: Array) -> bool:
+			if not _state(c).get("strike", {}).is_empty() and cmd in ["recall", "cast", "item", "summoner", "trinket"]:
+				return true
 			if cmd in ["attack", "amove", "stop", "recall", "item", "summoner", "trinket"]:
 				_cancel_howl(c)
 			return false
@@ -238,6 +262,7 @@ static func item_stats(ch: Champion, st: Dictionary, mult: Dictionary, _res: Dic
 static func tick(ch: Champion, delta: float) -> void:
 	var r: Dictionary = rules(ch)
 	var s := _state(ch)
+	_tick_strike(ch, delta)
 	_tick_howl(ch, s)
 	# Stats that depend on ranks or on combat: recompute when either changes.
 	var rk := str(ch.ranks)
@@ -264,6 +289,111 @@ static func tick(ch: Champion, delta: float) -> void:
 		_refresh(ch)
 	if r.has("visuals"):
 		_sync_visuals(ch, r.visuals, s)
+
+
+static func _start_strike(ch: Champion, target: Unit) -> bool:
+	var is_r := not ch.find_status("ssk_r_attack").is_empty()
+	if not is_r and ch.find_status("ssk_q_attack").is_empty():
+		return false
+	var startup := 0.5 if is_r else maxf(0.25, minf(0.45, ch.attack_windup_ratio() / maxf(ch.stats.attack_speed, 0.05)))
+	_state(ch).strike = {"target": target, "r": is_r, "phase": "draw", "time": 0.0, "startup": startup}
+	ch.cancel_attack_windup(true)
+	ch.pending_cast = null
+	ch.move_goal = null
+	ch.amove = null
+	ch.velocity = Vector2.ZERO
+	ch.recovery_lock = 0.1
+	ch.set_anim_lock(Unit.ANIM_CAST, startup)
+	ch.face(target.global_position)
+	ch.start_action(Unit.ANIM_CAST, 0, startup, 0.0, "strike_draw")
+	var stealth := ch.find_status("ssk_r_stealth")
+	if is_r and not stealth.is_empty():
+		stealth.time = maxf(float(stealth.time), startup + 0.05)
+	return true
+
+
+static func _deliver_strike(ch: Champion, target: Unit, damage: float, crit: bool, attack: Dictionary, pierce: bool) -> bool:
+	var s := _state(ch)
+	if s.get("strike", {}).is_empty():
+		if not _start_strike(ch, target):
+			return false
+	var strike: Dictionary = s.strike
+	strike.payload = {"damage": damage, "crit": crit, "attack": attack.duplicate(true), "pierce": pierce}
+	strike.phase = "flight"
+	strike.time = 0.0
+	ch.remove_status_id("ssk_r_attack" if strike.r else "ssk_q_attack")
+	ch.remove_status_id("ssk_q_strike")
+	ch.attack_cd = maxf(0.0, 1.0 / maxf(ch.stats.attack_speed, 0.05) - float(strike.startup))
+	ch.start_action(Unit.ANIM_CAST, 0, 0.0, 1.0, "strike_flight")
+	return true
+
+
+static func _cancel_strike(ch: Champion) -> void:
+	if _state(ch).get("strike", {}).is_empty():
+		return
+	_state(ch).strike = {}
+	ch.remove_status_id("ssk_q_strike")
+	ch.recovery_lock = 0.0
+	ch.attack_target = null
+	ch.velocity = Vector2.ZERO
+	ch.anim_span = 0.0
+	ch.anim_act = Unit.ANIM_IDLE
+
+
+static func _tick_strike(ch: Champion, delta: float) -> void:
+	var strike: Dictionary = _state(ch).get("strike", {})
+	if strike.is_empty():
+		return
+	var displaced := ch.forced != null
+	var suppressed := ch.statuses.any(func(status): return bool(status.get("suppress", false)) or status.type == "pin")
+	var target = strike.target
+	if ch.dead or displaced or suppressed or (not strike.get("hit", false) and strike.phase != "recover" and (not is_instance_valid(target) or target.dead \
+			or ch.global_position.distance_to(target.global_position) > 2000.0)):
+		_cancel_strike(ch)
+		return
+	ch.recovery_lock = 0.1
+	ch.set_anim_lock(Unit.ANIM_CAST, 0.1)
+	ch.velocity = Vector2.ZERO
+	strike.time += delta
+	if strike.phase == "recover":
+		if float(strike.time) >= 0.35:
+			_state(ch).strike = {}
+			ch.recovery_lock = 0.0
+		return
+	if strike.get("hit", false):
+		if float(strike.time) >= 0.3:
+			ch.start_action(Unit.ANIM_CAST, 0, 0.0, 0.35, "strike_sheath")
+			strike.phase = "recover"
+			strike.time = 0.0
+		return
+	ch.face(target.global_position)
+	var contact: float = (ch.radius + target.radius) * 0.45
+	var distance: float = ch.global_position.distance_to(target.global_position)
+	if strike.phase == "tear" and distance > contact + 30.0:
+		strike.phase = "flight"
+		strike.time = 0.0
+		ch.start_action(Unit.ANIM_CAST, 0, 0.0, 1.0, "strike_flight")
+	if strike.phase == "draw":
+		if float(strike.time) >= float(strike.startup):
+			ch.perform_attack(target, float(strike.startup))
+	elif strike.phase == "flight":
+		ch.anim_span = float(strike.time) + 1.0
+		var travel := minf(1600.0 * delta, maxf(distance - contact, 0.0))
+		ch.global_position += ch.global_position.direction_to(target.global_position) * travel
+		if distance - travel <= contact + 0.5 and float(strike.time) >= 0.1:
+			ch._settle_on_open_ground()
+			strike.phase = "tear"
+			strike.time = 0.0
+			ch.start_action(Unit.ANIM_CAST, 0, 0.18, 0.12, "strike_tear")
+	elif strike.phase == "tear" and float(strike.time) >= 0.18:
+		if target.targetable() and not target.is_protected():
+			if not strike.r:
+				ch.add_status({"type": "buff", "id": "ssk_q_strike", "time": 1.0, "add": {}, "hidden": true}, ch, "ssk_q_strike")
+			var payload: Dictionary = strike.payload
+			ch.land_attack(target, payload.damage, payload.crit, payload.attack, payload.pierce)
+			if strike.r:
+				vfx({"fx": "r_hit", "at": "target"}, {"caster": ch, "target": target})
+		strike.hit = true
 
 
 ## Host: tells every client who bleeds from him and who he hunts (ShadowFx's overlay draws the rest).
