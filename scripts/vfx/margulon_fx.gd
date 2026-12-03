@@ -84,6 +84,7 @@ static func unit(id) -> Unit:
 
 static func register_looks() -> void:
 	Kits.add_look("mg_bullet", func(p: Projectile) -> void: dress_bullet(p))
+	Kits.add_minimap("mg_gunship", func(c: Control, sc: float, w: World) -> void: draw_minimap(c, sc, w))
 	Kits.add_indicator("mg_q", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		var mx := Effects.num(ab.get("range", 950.0), ctx, 950.0)
@@ -631,6 +632,17 @@ class MgLayer extends Node2D:
 				_e_fire(d)
 			"e_boom":
 				MargulonFx.explosion(world, p, float(d.get("r", 350.0)), true)
+			"e_cancel":   # launcher put away without a shot: a small puff and a glint off the tube
+				var u := MargulonFx.unit(d.get("c"))
+				if u != null:
+					var lp := u.global_position + MargulonFx.socket(u, "launcher")
+					spawn({"p": lp, "life": 0.18, "tex": MargulonFx.tex("flare"), "s0": 30.0, "s1": 8.0, "rot": PI / 4.0,
+						"c0": Color(1, 1, 1, 0.9), "c1": Color(VIOLET, 0.0), "layer": 2})
+					for j in 3:
+						spawn({"p": lp + Vector2(randf_range(-8, 8), 0), "v": Vector2(randf_range(-30.0, 30.0), -40.0),
+							"drag": 1.0, "life": 0.7, "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+							"frame": randi() % 8, "s0": 14.0, "s1": 36.0, "c0": Color(0.8, 0.78, 0.76, 0.4),
+							"c1": Color(0.7, 0.7, 0.7, 0.0), "rot": randf() * TAU, "layer": 1})
 			"e_recover":
 				var u := MargulonFx.unit(d.get("c"))
 				if u != null:
@@ -1182,7 +1194,6 @@ class MgCanvas extends Node2D:
 					draw_circle(Vector2.ZERO, r, Color(LOCK, 0.12 + 0.12 * fill))
 					draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(0, 0, 0, 0.4), 8.0, true)
 					draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(LOCK, 0.3), 5.0, true)
-					draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 48, Color(LOCK if not locked else GOLD, 1.0), 6.0, true)
 					draw_set_transform(Vector2.ZERO)
 
 	## Reticles and markers drawn with normal blending (they must read on any ground, for both teams).
@@ -1217,6 +1228,23 @@ class MgCanvas extends Node2D:
 					draw_arc(Vector2.ZERO, tgt.radius + 38.0, an, an + 0.6, 10, Color(LOCK, 0.7), 4.0, true)
 				draw_set_transform(Vector2.ZERO)
 				MargulonFx._reticle(self, c, tgt.radius + 22.0, 0.4 + 0.6 * ramp, tm, Color(LOCK.lerp(HOT, ramp * 0.5), 0.95))
+			# W break range: the locked enemy (and Margulon) see how far they must get: a dashed 900 ring
+			if tgt != null and u != null and (w.local_champion == tgt or w.local_champion == u):
+				var brk: float = float(st.get("wb", 900.0))
+				MargulonFx._dashed_circle(self, u.global_position, brk, Color(0, 0, 0, 0.35), 6.0, 72, tm * 0.15)
+				MargulonFx._dashed_circle(self, u.global_position, brk, Color(LOCK, 0.85), 3.0, 72, tm * 0.15)
+			# E lock fill (the enemy's 0.75 s warning): a bright arc above the units, in the reticle colour
+			if bool(st.get("ea", false)):
+				var ft := MargulonFx.unit(st.get("et", -1))
+				var fill := clampf(float(st.get("ef", 0.0)), 0.0, 1.0)
+				if ft != null and not bool(st.get("el", false)) and fill < 1.0:
+					var fc := ft.global_position
+					var fr: float = ft.radius + 26.0
+					draw_set_transform(fc, 0.0, Vector2(1.0, 0.62))
+					draw_arc(Vector2.ZERO, fr, -PI * 0.5, -PI * 0.5 + TAU * fill, 48, Color(0, 0, 0, 0.5), 11.0, true)
+					draw_arc(Vector2.ZERO, fr, -PI * 0.5, -PI * 0.5 + TAU * fill, 48, Color(LOCK.lerp(HOT, 0.35), 1.0), 6.0, true)
+					draw_set_transform(Vector2.ZERO)
+					MargulonFx._reticle(self, fc + Vector2(0, -ft.radius * 0.4), ft.radius + 30.0 - 18.0 * fill, fill, tm, Color(LOCK, 0.5 + 0.5 * fill), 0.5)
 			# E aim: locked chevrons over the target's head + a tight reticle
 			if bool(st.get("ea", false)):
 				var t := MargulonFx.unit(st.get("et", -1))
@@ -1228,6 +1256,9 @@ class MgCanvas extends Node2D:
 						draw_polyline(PackedVector2Array([Vector2(hp.x - 16, y), Vector2(hp.x, y + 12), Vector2(hp.x + 16, y)]), Color(0, 0, 0, 0.5), 7.0, true)
 						draw_polyline(PackedVector2Array([Vector2(hp.x - 16, y), Vector2(hp.x, y + 12), Vector2(hp.x + 16, y)]), Color(LOCK, 0.95), 4.0, true)
 					MargulonFx._reticle(self, t.global_position + Vector2(0, -t.radius * 0.4), t.radius + 12.0, 1.0, tm, Color(LOCK, 1.0), 1.0)
+			# steered rocket: the camera follows the rocket, so the caster gets a screen-edge pointer back to himself + HP
+			if u != null and u == w.local_champion and str(st.get("e", "")) == "fly":
+				_home_pointer(u, tm)
 			# E aim cursor (only on the caster's own screen)
 			if bool(st.get("ea", false)) and u != null and u == w.local_champion:
 				_draw_cross(w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world"), tm)
@@ -1252,6 +1283,38 @@ class MgCanvas extends Node2D:
 			var pulse := 0.65 + 0.35 * sin(tm * 2.1 + float(c.net_id))
 			draw_texture_rect(Vfx.glow(), Rect2(cp - Vector2.ONE * 16.0, Vector2.ONE * 32.0), false, Color(ORANGE, 0.55 * pulse))
 			draw_texture_rect(Vfx.glow(), Rect2(cp - Vector2.ONE * 6.0, Vector2.ONE * 12.0), false, Color(HOT, 0.9 * pulse))
+
+	func _home_pointer(u: Unit, tm: float) -> void:
+		var cam := lay.world.camera
+		if cam == null:
+			return
+		var vs := get_viewport_rect().size / cam.zoom
+		var view := Rect2(cam.get_screen_center_position() - vs * 0.5, vs)
+		# keep clear of the screen edges and of the HUD bar along the bottom (margins in screen px -> world)
+		var zs := Vector2.ONE / cam.zoom
+		var inner := Rect2(view.position + Vector2(70.0, 70.0) * zs, view.size - Vector2(140.0, 70.0 + 230.0) * zs)
+		var up := u.global_position + Vector2(0, -40.0)
+		if inner.has_point(up):
+			return   # he is on screen anyway
+		var ctr := inner.get_center()
+		var dv := up - ctr
+		# clamp the ray from the screen centre to the inner rect
+		var k := minf(absf(inner.size.x * 0.5 / maxf(absf(dv.x), 0.001)), absf(inner.size.y * 0.5 / maxf(absf(dv.y), 0.001)))
+		var p := ctr + dv * minf(k, 1.0)
+		var dn := dv.normalized()
+		var side := dn.orthogonal()
+		var pulse := 0.85 + 0.15 * sin(tm * 6.0)
+		var tip := p + dn * 38.0
+		var tri := PackedVector2Array([tip, p - dn * 8.0 + side * 26.0, p - dn * 8.0 - side * 26.0])
+		draw_colored_polygon(tri, Color(0, 0, 0, 0.55))
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(GOLD, pulse), 4.5, true)
+		# a little badge: his HP bar next to the arrow
+		var hp := clampf(u.hp / maxf(u.stats.max_hp, 1.0), 0.0, 1.0)
+		var b := p - dn * 48.0 - Vector2(45, 7)
+		draw_rect(Rect2(b - Vector2(3, 3), Vector2(96, 18)), Color(0, 0, 0, 0.75))
+		draw_rect(Rect2(b, Vector2(90.0 * hp, 12)), Color(0.35, 0.85, 0.4).lerp(Color(0.95, 0.3, 0.25), 1.0 - hp))
+		draw_string_outline(ThemeDB.fallback_font, b + Vector2(0, -6), "Margulon", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color(0, 0, 0, 0.8))
+		draw_string(ThemeDB.fallback_font, b + Vector2(0, -6), "Margulon", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.93, 0.75, 1.0))
 
 	func _draw_cross(p: Vector2, tm: float) -> void:
 		var col := Color(LOCK, 0.9)
@@ -1499,8 +1562,49 @@ class OrdLook extends RefCounted:
 				var an := tm * 0.12 + i * TAU / 72.0
 				var l := 20.0 if i % 6 == 0 else 9.0
 				o.draw_line(c + Vector2.from_angle(an) * (r - 6.0), c + Vector2.from_angle(an) * (r - 6.0 - l), Color(VIOLET, 0.55), 2.0)
+		MargulonFx._exit_chevrons(o, c, r)
 		Heli.draw_heli(o, Vector2.ZERO, o.ang, o.z, o.life, minf(o.life / 0.5, 1.0), float(st.get("kick", 0.0)),
 			float(st.get("see", 1.0)))
+
+
+## Enemies inside the 900 area (bigger than the screen) get three chevrons at their feet pointing to the nearest edge,
+## with the distance left. Only drawn on the local player's own screen.
+static func _exit_chevrons(o: MargulonOrd, c: Vector2, r: float) -> void:
+	var me: Champion = o.world.local_champion if o.world != null else null
+	if me == null or me.dead or me.team == o.team:
+		return
+	var rel := me.global_position - o.global_position   # local to the ord
+	var out := rel - c
+	var d := out.length()
+	if d >= r:
+		return
+	var dn := out / d if d > 1.0 else Vector2.RIGHT
+	var tm := Time.get_ticks_msec() / 1000.0
+	var side := dn.orthogonal()
+	for j in 3:
+		var k := fmod(tm * 1.6 + j / 3.0, 1.0)
+		var p := rel + dn * (70.0 + 90.0 * k)
+		var a := minf(k / 0.15, 1.0) * (1.0 - k * 0.7)
+		var pts := PackedVector2Array([p - dn * 20.0 + side * 28.0, p + dn * 10.0, p - dn * 20.0 - side * 28.0])
+		o.draw_polyline(pts, Color(0, 0, 0, 0.6 * a), 12.0, true)
+		o.draw_polyline(pts, Color(LOCK.lerp(HOT, 0.35), a), 6.0, true)
+	var tp := rel + dn * 190.0 + Vector2(-18, 7)
+	var txt := "%d" % int(r - d)
+	o.draw_string_outline(ThemeDB.fallback_font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
+	o.draw_string(ThemeDB.fallback_font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.92, 0.8, 1.0))
+
+
+## Minimap overlay: every live gunship area, for both teams (Kits.add_minimap).
+static func draw_minimap(c: Control, sc: float, w: World) -> void:
+	for n in w.entities.values():
+		if not is_instance_valid(n) or not (n is MargulonOrd):
+			continue
+		var o: MargulonOrd = n
+		if o.kind != "gunship" or o.radius <= 0.0:
+			continue
+		c.draw_circle(o.center * sc, o.radius * sc, Color(LOCK, 0.12))
+		c.draw_arc(o.center * sc, o.radius * sc, 0, TAU, 48, Color(LOCK, 0.9), 1.5, true)
+		c.draw_circle(o.global_position * sc, 2.5, Color(1, 1, 1, 0.9))
 
 
 ## The gunship's body: shared by the live ord and the exit animation.

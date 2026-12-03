@@ -1049,6 +1049,7 @@ static func _sync(ch: Champion, force: bool) -> void:
 	if bool(ws.get("on", false)):
 		var t = ws.get("t")
 		d.w = t.net_id if is_instance_valid(t) else -1
+		d.wb = Effects.num(ws.e.get("break_range"), ws.ctx, 900.0)
 		d.wr = snappedf(float(ws.get("bonus_as", 0.0)) / maxf(Effects.num(ws.e.get("as_max"), ws.ctx, 0.6), 0.01), 0.05)
 	if d.e == "aim":
 		var lk := int(es.get("lock", 0))

@@ -21,6 +21,7 @@ static var _entities: Dictionary = {}   # entity kind -> Script (must extend Nod
 static var _fx: Dictionary = {}         # fx kind -> Callable(w: World, d: Dictionary)
 static var _commands: Dictionary = {}   # command -> Callable(ch: Champion, args: Array)
 static var _looks: Dictionary = {}      # projectile look -> Callable(p: Projectile), called from Projectile._ready()
+static var _minimap: Dictionary = {}    # minimap overlay -> Callable(c: Control, sc: float, w: World), drawn above the unit dots
 static var _indicators: Dictionary = {} # aim indicator -> Callable(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, mouse: Vector2, col: Color)
 static var _registered := false
 
@@ -61,6 +62,16 @@ static func add_look(name: String, f: Callable) -> void:
 ## An ability whose "indicator" is {"shape": "custom", "draw": name} has its aim preview drawn by f.
 static func add_indicator(name: String, f: Callable) -> void:
 	_indicators[name] = f
+
+
+## A minimap overlay: f(c, sc, w) draws on the minimap's unit layer (sc = minimap px per world unit) every frame.
+static func add_minimap(name: String, f: Callable) -> void:
+	_minimap[name] = f
+
+
+static func minimap_overlays() -> Array:
+	_ensure()
+	return _minimap.values()
 
 
 static func apply_look(name: String, p: Node2D) -> bool:

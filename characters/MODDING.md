@@ -1091,6 +1091,8 @@ New generic engine parts:
   bullets (see the kit's header for every key).
 - Effect types: `bouncing_grenade`, `lock_on`, `rocket`, `gunship`, `margulon_vfx` (keys and defaults in the kit's header).
 - Rocket aim: left click or E fires, right-click or Stop (S) cancels (no shot, mana refunded, `cancel_cooldown` 1 s).
+- `Kits.add_minimap(name, f)`: `f(control, scale, world)` draws an overlay on the minimap under the unit dots, every
+  frame (Margulon's helicopter area). `Kits.minimap_overlays()` lists them; the HUD calls each one.
 - Kit hook `"click_cast"`: `func(champion) -> String` on the clicking client; a plain left click (no armed cast) casts the
   returned slot instead ("" = normal click). Margulon uses it to fire the aimed rocket.
 - A cast pressed during a short lock window (burst recovery, the rocket's end lag, W's stop animation) is buffered for

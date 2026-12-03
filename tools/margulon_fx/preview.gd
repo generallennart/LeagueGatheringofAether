@@ -42,6 +42,7 @@ func _ready() -> void:
 			"e": await _e()
 			"e2": await _e_steer()
 			"r": await _r()
+			"rv": await _r_enemy_view()
 			"hover": await _hover()
 	print("[mgcap] done ", frame)
 	get_tree().quit()
@@ -217,3 +218,22 @@ func _hover() -> void:
 			await _sec(0.05)
 	w.aim_slot = ""
 	_mark("hover", f0)
+
+
+## R seen by an enemy inside the area: the local player becomes the frozen enemy champion, so the exit chevrons
+## (enemy-only) and the minimap area show. Then W from the locked enemy's side (the dashed break ring).
+func _r_enemy_view() -> void:
+	_reset()
+	var f0 := frame
+	var t: Unit = foes[0]
+	var at := t.global_position + Vector2(-250, 120)
+	w.test_aim = at
+	c.cast("r", at, 0)
+	await _sec(0.3)
+	var me = w.local_champion
+	w.local_champion = t
+	await _sec(3.0)
+	c.cast("w", t.global_position, t.net_id)
+	await _sec(2.0)
+	w.local_champion = me
+	_mark("rv", f0)
