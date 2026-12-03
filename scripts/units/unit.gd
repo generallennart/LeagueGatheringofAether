@@ -1337,7 +1337,8 @@ func recompute_stats() -> void:
 			for k in s.add:
 				st[k] = float(st.get(k, 0.0)) + s.add[k]
 	for cv in stat_conversions:   # rules.stat_conversions: e.g. Null's lethality -> AD
-		st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
+		if not bool(cv.get("final", false)):
+			st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
 	for s in statuses:
 		if s.type == "buff":
 			for k in s.mult:
@@ -1358,6 +1359,9 @@ func recompute_stats() -> void:
 		pre_mult = {}
 	for k in mult:
 		st[k] = float(st.get(k, 0.0)) * mult[k]
+	for cv in stat_conversions:   # "final": true converts the stat after multipliers (Rabadon's AP counts)
+		if bool(cv.get("final", false)):
+			st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
 	_finish_attack_speed(st)
 	slow = minf(slow + slow_add, 0.99)
 	slow *= 1.0 - clampf(st.slow_resist, 0.0, 1.0)

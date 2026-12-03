@@ -210,7 +210,8 @@ func setup(d: Dictionary) -> void:
 	if rr is Dictionary and rr.get("stat_conversions") is Array:
 		for cv in rr.stat_conversions:
 			if cv is Dictionary and cv.has("from") and cv.has("to"):
-				stat_conversions.append({"from": str(cv.from), "to": str(cv.to), "ratio": float(cv.get("ratio", 1.0))})
+				stat_conversions.append({"from": str(cv.from), "to": str(cv.to), "ratio": float(cv.get("ratio", 1.0)),
+					"final": bool(cv.get("final", false))})
 	if rr is Dictionary:
 		gold_gain = float(rr.get("gold_gain", 0.0))
 		item_stat_mult = float(rr.get("item_stats", 1.0))

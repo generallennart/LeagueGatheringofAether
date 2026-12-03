@@ -44,6 +44,9 @@ var trail: Line2D
 var swept_hit: Callable
 var swept_wall: Callable
 var sweep_radius := 0.0
+var guide = null             # swept projectiles: a Unit they keep turning toward (still hit the first unit in the way)
+var look := ""               # a kit-drawn look (Kits.add_look): replaces the default glow, trail and drawing
+var look_state := {}         # free scratch space for the look
 
 var net_from := Vector2.ZERO
 var net_to := Vector2.ZERO
@@ -61,6 +64,7 @@ func setup(d: Dictionary) -> void:
 		tex = Content.char_texture(str(d.get("char", "")), spr)
 	sprite_size = float(d.get("sprite_size", 0.0))
 	spin = float(d.get("spin", 0.0))
+	look = str(d.get("look", ""))
 	net_from = global_position
 	net_to = global_position
 	rotation = dir.angle()
@@ -250,6 +254,11 @@ func _attack_step(delta: float) -> void:
 
 
 func _swept_step(delta: float) -> void:
+	if guide != null and is_instance_valid(guide) and not guide.dead:
+		var to: Vector2 = guide.global_position - global_position
+		if to.length() > 1.0:
+			dir = to.normalized()
+			rotation = dir.angle()
 	var step := minf(speed * delta, max_dist - traveled)
 	var from := global_position
 	var wall := INF if through_walls else world.map.wall_distance(from, dir, step)
@@ -323,6 +332,8 @@ func apply_net_state(s: PackedFloat32Array) -> void:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if look != "" and Kits.apply_look(look, self):
+		return
 	var g := Sprite2D.new()
 	g.texture = Vfx.glow()
 	g.material = Vfx.add_material()
@@ -370,6 +381,8 @@ func _process(delta: float) -> void:
 	if spin != 0.0:
 		_spin_a += deg_to_rad(spin) * delta
 		queue_redraw()
+	if trail == null:
+		return
 	if trail.get_point_count() == 0 or trail.get_point_position(0).distance_to(global_position) > 3.0:
 		trail.add_point(global_position, 0)
 		if trail.get_point_count() > 10:
@@ -377,6 +390,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if trail == null:
+		return
 	if tex != null:
 		var s := (sprite_size if sprite_size > 0.0 else radius * 2.6) / maxf(tex.get_width(), tex.get_height())
 		var size := Vector2(tex.get_width(), tex.get_height()) * s

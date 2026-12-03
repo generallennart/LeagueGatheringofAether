@@ -2224,7 +2224,7 @@ func _process(delta: float) -> void:
 	hud.minimap_dragging = hud.minimap_dragging and not ended and keys_free() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if hud.minimap_dragging:
 		pass # The minimap owns the camera until the button is released.
-	elif focus is Unit:
+	elif focus is Node2D:
 		# an ability (e.g. Clorinde's R) points the caster's camera at its target for a moment
 		_cam_focus_t -= delta
 		camera.global_position = camera.global_position.lerp(focus.global_position, minf(16.0 * delta, 1.0))
@@ -2358,6 +2358,11 @@ func _draw_indicator(n: Node2D) -> void:
 		_draw_lane(n, st, vd, vlen, vw, col)
 		_draw_disc(n, st, 24.0, col)
 		return
+	if str(ind.get("shape", "")) == "custom":
+		var f := Kits.indicator(str(ind.get("draw", "")))
+		if f.is_valid():
+			f.call(n, c, ab, ictx.merged({"target": c}), m, col)
+			return
 	if ab.targeting in Champion.UNIT_TARGETING:
 		var t: Unit = pick_champion(m, local_team, 70.0) if ab.targeting == "champion" else _pick_cast_unit(c, ab, m, 70.0)
 		if t != null:

@@ -1070,3 +1070,28 @@ portrait made by `tools/darkrai_sprites/make_sprites.py`). Generic engine parts 
 - Scripted tests: `characters/darkrai/TEST.md`. Itemtest steps added for him: `cursor:X/Y` / `ecursor:X/Y` (A's cursor
   relative to A / the enemy), `astat` (A's statuses, speed, targetable, seen by the enemy), `eact:S` (the enemy walks
   back and forth) and `ehit:X` (the enemy takes X magic damage from A).
+
+## Margulon's kit (parts any character can use)
+
+Margulon the Archmagus (MargulonKit, `scripts/combat/margulon_kit.gd`; his grenade, rocket and helicopter are synced
+`MargulonOrd` entities, `scripts/combat/margulon_ord.gd`; everything drawn lives in `scripts/vfx/margulon_fx.gd`).
+New generic engine parts:
+- Margulon uses the existing `"attack_delivery"` hook to fire his four bullets himself, and extends `recovery_lock` to the
+  burst's length so the burst can't be cancelled.
+- `"stat_conversions"` entries take `"final": true`: the conversion runs after stat multipliers, so Rabadon's AP counts
+  (`{"from": "ability_power", "to": "max_hp", "ratio": 1.5, "final": true}`).
+- `Projectile.guide`: a swept projectile keeps turning toward this unit and still hits the first unit in its way.
+- `Kits.add_look(name, f)`: a projectile spawned with `"look": name` skips its default glow, trail and drawing and calls
+  `f(projectile)` in `_ready()` (add your own children; `look_state` is free scratch space).
+- `Kits.add_indicator(name, f)` + ability `"indicator": {"shape": "custom", "draw": name}`: the aim preview is drawn by
+  `f(node, champion, ability, ctx, mouse, color)` after the usual range ring. Any ability may also set `"indicator"`
+  explicitly to override the automatic one.
+- The `"camera"` fx can follow any entity (Node2D), not just units.
+- `"rules": {"burst_attack": {shots, ad, ap, onhit, time, speed, width, color}}`: every basic attack is a burst of real
+  bullets (see the kit's header for every key).
+- Effect types: `bouncing_grenade`, `lock_on`, `rocket`, `gunship`, `margulon_vfx` (keys and defaults in the kit's header).
+- A cast pressed during a short lock window (burst recovery, the rocket's end lag, W's stop animation) is buffered for
+  up to 1.2 s and cast on the first free frame. Hard CC is never buffered.
+
+### Scripted tests for Margulon
+See `characters/margulon/TEST.md`.

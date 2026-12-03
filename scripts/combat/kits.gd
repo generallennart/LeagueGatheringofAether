@@ -20,11 +20,13 @@ static var _effects: Dictionary = {}    # effect type -> Callable(e: Dictionary,
 static var _entities: Dictionary = {}   # entity kind -> Script (must extend Node2D)
 static var _fx: Dictionary = {}         # fx kind -> Callable(w: World, d: Dictionary)
 static var _commands: Dictionary = {}   # command -> Callable(ch: Champion, args: Array)
+static var _looks: Dictionary = {}      # projectile look -> Callable(p: Projectile), called from Projectile._ready()
+static var _indicators: Dictionary = {} # aim indicator -> Callable(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, mouse: Vector2, col: Color)
 static var _registered := false
 
 
 static func _kits() -> Array:
-	return [AvaKit, GKit, SniffKit, ShadowKit, NadKit, NullKit, RuneFx, TrinketFx, WynnKit, LillyKit, DarkraiKit, LinkKit]
+	return [AvaKit, GKit, SniffKit, ShadowKit, NadKit, NullKit, RuneFx, TrinketFx, WynnKit, LillyKit, DarkraiKit, LinkKit, MargulonKit]
 
 
 static func _ensure() -> void:
@@ -49,6 +51,31 @@ static func add_fx(kind: String, f: Callable) -> void:
 
 static func add_command(cmd: String, f: Callable) -> void:
 	_commands[cmd] = f
+
+
+## A projectile spawned with "look": name skips its default glow, trail and drawing; f(p) adds its own children.
+static func add_look(name: String, f: Callable) -> void:
+	_looks[name] = f
+
+
+## An ability whose "indicator" is {"shape": "custom", "draw": name} has its aim preview drawn by f.
+static func add_indicator(name: String, f: Callable) -> void:
+	_indicators[name] = f
+
+
+static func apply_look(name: String, p: Node2D) -> bool:
+	_ensure()
+	var f = _looks.get(name)
+	if f is Callable:
+		f.call(p)
+		return true
+	return false
+
+
+static func indicator(name: String) -> Callable:
+	_ensure()
+	var f = _indicators.get(name)
+	return f if f is Callable else Callable()
 
 
 static func has_effect(type: String) -> bool:
