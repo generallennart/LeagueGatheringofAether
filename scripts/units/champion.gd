@@ -180,6 +180,11 @@ func setup(d: Dictionary) -> void:
 		for cv in rr.stat_conversions:
 			if cv is Dictionary and cv.has("from") and cv.has("to"):
 				stat_conversions.append({"from": str(cv.from), "to": str(cv.to), "ratio": float(cv.get("ratio", 1.0))})
+	if rr is Dictionary and rr.get("size_from_stats") is Dictionary:
+		for k in rr.size_from_stats:
+			size_from_stats[str(k)] = float(rr.size_from_stats[k])
+	size_scales_range = rr is Dictionary and bool(rr.get("size_scales_range", false))
+	stats_dirty = true
 	Kits.install(self)
 
 

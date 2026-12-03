@@ -963,3 +963,34 @@ sprites rendered by `tools/hackan_sprites/` (hackan_blender.py, pack.py)). Gener
 - His R switches the sprite to the `@rage` animation set (`idle@rage`, `run@rage`, `attack@rage`: the blade alight, glowing eyes
   and cracks in the breastplate, embers) with the buff key `"anim_set": "rage"`.
 - Scripted tests: `characters/hackan/TEST.md`. Itemtest step added for him: `aface:DEG` (A turns toward DEG degrees).
+
+## Maul's kit (parts any character can use)
+
+Maul (MaulKit, `scripts/combat/maul_kit.gd`; drawn and particle effects `scripts/vfx/maul_fx.gd`; sprites, portrait and
+the rock chunks in `fx/rocks.png` rendered by `tools/maul_sprites/` (maul_blender.py, pack.py)). Generic parts:
+- **Growing with stats** (engine, `rules`): `"size_from_stats": {"armor": 0.0004, "attack_damage": 0.0004, "max_hp": 0.0001}`
+  adds that much `size` per point of each total stat (after items and buffs), so 100 armor = +4% size. `size` already
+  scales the model, the gameplay and pathing radius. `"size_scales_range": true` also multiplies the attack range by
+  `size`. For ability ranges and hitboxes use the `size` variable in the JSON, e.g. `"range": "450 * size"`,
+  `"radius": "200 * size"`, `"offset": "250 * size"` (Maul scales every range, radius and offset of her own kit this way).
+- **`cc_immunity`** (effect and status): `{"type": "cc_immunity", "types": ["stun", "slow", "displacement"], "duration": 4,
+  "id": "my_w"}`: enemy crowd control of the listed types doesn't land while it lasts. Types are the status types
+  (`stun`, `root`, `slow`, `silence`, `taunt`, `sleep`, `drowsy`) plus `displacement` (knockbacks, knockups, pulls).
+  Your own slows from a buff's `move_speed` multiplier stay. `remove` with the id ends it. Engine check:
+  `Unit.cc_immune_to(kind)`.
+- **`carry`** (effect, for a dash's `on_end`): `{"type": "carry", "distance": 600, "speed": 1100, "reach": 90, "on_wall": [...],
+  "on_release": [...]}` grabs the current target if it is within both radii + `reach`, then the caster runs on along the
+  line from itself to the target for `distance`, pushing it in front. If the target's body meets terrain first, both stop
+  there and `on_wall` runs on the target; otherwise `on_release` runs at the end. Structures, wards, epic monsters and
+  units that are unstoppable or immune to displacement can't be grabbed.
+- `"rules": {"item_stat_rank_bonus": {"slot": "r", "stats": {"armor": [0.1, 0.15, 0.2]}}}`: while the slot is learned, armor
+  (or `magic_resist`) from items counts that much more, per rank.
+- `"rules": {"visuals": {"stance": "maul_w", "steps": true}}`: the host tells clients when the `stance` buff is up (the
+  overlay draws a bronze-gold sheen ring and a gold shimmer when she is hit), and with `steps` heavy footsteps kick up dust as she walks.
+- `maul_vfx` {fx, at, r, r2, offset, dur, always}: one of her effects (`q`, `splash`, `w_on`, `w_off`, `e_jump` (with
+  `range` and `speed`: also the landing warning both teams see), `e_land`, and the `r_grab` / `r_wall` / `r_release`
+  ones `carry` plays itself, plus `daze` (bronze rivets circling a stunned unit's head) and `slowed` (a dust ripple under
+  a slowed unit), which follow the target for `dur` seconds; give them `"if": "t_has('stun')"` so they only show when
+  the crowd control really landed). The look lives only in `maul_fx.gd` and the sheets, so it can be swapped freely.
+- Her W buff switches the sprite to the `@jugg` animation set (`idle@jugg`, `run@jugg`: braced, armor bands lit bronze-gold).
+- Scripted tests: `characters/maul/TEST.md`.

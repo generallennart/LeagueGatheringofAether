@@ -1,0 +1,555 @@
+{
+ "name": "Maul",
+ "title": "The Walking Siege",
+ "description": "A fat tank in full plate who swings a pair of spiked morning stars in each hand. She grows bigger with her armor, AD and health, and everything she does grows with her: her reach, her ground smashes and her leaps.",
+ "color": "#8a8f9c",
+ "gameplay_radius": 80,
+ "pathing_radius": 45,
+ "sprite": {
+  "directions": 8,
+  "scale": 1.75,
+  "offset": [
+   0,
+   30
+  ],
+  "top": 91,
+  "filter": "linear",
+  "blend": 0.12,
+  "animations": {
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 12,
+    "fps": 10
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 12,
+    "fps": 14,
+    "speed": 340
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 12,
+    "fps": 16,
+    "hit": 6
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 10,
+    "fps": 14,
+    "hit": 5
+   },
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 14,
+    "fps": 14,
+    "hit": 4,
+    "land": 10
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 10,
+    "fps": 14,
+    "hit": 4,
+    "land": 9
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 14,
+    "fps": 12
+   },
+   "idle@jugg": {
+    "sheet": "sprites/idle_jugg.webp",
+    "frame_width": 308,
+    "frame_height": 308,
+    "frames": 12,
+    "fps": 10
+   },
+   "run@jugg": {
+    "sheet": "sprites/run_jugg.webp",
+    "frame_width": 306,
+    "frame_height": 308,
+    "frames": 12,
+    "fps": 12,
+    "speed": 238
+   },
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 308,
+     "frame_height": 308,
+     "frames": 10,
+     "fps": 16,
+     "hit": 5
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 308,
+     "frame_height": 308,
+     "frames": 10,
+     "fps": 16,
+     "hit": 5
+    }
+   ]
+  }
+ },
+ "build": [
+  "sunfire_aegis",
+  "plated_steelcaps",
+  "thornmail",
+  "randuins_omen",
+  "frozen_heart",
+  "warmogs_armor"
+ ],
+ "rules": {
+  "role": "bruiser",
+  "class": "tank",
+  "size_from_stats": {
+   "armor": 0.0004,
+   "attack_damage": 0.0004,
+   "max_hp": 0.0001
+  },
+  "size_scales_range": true,
+  "item_stat_rank_bonus": {
+   "slot": "r",
+   "stats": {
+    "armor": [
+     0.1,
+     0.15,
+     0.2
+    ]
+   }
+  },
+  "visuals": {
+   "stance": "maul_w",
+   "steps": true
+  }
+ },
+ "stats": {
+  "max_hp": 690,
+  "hp_regen": 1.8,
+  "max_mana": 300,
+  "mana_regen": 1.5,
+  "attack_damage": 62,
+  "ability_power": 0,
+  "attack_speed": 0.5,
+  "attack_range": 150,
+  "armor": 40,
+  "magic_resist": 32,
+  "move_speed": 340
+ },
+ "per_level": {
+  "max_hp": 120,
+  "hp_regen": 0.18,
+  "max_mana": 45,
+  "mana_regen": 0.14,
+  "attack_damage": 4.5,
+  "ability_power": 0,
+  "bonus_attack_speed": 0.02,
+  "armor": 5.2,
+  "magic_resist": 2.05,
+  "move_speed": 0
+ },
+ "attack": {
+  "ranged": false,
+  "hit_vfx": "slash+sparks",
+  "on_hit": [
+   {
+    "type": "slow",
+    "amount": "0.2 + 0.1 * (min(level, 18.0) - 1.0) / 17.0",
+    "duration": 0.5,
+    "id": "maul_p_slow"
+   },
+   {
+    "type": "maul_vfx",
+    "fx": "slowed",
+    "at": "target",
+    "dur": 0.5,
+    "if": "t_has('slow')"
+   },
+   {
+    "type": "maul_vfx",
+    "fx": "splash",
+    "at": "target",
+    "r": "175 * size"
+   },
+   {
+    "type": "area",
+    "at": "target",
+    "radius": "175 * size",
+    "exclude_target": true,
+    "show": false,
+    "effects": [
+     {
+      "type": "damage",
+      "amount": "0.5 * ad",
+      "damage_type": "physical",
+      "force_crit": "crit_hit",
+      "vfx": "slash"
+     },
+     {
+      "type": "slow",
+      "amount": "0.2 + 0.1 * (min(level, 18.0) - 1.0) / 17.0",
+      "duration": 0.5,
+      "id": "maul_p_slow"
+     },
+     {
+      "type": "maul_vfx",
+      "fx": "slowed",
+      "at": "target",
+      "dur": 0.5,
+      "if": "t_has('slow')"
+     }
+    ]
+   }
+  ]
+ },
+ "passive": {
+  "name": "Titanic Presence",
+  "short_description": "Maul grows larger with armor, AD and HP, and all her ranges grow with her. Her attacks hit a small area and slow.",
+  "description": "Maul grows with her stats: +4% size per 100 armor, +4% per 100 AD and +1% per 100 max HP. All her ranges and hitboxes grow with her.\nHer basic attacks hit enemies within 175 units of the target for 50% damage and slow everyone hit by 20 - 30% (by level) for 0.5s.\n\nNow: +{round((size - 1.0) * 100.0)}% size, attack range {round(stat('attack_range'))}, splash radius {round(175 * size)}, slow {round(100 * (0.2 + 0.1 * (min(level, 18.0) - 1.0) / 17.0))}%."
+ },
+ "abilities": {
+  "q": {
+   "name": "Skullbashing",
+   "short_description": "Maul strikes the ground in front of her, stunning enemies and dealing {round([10, 15, 20, 25, 30][rank - 1] + [1.05, 1.1, 1.15, 1.2, 1.25][rank - 1] * ad)} physical damage. It counts as a basic attack.",
+   "description": "Maul strikes the ground in front of her. Enemies in the small circle are stunned for 1s and take 10 / 15 / 20 / 25 / 30 (+105 / 110 / 115 / 120 / 125% AD) physical damage. This counts as a basic attack and can crit.",
+   "cost": [
+    60,
+    45,
+    30,
+    15,
+    1
+   ],
+   "cooldown": [
+    10,
+    9.25,
+    8.5,
+    7.75,
+    7
+   ],
+   "targeting": "direction",
+   "range": "450 * size",
+   "cast_time": 0.3,
+   "cancels_attacks": true,
+   "effects": [
+    {
+     "type": "maul_vfx",
+     "fx": "q",
+     "at": "self",
+     "r": "200 * size",
+     "offset": "250 * size"
+    },
+    {
+     "type": "area",
+     "at": "self",
+     "offset": "250 * size",
+     "radius": "200 * size",
+     "show": false,
+     "effects": [
+      {
+       "type": "damage",
+       "amount": "[10, 15, 20, 25, 30][rank - 1] + [1.05, 1.1, 1.15, 1.2, 1.25][rank - 1] * ad",
+       "damage_type": "physical",
+       "attack": true,
+       "onhit": true,
+       "can_crit": true,
+       "vfx": "slash+sparks"
+      },
+      {
+       "type": "stun",
+       "duration": 1
+      },
+      {
+       "type": "maul_vfx",
+       "fx": "daze",
+       "at": "target",
+       "dur": 1,
+       "if": "t_has('stun')"
+      },
+      {
+       "type": "slow",
+       "amount": "0.2 + 0.1 * (min(level, 18.0) - 1.0) / 17.0",
+       "duration": 0.5,
+       "id": "maul_p_slow"
+      },
+      {
+       "type": "maul_vfx",
+       "fx": "slowed",
+       "at": "target",
+       "dur": 0.5,
+       "if": "t_has('slow')"
+      },
+      {
+       "type": "fire_event",
+       "event": "attack"
+      }
+     ]
+    }
+   ]
+  },
+  "w": {
+   "name": "True Juggernaut",
+   "short_description": "Maul slows herself, takes half damage and cannot be slowed, stunned or moved for {[4, 5, 6, 7, 8][rank - 1]} seconds.",
+   "description": "Maul moves 50 / 45 / 40 / 35 / 30% slower, takes half damage and is immune to slows, stuns and displacement. She can end it after 1s.",
+   "cost": 40,
+   "cooldown": [
+    14,
+    13.5,
+    13,
+    12.5,
+    12
+   ],
+   "targeting": "self",
+   "effects": [
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "maul_w",
+     "duration": [
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "multiply": {
+      "move_speed": [
+       0.5,
+       0.55,
+       0.6,
+       0.65,
+       0.7
+      ],
+      "damage_taken_mult": 0.5
+     },
+     "anim_set": "jugg"
+    },
+    {
+     "type": "cc_immunity",
+     "target": "self",
+     "id": "maul_w_imm",
+     "duration": [
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "types": [
+      "stun",
+      "slow",
+      "displacement"
+     ]
+    },
+    {
+     "type": "maul_vfx",
+     "fx": "w_on",
+     "at": "self"
+    }
+   ],
+   "recast": {
+    "name": "End True Juggernaut",
+    "short_description": "End the stance early.",
+    "description": "End True Juggernaut early. Its cooldown starts when the stance ends.",
+    "status": "maul_w",
+    "cooldown": 1,
+    "targeting": "self",
+    "effects": [
+     {
+      "type": "remove",
+      "target": "self",
+      "id": "maul_w"
+     },
+     {
+      "type": "remove",
+      "target": "self",
+      "id": "maul_w_imm"
+     },
+     {
+      "type": "maul_vfx",
+      "fx": "w_off",
+      "at": "self"
+     }
+    ]
+   }
+  },
+  "e": {
+   "name": "Seismic Leap",
+   "short_description": "Maul leaps to an area, dealing {round([70, 100, 130, 160, 190][rank - 1] + 0.5 * ad)} physical damage, briefly stunning enemies and pushing them away. Enemies in the center take {round([110, 155, 200, 245, 290][rank - 1] + 0.8 * ad)} and are knocked up.",
+   "description": "Maul leaps to the target area. Enemies hit take 70 / 100 / 130 / 160 / 190 (+50% AD) physical damage, are stunned for 0.5s and are pushed away.\nEnemies in the small center take 110 / 155 / 200 / 245 / 290 (+80% AD) instead and are knocked up and stunned for 1.5s.",
+   "cost": [
+    60,
+    66,
+    72,
+    78,
+    84
+   ],
+   "cooldown": [
+    18,
+    17,
+    16,
+    15,
+    14
+   ],
+   "targeting": "point",
+   "range": "[600, 660, 720, 780, 840][rank - 1] * size",
+   "effects": [
+    {
+     "type": "maul_vfx",
+     "fx": "e_jump",
+     "at": "self",
+     "range": "[600, 660, 720, 780, 840][rank - 1] * size",
+     "speed": 900,
+     "r": "325 * size",
+     "r2": "100 * size"
+    },
+    {
+     "type": "dash",
+     "to": "aim",
+     "distance": "[600, 660, 720, 780, 840][rank - 1] * size",
+     "speed": 900,
+     "on_end": [
+      {
+       "type": "maul_vfx",
+       "fx": "e_land",
+       "at": "pos",
+       "r": "325 * size",
+       "r2": "100 * size",
+       "always": true
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": "100 * size",
+       "show": false,
+       "effects": [
+        {
+         "type": "mark",
+         "id": "maul_e_center",
+         "duration": 0.1
+        },
+        {
+         "type": "damage",
+         "amount": "[110, 155, 200, 245, 290][rank - 1] + 0.8 * ad",
+         "damage_type": "physical",
+         "vfx": "slash+sparks"
+        },
+        {
+         "type": "knockup",
+         "duration": 1.5
+        },
+        {
+         "type": "stun",
+         "duration": 1.5
+        },
+        {
+         "type": "maul_vfx",
+         "fx": "daze",
+         "at": "target",
+         "dur": 1.5,
+         "if": "t_has('stun')"
+        }
+       ]
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": "325 * size",
+       "show": false,
+       "effects": [
+        {
+         "type": "damage",
+         "if": "not t_has('maul_e_center')",
+         "amount": "[70, 100, 130, 160, 190][rank - 1] + 0.5 * ad",
+         "damage_type": "physical"
+        },
+        {
+         "type": "stun",
+         "if": "not t_has('maul_e_center')",
+         "duration": 0.5
+        },
+        {
+         "type": "maul_vfx",
+         "fx": "daze",
+         "at": "target",
+         "dur": 0.5,
+         "if": "t_has('stun')"
+        },
+        {
+         "type": "knockback",
+         "if": "not t_has('maul_e_center')",
+         "distance": 150,
+         "duration": 0.25,
+         "from": "origin"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "r": {
+   "name": "Hands On",
+   "short_description": "Passive: Maul gains {[10, 15, 20][rank - 1]}% more armor from items.\nMaul grabs an enemy and carries it forward. If they hit a wall, the enemy takes {round([150, 275, 400][rank - 1] + 0.8 * ad + 1.2 * armor)} physical damage and is stunned.",
+   "description": "Passive: Maul gains 10 / 15 / 20% more armor from items.\nActive: Maul grabs an enemy and carries it 600 units in the direction of her lunge. If they hit a wall, the enemy takes 150 / 275 / 400 (+80% AD) (+120% armor) physical damage and is stunned for 1.5s. It does not work on enemies that cannot be displaced.",
+   "cost": 100,
+   "cooldown": [
+    150,
+    100,
+    50
+   ],
+   "targeting": "unit",
+   "range": "450 * size",
+   "target_if": "not t_epic and not t_structure",
+   "effects": [
+    {
+     "type": "dash",
+     "to": "target",
+     "speed": 1500,
+     "on_end": [
+      {
+       "type": "carry",
+       "distance": 600,
+       "speed": 1100,
+       "reach": 90,
+       "on_wall": [
+        {
+         "type": "damage",
+         "amount": "[150, 275, 400][rank - 1] + 0.8 * ad + 1.2 * armor",
+         "damage_type": "physical",
+         "vfx": "slash+sparks"
+        },
+        {
+         "type": "stun",
+         "duration": 1.5
+        },
+        {
+         "type": "maul_vfx",
+         "fx": "daze",
+         "at": "target",
+         "dur": 1.5,
+         "if": "t_has('stun')"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -190,6 +190,8 @@ var squash := 0.0
 var kick := Vector2.ZERO
 var hp_ghost := 0.0
 var stat_conversions: Array = []   # [{from, to, ratio}]: part of one stat added to another (Null's passive)
+var size_from_stats: Dictionary = {}   # rules.size_from_stats {stat: size per point}: grows with its stats (Maul's passive)
+var size_scales_range := false         # rules.size_scales_range: attack range x size (Maul's passive)
 var _ghost_hold := 0.0
 var _prev_hp := 0.0
 var _last_pos := Vector2.INF
@@ -428,6 +430,15 @@ func has_status(t: String) -> bool:
 
 
 func crowd_control_immune() -> bool:
+	return false
+
+
+## A "cc_immunity" status lists the crowd control types that don't land ("stun", "slow", "root", "silence",
+## "taunt", "sleep", "drowsy", and "displacement" for knockbacks, knockups and pulls).
+func cc_immune_to(kind: String) -> bool:
+	for s in statuses:
+		if s.type == "cc_immunity" and kind in s.get("types", []):
+			return true
 	return false
 
 
@@ -968,6 +979,9 @@ func add_status(s: Dictionary, source = null, key := "") -> void:
 		if is_instance_valid(source) and source.team != team:
 			trigger("blocked", source, null, {"cc": s.type})
 		return
+	# "cc_immunity" statuses (Maul's W): enemy crowd control of the listed types doesn't land.
+	if s.type in CC_TYPES and is_instance_valid(source) and source.team != team and cc_immune_to(s.type):
+		return
 	# Unstoppable (e.g. G.'s R): enemy stuns, roots, silences and taunts don't land (slows still do).
 	if s.type in CC_TYPES and s.type != "slow" and has_status("unstoppable") and is_instance_valid(source) and source.team != team:
 		return
@@ -1133,6 +1147,8 @@ func recompute_stats() -> void:
 		pre_mult = {}
 	for k in mult:
 		st[k] = float(st.get(k, 0.0)) * mult[k]
+	for k in size_from_stats:   # rules.size_from_stats: total stats (after items and buffs) add to the size
+		st.size = float(st.get("size", 1.0)) + float(st.get(k, 0.0)) * float(size_from_stats[k])
 	_finish_attack_speed(st)
 	slow = minf(slow + slow_add, 0.99)
 	slow *= 1.0 - clampf(st.slow_resist, 0.0, 1.0)
@@ -1150,6 +1166,8 @@ func recompute_stats() -> void:
 	st.move_speed = maxf(ms, 0.0)
 	st.max_hp = maxf(st.max_hp, 1.0)
 	st.size = clampf(st.size, 0.2, 6.0)
+	if size_scales_range:   # rules.size_scales_range: the attack reaches further as the unit grows
+		st.attack_range = float(st.attack_range) * st.size
 	stats = st
 	if st.max_hp > old_max and not dead:
 		hp += st.max_hp - old_max
@@ -1239,7 +1257,7 @@ func _compute_flags() -> int:
 # -------------------------------------------------------- forced movement ---
 
 func knockback(vec: Vector2, dur: float) -> void:
-	if dead or puppet or is_structure or has_status("unstoppable") or crowd_control_immune():
+	if dead or puppet or is_structure or has_status("unstoppable") or crowd_control_immune() or cc_immune_to("displacement"):
 		return
 	forced = {"vel": vec / dur, "time": dur, "dash": false}
 	path = PackedVector2Array()
