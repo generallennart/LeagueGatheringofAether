@@ -196,6 +196,8 @@ static func _rise(e: Dictionary, ctx: Dictionary) -> void:
 	c.attack_target = null
 	var serial := int(c.get_meta(RISE).get("serial", 0)) + 1 if c.has_meta(RISE) else 1
 	c.set_meta(RISE, {"serial": serial, "end": float(c.world.time) + dur, "id": id, "on_end": e.get("on_end", []), "ctx": Effects.sub(ctx)})
+	if c is Champion and c.def.get("rules", {}).has("shadow_travel"):
+		_sync(c, true)
 	if Game.debug_log:
 		print("[kit] t=%.2f %s rises for %.2fs" % [c.world.time, c.display_name, dur])
 	_rise_step(c, serial)
@@ -220,6 +222,8 @@ static func _rise_step(c: Unit, serial: int) -> void:
 		if Game.debug_log:
 			print("[kit] t=%.2f %s: the rise is interrupted (no circle)" % [c.world.time, c.display_name])
 		c.world.fx("dkfx", {"k": "rise_cut", "c": c.net_id, "p": c.global_position, "team": c.team})
+		if c is Champion and c.def.get("rules", {}).has("shadow_travel"):
+			_sync(c, true)
 		return
 	if float(c.world.time) >= float(st.end) - 0.0001:
 		c.remove_meta(RISE)
@@ -229,6 +233,8 @@ static func _rise_step(c: Unit, serial: int) -> void:
 		var ctx: Dictionary = st.ctx
 		ctx.origin = c.global_position
 		ctx.pos = c.global_position
+		if c is Champion and c.def.get("rules", {}).has("shadow_travel"):
+			_sync(c, true)
 		Effects.run(st.on_end, ctx)
 		return
 	c.world.schedule(0.0, func() -> void: _rise_step(c, serial))
@@ -693,6 +699,18 @@ static func _sync(ch: Champion, force: bool) -> void:
 	var st := _state(ch)
 	var d := {"c": ch.net_id, "w": str(st.mode) == "active", "rs": str(st.mode) == "resurface", "rise": rising(ch), "van": vanished(ch),
 		"always": true}
+	if d.w:
+		d.near_range = _num(ch, "near_range", 1000.0)
+	if d.rise:
+		var rise: Dictionary = ch.get_meta(RISE)
+		var ctx: Dictionary = rise.ctx
+		for effect in rise.on_end:
+			if effect is Dictionary and str(effect.get("type", "")) == "grow_area" and str(effect.get("from", "self")) == "self":
+				d.rise_dir = Vector2(ctx.get("dir", Vector2.RIGHT)).normalized()
+				d.rise_offset = Effects.num(effect.get("offset"), ctx, 0.0)
+				d.rise_radius = Effects.num(effect.get("radius"), ctx, 300.0)
+				d.rise_center = Effects.num(effect.get("center_radius"), ctx, 0.0)
+				break
 	var key := str(d)
 	var last: Array = _sent.get(ch.net_id, ["", 0.0])
 	if key != last[0] or float(w.time) - float(last[1]) > 1.0:

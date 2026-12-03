@@ -64,6 +64,18 @@ static func unit(id) -> Unit:
 	return u if is_instance_valid(u) and u is Unit else null
 
 
+## E settles on open ground before its circle is created, including when rise ends inside a wall.
+static func rise_origin(w: World, u: Unit) -> Vector2:
+	var p := u.global_position
+	var blocked := w.map.is_wall(p)
+	if not blocked:
+		for s in w.structures:
+			if s != u and not s.dead and p.distance_to(s.global_position) < s.radius * 0.9 + u.pathing_radius():
+				blocked = true
+				break
+	return w.map.nearest_open(p) if blocked else p
+
+
 ## A soft round smudge of smoke.
 static func puff(n: CanvasItem, c: Vector2, r: float, col: Color, a: float) -> void:
 	for i in 5:
@@ -89,6 +101,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if k == "void":
+		var caster := unit(d.get("c", 0))
+		var w := Game.world
+		if caster == null or w == null or (caster.team != w.local_team and (not caster.visible or not w.can_see(caster, w.local_team))):
+			return
 	var f := clampf(t / dur, 0.0, 1.0)
 	var fade := 1.0 - f
 	match k:
@@ -191,8 +208,10 @@ class Overlay extends Node2D:
 			for p in tr:
 				p[1] = float(p[1]) + delta
 			tr = tr.filter(func(p): return float(p[1]) < 0.6)
-			if dark and u.visible:
+			if dark and u.visible and (u.team == w.local_team or w.can_see(u, w.local_team)):
 				tr.append([u.global_position, 0.0])
+			elif u.team != w.local_team and (not u.visible or not w.can_see(u, w.local_team)):
+				tr.clear()
 			trails[id] = tr
 		queue_redraw()
 
@@ -205,20 +224,34 @@ class Overlay extends Node2D:
 			var u := DarkraiFx.unit(id)
 			if u == null or u.dead:
 				continue
+			# Never leave a trail or an aimed warning behind an unseen enemy.
+			if not u.visible or (u.team != w.local_team and not w.can_see(u, w.local_team)):
+				continue
 			for p in trails.get(id, []):
 				var a := 1.0 - float(p[1]) / 0.6
 				DarkraiFx.puff(self, Vector2(p[0]) + Vector2(0, -20), 34.0 * a + 8.0, DarkraiFx.SMOKE, 0.7 * a)
-			if not u.visible:
-				continue
 			if bool(st.get("w", false)):
 				# The shadow: a dark pool on the ground and the two red eyes floating above it.
 				var c := u.global_position
+				if u == w.local_champion:
+					var detect := float(st.get("near_range", 1000.0))
+					draw_arc(c, detect, 0, TAU, 128, Color(DarkraiFx.PALE, 0.7), 3.0, true)
 				draw_circle(c, u.radius * 1.3, Color(DarkraiFx.INK, 0.45))
 				for i in 6:
 					var ang := life * 2.0 + i * TAU / 6.0
 					DarkraiFx.puff(self, c + Vector2.from_angle(ang) * u.radius * 0.8 + Vector2(0, -18), 24.0, DarkraiFx.SMOKE, 0.8)
 				DarkraiFx.eyes(self, c + Vector2(0, -52), 8.0, 0.9 + 0.1 * sin(life * 6.0), u.facing)
 			if bool(st.get("rise", false)):
+				if st.has("rise_radius"):
+					var center: Vector2 = DarkraiFx.rise_origin(w, u) + Vector2(st.rise_dir) * float(st.rise_offset)
+					var r := float(st.rise_radius)
+					var mid := float(st.rise_center)
+					var col := DarkraiFx.VIOLET if u.team == w.local_team else DarkraiFx.RED
+					draw_circle(center, r, Color(col, 0.13))
+					draw_arc(center, r, 0, TAU, 80, Color(col, 0.95), 4.0, true)
+					if mid > 0.0:
+						draw_circle(center, mid, Color(col, 0.2))
+						draw_arc(center, mid, 0, TAU, 48, Color(DarkraiFx.PALE, 0.9), 3.0, true)
 				# Rising: a widening shadow under him and wisps rising.
 				var c2 := u.global_position
 				draw_arc(c2, u.radius * (1.1 + 0.15 * sin(life * 8.0)), 0, TAU, 32, Color(DarkraiFx.VIOLET, 0.6), 3.0, true)
@@ -227,10 +260,12 @@ class Overlay extends Node2D:
 					draw_circle(c2 + Vector2((i - 2) * 12.0, -y), 4.0, Color(DarkraiFx.SMOKE, 1.0 - y / 110.0))
 		# Sleeping units (anyone's sleep): drifting Z's. Drowsy units: a slow sway of dots.
 		for u in w.units:
-			if u.dead or not u.visible:
+			if u.dead or not u.visible or (u.team != w.local_team and not w.can_see(u, w.local_team)):
 				continue
 			var top: Vector2 = u.global_position + Vector2(0, u.bar_top() * 0.9 - 12.0)
 			if u.flags & Unit.F_SLEEP:
+				draw_arc(u.global_position, u.radius + 12.0, 0, TAU, 40, Color(DarkraiFx.PALE, 0.8), 3.0, true)
+				draw_string(ThemeDB.fallback_font, top + Vector2(-30, -20), "SLEEP", HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(DarkraiFx.PALE, 1.0))
 				for i in 3:
 					var ph := fposmod(life * 0.7 + i / 3.0, 1.0)
 					var p := top + Vector2(10.0 + ph * 22.0 + sin(ph * 6.0) * 4.0, -ph * 40.0)

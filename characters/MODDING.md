@@ -300,7 +300,7 @@ completely fires the `bond_cleared` trigger.
 ### Movement (you)
 | type | keys |
 |---|---|
-| `dash` | `to` "aim" (toward the target point) / "direction" (full distance) / "back" / "target" / "behind_target" (continue `distance` units past the target's center); `distance` 350, `min_distance` (aim dashes go at least this far), `speed` 1400, `on_hit` [effects on each unit passed through], `stop_on_hit`, `on_end` [effects at the landing spot], `phase_terrain` (default true: dashes fly over walls and land on the nearest open ground; false stops at walls) |
+| `dash` | `to` "aim" (toward the target point) / "direction" (full distance) / "back" / "target" / "behind_target" (continue `distance` units past the target's center); `distance` 350, `min_distance` (aim and target dashes go at least this far, including point blank), `speed` 1400, `on_hit` [effects on each unit passed through], `stop_on_hit`, `on_end` [effects at the landing spot], `phase_terrain` (default true: dashes fly over walls and land on the nearest open ground; false stops at walls) |
 | `teleport` | `to` "pos" (default) / "target" (behind the target) / "around_target" (a random spot `min_distance` 120 - `distance` 220 from the target's edge, on a different side than now, facing it) / "home"; `show` false hides the blink effect |
 
 ### Spawners
@@ -875,7 +875,7 @@ Darkrai (DarkraiKit, `scripts/combat/darkrai_kit.gd`; drawn effects `scripts/vfx
 portrait made by `tools/darkrai_sprites/make_sprites.py`). Generic engine parts he added (any character can use them):
 - **Sleep.** Status types `drowsy` and `sleep` (crowd control: tenacity shortens sleep, cleanse and crowd-control
   immunity work). A `drowsy` unit is slowed more and more (0 up to its `slow`) and falls asleep when it runs out (not
-  when it is removed). A sleeping unit can't move, attack or cast. Any hit wakes it except damage over time and hits
+  when it is removed). Sleep interrupts attack windups and interruptible casts like a stun; sleeping units can't move, attack or cast. Any hit wakes it except lane-minion damage, damage over time and hits
   with `"no_wake": true` (a `damage` key). Waking runs the sleep's `on_wake` effects as whoever put it to sleep, aimed at
   the woken unit, and gives it a `woke` mark for 0.33s (`t_has_any('woke')`). Expressions: `t_has('sleep')`,
   `t_has('drowsy')` (from anyone). Effects (added by DarkraiKit): `{"type": "drowsy", "duration": 1.4, "slow": 0.3,

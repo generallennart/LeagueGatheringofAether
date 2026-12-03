@@ -39,6 +39,12 @@ static func play(w: World, data: Dictionary) -> void:
 		return
 	var kind := str(data.get("k", ""))
 	var p: Vector2 = data.get("p", Vector2.ZERO)
+	match kind:
+		"q": w._sfx("maul_swing", p, -11.0)
+		"w_on", "w_off": w._sfx("maul_stance", p, -14.0)
+		"e_jump": w._sfx("maul_leap", p, -12.0)
+		"e_land", "r_wall": w._sfx("maul_land", p, -10.0)
+		"r_cast": w._sfx("maul_grab", p, -11.0)
 	var s := clampf(float(data.get("s", 1.0)), 0.6, 3.0)
 	var dir: Vector2 = Vector2(data.get("dir", Vector2.RIGHT)).normalized()
 	if dir == Vector2.ZERO:

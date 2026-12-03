@@ -68,7 +68,8 @@ func _init(w: World) -> void:
 			continue
 		camps.append({"id": camps.size(), "kind": c.kind, "def": def, "pos": c.pos, "side": c.side, "route": c.path,
 			"next": float(c.first) if float(c.first) >= 0.0 else float(def.first),
-			"respawn": float(c.respawn) if float(c.respawn) >= 0.0 else float(def.respawn), "alive": [], "hits": {}})
+			"respawn": float(c.respawn) if float(c.respawn) >= 0.0 else float(def.respawn), "alive": [], "hits": {},
+			"known_next": [-2.0, -2.0]})
 	next_drake = DRAKES[randi() % DRAKES.size()]
 
 
@@ -167,6 +168,12 @@ func on_monster_died(m: Monster, credit) -> void:
 	if m.camp_id < 0 or m.camp_id >= camps.size():
 		return
 	var c: Dictionary = camps[m.camp_id]
+	# Unit.die has already marked the monster dead; cached fog visibility deliberately
+	# retains corpses, so sample current vision at its actual position instead.
+	var witnessed := [false, false]
+	if not c.def.get("epic", false):
+		for team in 2:
+			witnessed[team] = world.fog == null or world.fog.witnesses_death(m, team)
 	c.alive.erase(m)
 	var champ: Champion = credit if is_instance_valid(credit) and credit is Champion else null
 	if champ != null:
@@ -182,6 +189,9 @@ func on_monster_died(m: Monster, credit) -> void:
 	var left: Array = c.alive.filter(func(x): return is_instance_valid(x) and not x.dead)
 	if left.is_empty():
 		c.next = world.time + (ELDER_RESPAWN if c.kind == "dragon" and elder_time() else float(c.respawn))
+		for team in 2:
+			if witnessed[team]:
+				c.known_next[team] = c.next
 		world.sync_jungle()
 
 
@@ -323,20 +333,31 @@ func _auras() -> void:
 
 # ------------------------------------------------------------ replication ---
 
-func state() -> Dictionary:
+func state(team: int) -> Dictionary:
 	var nexts := PackedFloat32Array()
 	for c in camps:
-		nexts.append(float(c.next))
+		nexts.append(known_deadline(int(c.id), team))
 	return {"next": nexts, "drakes": drakes, "soul": soul, "drake": next_drake}
 
 
 func apply_state(s: Dictionary) -> void:
 	var nexts: PackedFloat32Array = s.get("next", PackedFloat32Array())
 	for i in mini(nexts.size(), camps.size()):
-		camps[i].next = nexts[i]
+		camps[i].known_next[world.local_team] = nexts[i]
 	drakes = s.get("drakes", drakes)
 	soul = s.get("soul", soul)
 	next_drake = str(s.get("drake", next_drake))
+
+
+## -2 = unknown, -1 = publicly up, otherwise the witnessed spawn deadline.
+func known_deadline(i: int, team: int) -> float:
+	var c: Dictionary = camps[i]
+	if team < 0 or team > 1:
+		return -2.0
+	var n := float(c.next) if world.is_server and c.def.get("epic", false) else float(c.known_next[team])
+	if not c.def.get("epic", false) and n <= world.time:
+		return -2.0
+	return n
 
 
 ## Seconds until camp `i` spawns (0 while it's up).

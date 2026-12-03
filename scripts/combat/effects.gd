@@ -1425,8 +1425,9 @@ static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 						dir = to2.normalized()
 					length = to2.length() + dist
 				else:
-					dir = to2.normalized()
-					length = maxf(to2.length() - t.radius - c.radius, 0.0)
+					if not to2.is_zero_approx():
+						dir = to2.normalized()
+					length = maxf(to2.length() - t.radius - c.radius, num(e.get("min_distance"), ctx, 0.0))
 	c.start_dash(dir, length, speed, e, sub(ctx))
 	c.trigger("dash", c, c.global_position + dir * length)
 

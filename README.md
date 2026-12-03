@@ -19,6 +19,30 @@ Godot 4.7 (tested with 4.7.1), GDScript, Compatibility renderer.
 **Practice** starts an offline lobby: add bots to either team, pick a map, start.
 The *Training Arena* map has dummies that show your DPS.
 
+### Current playtest fixes
+- Character assets are below **15,000,000 bytes per character**; current measurements and
+  rebuild notes are in [CHARACTER_SIZES.txt](CHARACTER_SIZES.txt). Sprites remain placeholders.
+- G. deals **40% less damage**, always lunges on Q (0.2s wind-up, 1800 speed, 45 minimum
+  distance), dashes faster on W (`max(1000, 2.5 * move speed)`) and spins at 40 animation FPS.
+- Lilly Q warns with its actual X after 0.15s and hits at 0.6s. Aiming and hovering show
+  the X, its stun center, and Shadowsniper W's actual crescent rather than a generic circle/dash.
+- Sleep interrupts actions like a stun; lane minions and damage over time do not wake it.
+- Darkrai W's maximum bonus speed is **120/140/160/180/200%** (previously 80/110/140/170/200%);
+  he sees its 1000-unit detection radius. E warns with its actual landing area before damage.
+- Hackan Q uses the clicked direction even after turning; range **560**, sweet spot **280-560**.
+- Maul's regenerated model has no clipping hair, narrower shoulder armor, a flared plate skirt
+  and a **15% smaller** visual scale. Base attack speed is **0.425**, growth **3.4%**;
+  ability audio also plays on misses.
+- Null's ability audio uses softer low-frequency tones, 11 dB quieter than before.
+- Melee champions' base attack ranges are **10% shorter**; ranged attacks and ability ranges
+  are unchanged apart from the ability changes listed above. Shadowsniper's bleed effects have
+  much lower emission and hard particle budgets.
+- Normal jungle countdowns require a team-witnessed camp death. Unknown camp locations remain
+  marked without alive/dead information; dragon and Baron timers remain public.
+
+Focused checks: `--selftest=playtest_fixes`, `godot --headless --path . res://tests/darkrai_feedback.tscn`
+and `godot --headless --path . res://tests/jungle_knowledge.tscn`.
+
 ## Share with other devices
 Double-click **Share.bat**. It creates two files in `export/`:
 - **CusOba-portable.zip** - the whole game with all characters *and* Godot. Unzip it anywhere
@@ -85,7 +109,7 @@ units are gray. The HUD health bar and ground rings use the same palette.
 | | |
 |---|---|
 | Right mouse | move / attack (hold to keep moving). Turrets, inhibitors and the Nexus can't be clicked or attack-moved onto while they are still protected. |
-| Q W E R | quick cast on press by default. Hovering an ability on the bar shows its range around your champion and on the minimap. Settings also offers quick cast with an indicator on release and normal cast with left-click confirmation. Right-click cancels an armed cast. Targeted spells and ground-targeted areas cast out of range walk you into range first, then cast (like League); skillshots, dashes and blinks go off right away. |
+| Q W E R | quick cast on press by default. Hovering an ability on the bar shows its range and hit footprint toward the cursor, plus its range on the minimap. Settings also offers quick cast with an indicator on release and normal cast with left-click confirmation. Right-click cancels an armed cast. Targeted spells and ground-targeted areas cast out of range walk you into range first, then cast (like League); skillshots, dashes and blinks go off right away. |
 | Ctrl + Q W E R | spend a skill point (or click the **+** above an ability) |
 | Alt + Q W E R | spend an empower point, for characters that have them (or click **UP**) |
 | Shift | show detailed ability numbers and scaling in champion select or while hovering the ability bar |
@@ -100,7 +124,7 @@ units are gray. The HUD health bar and ground rings use the same palette.
 | Y or Z | lock/unlock camera (edge-pan or arrow keys when unlocked; speed in Settings), hold Space = center on your champion. A locked camera stays exactly on your champion. |
 | Mouse wheel | zoom |
 | Tab | hold to show the scoreboard (with creep score); hover an item to inspect it |
-| Tab (jungle timers) | the scoreboard lists every jungle camp's respawn time on maps with a jungle; click one to ping its timer to your team ("Dragon spawns at 12:30"), which also shows in the kill feed |
+| Tab (jungle timers) | normal camp countdowns are shown only after your team witnessed the final monster die; otherwise their state is unknown. Dragons and major objectives remain public. Click a known countdown to ping it to your team ("Dragon spawns at 12:30"), which also shows in the kill feed. |
 | G / V / H | hold G for the tactical ping wheel, V for an immediate retreat ping, hold H for the vision wheel. Flick toward an option and release, or tap for Attention / Enemy Vision. Aim at the battlefield or minimap; only teammates see the markers. Artwork is temporary. |
 | Esc | menu (Resume / **Settings** / leave) |
 | F11 or Alt+Enter | fullscreen on/off anywhere (also Settings > Display; saved) |

@@ -26,6 +26,35 @@ static func allow(sound: String, gap_ms := 60) -> bool:
 static func _make(sound: String) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	match sound:
+		"null_charge":
+			s = _sweep(160.0, 360.0, 0.3, 1.5, false)
+		"null_burst":
+			s = _sweep(240.0, 75.0, 0.2, 4.0, false)
+			_mix(s, _noise(0.2, 5.0, 0.04), 0.15)
+		"null_blink":
+			s = _sweep(340.0, 150.0, 0.16, 3.0, false)
+		"null_select":
+			s = _sweep(330.0, 440.0, 0.12, 4.0, false)
+		"null_error":
+			s = _sweep(180.0, 130.0, 0.16, 3.0, false)
+		"null_delete":
+			s = _sweep(280.0, 55.0, 0.3, 3.0, false)
+			_mix(s, _noise(0.3, 5.0, 0.03), 0.12)
+		"maul_swing":
+			s = _noise(0.25, 4.0, 0.12)
+			_mix(s, _sweep(160.0, 50.0, 0.25, 3.0, false), 0.65)
+		"maul_stance":
+			s = _sweep(95.0, 170.0, 0.24, 3.0, false)
+			_mix(s, _noise(0.24, 5.0, 0.08), 0.3)
+		"maul_leap":
+			s = _noise(0.3, 2.0, 0.06)
+			_mix(s, _sweep(80.0, 240.0, 0.3, 2.0, false), 0.5)
+		"maul_grab":
+			s = _sweep(180.0, 70.0, 0.22, 3.0, false)
+			_mix(s, _noise(0.22, 4.0, 0.1), 0.45)
+		"maul_land":
+			s = _noise(0.32, 4.0, 0.08)
+			_mix(s, _sweep(100.0, 35.0, 0.32, 3.0, false), 0.75)
 		"boom":
 			s = _noise(0.35, 6.0, 0.25)
 			_mix(s, _sweep(110.0, 40.0, 0.35, 8.0, false), 0.8)

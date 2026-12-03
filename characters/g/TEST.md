@@ -1,5 +1,19 @@
 # G.: scripted tests with expected values
 
+## Current playtest adjustments (3 December 2026)
+
+Run `godot --headless --path . -- --auto=practice --map=arena --char=gizmo --selftest=playtest_fixes`
+for current assertions, including close-range Q in both forms, wind-up, lunge, follow-through and the damage penalty.
+
+- All G. damage is multiplied by **0.6**, including attacks, items and runes. Multiply historical damage
+  totals below by 0.6; his live ability tooltips already include the reduction.
+- Q always lunges at **1800 units/s**, at least **45 units**, after **0.2s**. Base range **310**, empowered **375**.
+- W dash speed is **max(1000, 2.5 * move speed)**, formerly 1.5 * move speed.
+- Spin animations play at **40 FPS**, formerly 24/26. Melee attack range is **112.5**, formerly 125.
+- Historical cooldown/takedown timing below can differ because of the new Q timing and damage.
+
+## Historical package baseline
+
 Run from the game folder (Godot 4.7.2 on PATH). Every hit, status and empower choice is printed
 (`[dmg]`, `[status]`, `[g]`, `[itemtest]` lines). All runs use `--level=11` (every ability at max rank:
 Q/W/E 5, R 3, no items, no AP) against the default enemy Sir Bonk. `Apply G.bat` runs all of them and saves
@@ -95,4 +109,4 @@ godot --headless --path . -- --auto=practice --map=arena --itemtest= --char=g --
 - The **UP** buttons above Q/W/E/R at 50/100/150/200 stacks and the red border on empowered slots
   (F2 for gold, then farm, or use the test above); the stack number on the passive icon.
 - In the self-test (`--selftest --only=g`) Q shows `cast=false`: the self-test casts from 450 away and Q's
-  range is 125. That's expected.
+  base range is 310 (375 empowered). That's expected; the focused regression above tests in-range Q.

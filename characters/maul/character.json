@@ -7,7 +7,7 @@
  "pathing_radius": 45,
  "sprite": {
   "directions": 8,
-  "scale": 1.75,
+  "scale": 1.4875,
   "offset": [
    0,
    30
@@ -146,8 +146,8 @@
   "mana_regen": 1.5,
   "attack_damage": 62,
   "ability_power": 0,
-  "attack_speed": 0.5,
-  "attack_range": 150,
+  "attack_speed": 0.425,
+  "attack_range": 135,
   "armor": 40,
   "magic_resist": 32,
   "move_speed": 340
@@ -159,7 +159,7 @@
   "mana_regen": 0.14,
   "attack_damage": 4.5,
   "ability_power": 0,
-  "bonus_attack_speed": 0.02,
+  "bonus_attack_speed": 0.034,
   "armor": 5.2,
   "magic_resist": 2.05,
   "move_speed": 0
@@ -516,6 +516,9 @@
    "targeting": "unit",
    "range": "450 * size",
    "target_if": "not t_epic and not t_structure",
+   "start_effects": [
+    {"type": "maul_vfx", "fx": "r_cast", "at": "self"}
+   ],
    "effects": [
     {
      "type": "dash",

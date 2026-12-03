@@ -6,47 +6,48 @@
   "gameplay_radius": 70,
   "sprite": {
     "directions": 8,
-    "scale": 1.45,
+    "scale": 2.9,
     "offset": [0, 30],
-    "top": 106,
+    "top": 53,
     "filter": "linear",
     "blend": 0.12,
     "animations": {
-      "idle": {"sheet": "sprites/idle.webp", "frame_width": 316, "frame_height": 320, "frames": 15, "fps": 10},
-      "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 10},
-      "walk": {"sheet": "sprites/walk.webp", "frame_width": 316, "frame_height": 320, "frames": 15, "fps": 16, "speed": 190},
-      "run": {"sheet": "sprites/run.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 22, "speed": 360},
+      "idle": {"sheet": "sprites/idle.webp", "frame_width": 158, "frame_height": 160, "frames": 15, "fps": 10},
+      "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 10},
+      "walk": {"sheet": "sprites/walk.webp", "frame_width": 158, "frame_height": 160, "frames": 15, "fps": 16, "speed": 190},
+      "run": {"sheet": "sprites/run.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 22, "speed": 360},
       "attack": [
-        {"sheet": "sprites/attack.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 22, "hit": 7},
-        {"sheet": "sprites/attack2.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 22, "hit": 7}
+        {"sheet": "sprites/attack.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 22, "hit": 7},
+        {"sheet": "sprites/attack2.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 22, "hit": 7}
       ],
-      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 26},
-      "cast_q_emp": {"sheet": "sprites/cast_q_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 22},
-      "cast_w": {"sheet": "sprites/spin.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 24, "hit": 0},
-      "cast_w_emp": {"sheet": "sprites/spin_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 26, "hit": 0},
-      "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 7, "hit": 8, "land": 12},
-      "cast_e_emp": {"sheet": "sprites/cast_e_emp.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 7, "hit": 8, "land": 12},
-      "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 320, "frame_height": 320, "frames": 13, "fps": 16},
-      "cast_r_emp": {"sheet": "sprites/cast_r_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 18},
-      "cast_r_recast": {"sheet": "sprites/attack2.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 26},
-      "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 28},
-      "stun": {"sheet": "sprites/stun.webp", "frame_width": 318, "frame_height": 320, "frames": 12, "fps": 18, "loop_from": 5, "loop_fps": 9},
-      "recall": {"sheet": "sprites/recall.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 14, "loop_from": 5, "loop_fps": 7},
-      "spawn": {"sheet": "sprites/spawn.webp", "frame_width": 320, "frame_height": 320, "frames": 15, "fps": 16},
-      "death": {"sheet": "sprites/death.webp", "frame_width": 318, "frame_height": 320, "frames": 15, "fps": 14}
+      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 22, "hit": 7},
+      "cast_q_emp": {"sheet": "sprites/cast_q_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 22, "hit": 7},
+      "cast_q_recast": {"sheet": "sprites/attack2.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 30, "hit": 0, "land": 6},
+      "cast_w": {"sheet": "sprites/spin.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40, "hit": 0},
+      "cast_w_emp": {"sheet": "sprites/spin_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40, "hit": 0},
+      "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 7, "hit": 8, "land": 12},
+      "cast_e_emp": {"sheet": "sprites/cast_e_emp.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 7, "hit": 8, "land": 12},
+      "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 160, "frame_height": 160, "frames": 13, "fps": 16},
+      "cast_r_emp": {"sheet": "sprites/cast_r_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 18},
+      "cast_r_recast": {"sheet": "sprites/attack2.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 26},
+      "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 28},
+      "stun": {"sheet": "sprites/stun.webp", "frame_width": 159, "frame_height": 160, "frames": 12, "fps": 18, "loop_from": 5, "loop_fps": 9},
+      "recall": {"sheet": "sprites/recall.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 14, "loop_from": 5, "loop_fps": 7},
+      "spawn": {"sheet": "sprites/spawn.webp", "frame_width": 160, "frame_height": 160, "frames": 15, "fps": 16},
+      "death": {"sheet": "sprites/death.webp", "frame_width": 159, "frame_height": 160, "frames": 15, "fps": 14}
     },
     "forms": {
       "spin": {
-        "idle": {"sheet": "sprites/spin.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 24},
-        "walk": {"sheet": "sprites/spin.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 24},
-        "run": {"sheet": "sprites/spin.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 24},
-        "attack": {"sheet": "sprites/spin.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 24}
+        "idle": {"sheet": "sprites/spin.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "walk": {"sheet": "sprites/spin.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "run": {"sheet": "sprites/spin.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "attack": {"sheet": "sprites/spin.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40}
       },
       "spin_emp": {
-        "idle": {"sheet": "sprites/spin_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 26},
-        "walk": {"sheet": "sprites/spin_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 26},
-        "run": {"sheet": "sprites/spin_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 26},
-        "attack": {"sheet": "sprites/spin_emp.webp", "frame_width": 320, "frame_height": 320, "frames": 12, "fps": 26}
+        "idle": {"sheet": "sprites/spin_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "walk": {"sheet": "sprites/spin_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "run": {"sheet": "sprites/spin_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40},
+        "attack": {"sheet": "sprites/spin_emp.webp", "frame_width": 160, "frame_height": 160, "frames": 12, "fps": 40}
       }
     }
   },
@@ -57,11 +58,12 @@
     "mana_regen": 1.6,
     "attack_damage": 50,
     "attack_speed": 0.85,
-    "attack_range": 125,
+    "attack_range": 112.5,
     "armor": 38,
     "magic_resist": 28,
     "move_speed": 335,
-    "ability_power": 0
+    "ability_power": 0,
+    "damage_mult": 0.6
   },
   "per_level": {
     "max_hp": 80,
@@ -80,8 +82,8 @@
   },
   "passive": {
     "name": "Learning by Doing",
-    "short_description": "G. gains a stack for every unit he kills, more for large targets. Each stack permanently grants attack damage, max HP and move speed. At 50, 100, 150 and 200 stacks he empowers one ability of his choice.\nStacks: {counter('g_stacks')} (+{0.5 * counter('g_stacks')} AD, +{2.0 * counter('g_stacks')} max HP, +{0.1 * counter('g_stacks')} move speed).",
-    "description": "G. gains 1 stack for each enemy unit he kills. Champions, towers, large creeps (cannon and super minions, large and epic monsters) give 3.\nEach stack permanently grants +0.5 AD, +2 max HP and +0.1 move speed.\nAt 50, 100, 150 and 200 stacks, G. chooses one ability to empower: click UP above it, or press Alt/Ctrl + its key. Each empowered version changes only the values listed under it, and some abilities also gain extra bonuses from stacks.\nStacks now: {counter('g_stacks')}.",
+    "short_description": "Kills grant permanent AD, HP and move speed. Empower an ability at 50/100/150/200 stacks. G. deals 40% less damage from all sources, including attacks and items; his ability damage tooltips include this reduction.\nStacks: {counter('g_stacks')} (+{0.5 * counter('g_stacks')} AD, +{2.0 * counter('g_stacks')} max HP, +{0.1 * counter('g_stacks')} move speed).",
+    "description": "Gain 1 stack per kill, or 3 for champions, towers, large/epic monsters and cannon/super minions. Each grants +0.5 AD, +2 max HP and +0.1 move speed. At 50/100/150/200 stacks, choose an ability with its UP button or Alt/Ctrl + its key.\nG. deals 60% of normal damage at every level, including basic attacks, on-hit effects, items and runes. His ability tooltips already include this reduction; shields and other buffs are unchanged.\nStacks now: {counter('g_stacks')}.",
     "triggers": [
       {
         "on": "cast",
@@ -126,8 +128,8 @@
   "abilities": {
     "q": {
       "name": "Basic Design",
-      "short_description": "G. strikes the target, dealing {([140, 160, 180, 200, 220][rank - 1] + 2.0 * ad + 0.15 * bonus_hp + 0.5 * ap) if counter('emp_q') > 0 else ([40, 50, 60, 70, 80][rank - 1] + 1.4 * ad + 0.1 * bonus_hp + 0.2 * ap)} (AD, bonus HP, AP) physical damage and slowing it. This resets his basic attack timer, can crit and works on towers.\nEmpowered: G. dashes to the target from further away and also knocks it up.",
-      "description": "G. strikes the target for 40/50/60/70/80 (+140% AD, +10% bonus HP, +20% AP) physical damage and slows it by 20% for 1s. An ability, not an empowered attack: it applies on-hit effects, resets his basic attack timer, can crit and works on towers. Range 310, center to center (a little more than his basic attack reaches).\nEmpowered: cooldown 13/11/9/7/5s, 140/160/180/200/220 (+200% AD, +15% bonus HP, +50% AP) physical damage, range 375 and G. dashes to the target, 20% slow for 1s plus a 0.5s knockup.",
+      "short_description": "After a 0.2s wind-up, G. always dashes to the target, even at point blank, for {0.6 * (([140, 160, 180, 200, 220][rank - 1] + 2.0 * ad + 0.15 * bonus_hp + 0.5 * ap) if counter('emp_q') > 0 else ([40, 50, 60, 70, 80][rank - 1] + 1.4 * ad + 0.1 * bonus_hp + 0.2 * ap))} physical damage and a slow. Resets attacks, applies on-hits, can crit and hits towers.\nEmpowered: longer range, more damage and a knockup.",
+      "description": "After 0.2s, dash at 1800 speed (at least 45 units), then strike and follow through. Deal 24/30/36/42/48 (+84% AD, +6% bonus HP, +12% AP) physical damage and slow by 20% for 1s. Applies on-hits, resets basic attacks, can crit and hits towers. Range 310 center to center.\nEmpowered: cooldown 13/11/9/7/5s, range 375, damage 84/96/108/120/132 (+120% AD, +9% bonus HP, +30% AP), plus a 0.5s knockup.",
       "cost": [
         80,
         65,
@@ -140,56 +142,23 @@
       "structures": true,
       "cancels_attacks": true,
       "cast_on_release": true,
-      "range": "375.0 if counter('emp_q') > 0 else stat('attack_range') + 185.0",
-      "cast_time": 0,
+      "range": "375.0 if counter('emp_q') > 0 else 310.0",
+      "cast_time": 0.2,
       "effects": [
         {
-          "type": "repeat",
-          "count": 1,
-          "if": "counter('emp_q') > 0 and dist > stat('attack_range') + 150.0",
-          "effects": [
+          "type": "dash",
+          "to": "target",
+          "min_distance": 45,
+          "speed": 1800,
+          "on_end": [
             {
-              "type": "dash",
-              "to": "target",
-              "speed": 1500,
-              "on_end": [
-                {
-                  "type": "damage",
-                  "amount": "[140, 160, 180, 200, 220][rank - 1] + 2.0 * ad + 0.15 * bonus_hp + 0.5 * ap",
-                  "damage_type": "physical",
-                  "can_crit": true,
-                  "onhit": true,
-                  "vfx": "slash2_c2+sparks+embers+debris",
-                  "color": "#e0302a"
-                },
-                {
-                  "type": "fire_event",
-                  "event": "attack"
-                },
-                {
-                  "type": "attack_reset"
-                },
-                {
-                  "type": "slow",
-                  "amount": 0.2,
-                  "duration": 1
-                },
-                {
-                  "type": "knockup",
-                  "duration": 0.5
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "repeat",
-          "count": 1,
-          "if": "counter('emp_q') > 0 and dist <= stat('attack_range') + 150.0",
-          "effects": [
+              "type": "animation",
+              "action": "cast_q_recast",
+              "windup": 0
+            },
             {
               "type": "damage",
-              "amount": "[140, 160, 180, 200, 220][rank - 1] + 2.0 * ad + 0.15 * bonus_hp + 0.5 * ap",
+              "amount": "([140, 160, 180, 200, 220][rank - 1] + 2.0 * ad + 0.15 * bonus_hp + 0.5 * ap) if counter('emp_q') > 0 else ([40, 50, 60, 70, 80][rank - 1] + 1.4 * ad + 0.1 * bonus_hp + 0.2 * ap)",
               "damage_type": "physical",
               "can_crit": true,
               "onhit": true,
@@ -210,35 +179,8 @@
             },
             {
               "type": "knockup",
+              "if": "counter('emp_q') > 0",
               "duration": 0.5
-            }
-          ]
-        },
-        {
-          "type": "repeat",
-          "count": 1,
-          "if": "not (counter('emp_q') > 0)",
-          "effects": [
-            {
-              "type": "damage",
-              "amount": "[40, 50, 60, 70, 80][rank - 1] + 1.4 * ad + 0.1 * bonus_hp + 0.2 * ap",
-              "damage_type": "physical",
-              "can_crit": true,
-              "onhit": true,
-              "vfx": "slash2_c2+sparks",
-              "color": "#e0302a"
-            },
-            {
-              "type": "fire_event",
-              "event": "attack"
-            },
-            {
-              "type": "attack_reset"
-            },
-            {
-              "type": "slow",
-              "amount": 0.2,
-              "duration": 1
             }
           ]
         }
@@ -246,8 +188,8 @@
     },
     "w": {
       "name": "Mistakes",
-      "short_description": "G. shields himself for {[50, 75, 100, 125, 150][rank - 1] + 0.05 * bonus_hp + 2.0 * ap + (counter('g_stacks') if counter('emp_w') > 0 else 0.0)} and dashes a short distance, dealing {1.1 * ad} (AD) physical damage around him. He then gains {100.0 * ([0.2, 0.3, 0.4, 0.5, 0.6][rank - 1] + 0.05 * ap / 100.0 + (0.002 * counter('g_stacks') if counter('emp_w') > 0 else 0.0))}% move speed and {100.0 * ([0.4, 0.5, 0.6, 0.7, 0.8][rank - 1] + 0.2 * ap / 100.0 + (0.006 if counter('emp_w') > 0 else 0.003) * counter('g_stacks'))}% attack speed for his next 5 attacks.\nEmpowered: the attack speed has no attack limit, and the buffs grow with his stacks.",
-      "description": "1. Shield: G. instantly gains a shield of 50/75/100/125/150 (+5% bonus HP, +200% AP).\n2. Dash: up to 450 units in the target direction at 150% of his move speed, spinning his axe; it can't cross walls. Enemies within 200 of him during the dash take 110% AD physical damage once.\n3. Buff: when the dash ends, +20/30/40/50/60% move speed (+5% per 100 AP) and +40/50/60/70/80% attack speed (+20% per 100 AP, +0.3% per stack).\nThe shield and move speed last 4/4.5/5/5.5/6s. The attack speed ends after 5 attacks or 10s.\nEmpowered: cooldown 20/18/16/14/12s, move speed also +0.2% per stack, attack speed +0.6% per stack and no attack limit (full 10s), shield also +1 per stack.",
+      "short_description": "Shield for {[50, 75, 100, 125, 150][rank - 1] + 0.05 * bonus_hp + 2.0 * ap + (counter('g_stacks') if counter('emp_w') > 0 else 0.0)}, then dash for {0.66 * ad} physical damage around G. Gain move speed and attack speed for the next 5 attacks.\nEmpowered: attack speed lasts 10s without an attack limit, and the buffs grow with stacks.",
+      "description": "Shield for 50/75/100/125/150 (+5% bonus HP, +200% AP), then dash 450 units at max(1000, 250% move speed). Enemies within 200 take 66% AD physical damage once.\nAfterward gain +20/30/40/50/60% move speed (+5% per 100 AP) and +40/50/60/70/80% attack speed (+20% per 100 AP, +0.3% per stack). Shield and move speed last 4/4.5/5/5.5/6s; attack speed lasts 5 attacks or 10s.\nEmpowered: cooldown 20/18/16/14/12s; move speed also +0.2% per stack, attack speed +0.6% per stack for the full 10s, shield also +1 per stack.",
       "cost": [
         50,
         45,
@@ -279,7 +221,7 @@
           "type": "dash",
           "to": "direction",
           "distance": 450,
-          "speed": "1.5 * ms",
+          "speed": "max(1000.0, 2.5 * ms)",
           "hit_radius": 200,
           "on_hit": [
             {
@@ -323,8 +265,8 @@
     },
     "e": {
       "name": "Leading You To",
-      "short_description": "G. throws his axe, dealing {[50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0)} (AD, bonus HP, AP) magic damage to enemies it passes through. The first champion hit takes the damage twice and is pulled toward him.\nEmpowered: longer range, and a hit refunds half of the cooldown.",
-      "description": "After 0.6s, G. throws his axe in a line (range 750, width 120). It passes through minions and hits each one once for 50/75/100/125/150 (+60% AD, +4% bonus HP, +40% AP) magic damage. It stops at the first champion, so it can hit only one, and then flies back to him.\nIf it hits a champion: that champion takes the damage twice, on-hit effects apply twice, and it is pulled 200 units toward G. G. can move again immediately.\nIf it misses (no champion hit): G. can't move for 0.4s.\nEmpowered: range 1250, 50/75/100/125/150 (+60% AD, +4% bonus HP, +80% AP, +2 per stack) magic damage (still twice to champions), and a hit refunds half of the cooldown.",
+      "short_description": "Throw an axe for {0.6 * ([50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0))} magic damage. The first champion hit takes it twice and is pulled toward G.\nEmpowered: longer range; a hit refunds half the cooldown.",
+      "description": "After 0.6s, throw an axe (range 750, width 120). It passes through minions for 30/45/60/75/90 (+36% AD, +2.4% bonus HP, +24% AP) magic damage. It stops at the first champion, dealing that damage twice, applying on-hits twice and pulling them 200 units toward G., then returns.\nA champion hit lets G. move immediately; a miss roots him for 0.4s.\nEmpowered: range 1250; damage 30/45/60/75/90 (+36% AD, +2.4% bonus HP, +48% AP, +1.2 per stack), still twice to champions. A hit refunds half the cooldown.",
       "cost": [
         40,
         50,
@@ -441,8 +383,8 @@
     },
     "r": {
       "name": "The End of the Rope",
-      "short_description": "G. gains {100.0 * (([0.4, 0.6, 0.8][rank - 1] + 0.01 * floor(counter('g_stacks') / 5.0)) if counter('emp_r') > 0 else [0.2, 0.3, 0.4][rank - 1])}% move speed and spins for 4 seconds, dealing {[50, 75, 100][rank - 1] + (0.6 if counter('emp_r') > 0 else 0.4) * ad + 0.02 * bonus_hp + (0.75 if counter('emp_r') > 0 else 0.5) * ap + (2.0 if counter('emp_r') > 0 else 1.0) * counter('g_stacks')} (AD, bonus HP, AP) physical damage twice per second to nearby enemies. Stuns do not stop him.\nEmpowered: he first pulls nearby enemies toward him, and a takedown during the spin resets the cooldown.",
-      "description": "Channel 0.8s (G. can move and already has the bonus move speed), then G. spins for 4s: enemies within 400 take 50/75/100 (+40% AD, +2% bonus HP, +50% AP, +1 per stack) physical damage twice per second. +20/30/40% move speed until the spin ends.\nStuns, roots, silences, taunts, knockbacks and pulls don't stop R (slows still apply). Recast to end the spin early. He can cast W while spinning; casting Q or E ends the spin.\nEmpowered: when the channel ends, enemies within 400 are pulled 200 units toward him first. Move speed +40/60/80% (+1% per 5 stacks). 50/75/100 (+60% AD, +2% bonus HP, +75% AP, +2 per stack) physical damage per spin. A takedown while R is active resets its cooldown.",
+      "short_description": "Gain {100.0 * (([0.4, 0.6, 0.8][rank - 1] + 0.01 * floor(counter('g_stacks') / 5.0)) if counter('emp_r') > 0 else [0.2, 0.3, 0.4][rank - 1])}% move speed and spin for 4s, dealing {0.6 * ([50, 75, 100][rank - 1] + (0.6 if counter('emp_r') > 0 else 0.4) * ad + 0.02 * bonus_hp + (0.75 if counter('emp_r') > 0 else 0.5) * ap + (2.0 if counter('emp_r') > 0 else 1.0) * counter('g_stacks'))} physical damage twice per second nearby. Stuns do not stop G.\nEmpowered: pull enemies first; a takedown resets R.",
+      "description": "Channel 0.8s while moving, then spin for 4s. Enemies within 400 take 30/45/60 (+24% AD, +1.2% bonus HP, +30% AP, +0.6 per stack) physical damage twice per second. Gain +20/30/40% move speed until the spin ends.\nStuns, roots, silences, taunts, knockbacks and pulls do not stop R; slows still apply. Recast to stop. W works during R; Q or E ends it.\nEmpowered: pull enemies within 400 by 200 units first. Gain +40/60/80% move speed (+1% per 5 stacks). Damage per tick is 30/45/60 (+36% AD, +1.2% bonus HP, +45% AP, +1.2 per stack). A takedown during R resets its cooldown.",
       "cost": 100,
       "cooldown": [
         100,

@@ -258,6 +258,20 @@ func sees(u: Unit, team: int) -> bool:
 	return team > 1 or vis[team].has(u.net_id)
 
 
+## Death callbacks run after `dead` is set, and `vis` keeps previously seen corpses.
+## Recollect moving vision sources so this tests sight at the instant of death.
+func witnesses_death(u: Unit, team: int) -> bool:
+	if not enabled or team > 1:
+		return true
+	_collect(team)
+	var flags := u._compute_flags()
+	if flags & (Unit.F_REVEAL0 << team):
+		return true
+	if flags & Unit.F_STEALTH and not _revealed(u, team):
+		return false
+	return _sees(sources[team], u.global_position, u.radius, map.brush_at(u.global_position))
+
+
 ## Whether a point is inside `team`'s vision (projectiles, zones, effects).
 func point_visible(p: Vector2, team: int) -> bool:
 	if not enabled or team > 1:

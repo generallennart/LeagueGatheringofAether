@@ -211,7 +211,7 @@ class HkLayer extends Node2D:
 						rng.randf_range(40, 90), rng.randf_range(0.6, 1.0), rng.randf_range(2.0, 3.6), CRIMSON.lightened(0.25), {"home": int(d.get("u", 0)), "follow": true})
 			"q_charge":
 				anims.append({"k": "q_charge", "u": int(d.get("u", 0)), "t": 0.0, "dur": float(d.get("dur", 1.0)), "r": float(d.get("r", 280.0)),
-					"inner": float(d.get("inner", 140.0)), "p": p, "acc": 0.0})
+					"inner": float(d.get("inner", 140.0)), "p": p, "dir": dir, "acc": 0.0})
 			"q_sweep":
 				anims.append({"k": "q_sweep", "p": p, "dir": dir, "t": 0.0, "dur": 0.6, "r": float(d.get("r", 280.0)),
 					"inner": float(d.get("inner", 140.0)), "acc": 0.0, "u": int(d.get("c", 0))})
@@ -549,7 +549,7 @@ class HkLayer extends Node2D:
 					if u == null or u.dead:
 						continue
 					var c := u.global_position
-					var dir := Vector2.from_angle(u.face_angle)
+					var dir: Vector2 = a.dir
 					var f := clampf(float(a.t) / float(a.dur), 0.0, 1.0)
 					var r := float(a.r)
 					var ri := float(a.inner)

@@ -105,9 +105,14 @@
     "q": {
       "name": "Curse",
       "short_description": "Lilly places an X on the ground. Enemies it touches take {[60, 90, 120, 150, 180][rank - 1] + 0.45 * ap} magic damage over time, are slowed and are marked. Enemies in the center are also stunned.",
-      "description": "Lilly places an X on the ground. Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.\nEnemies in the center of the X are also stunned for 1s and take 25% more damage.",
+      "description": "After 0.15s an X warns enemies; it activates 0.45s later (0.6s total). Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.\nEnemies in the center are stunned for 1s and take 25% more damage.",
       "cost": [45, 50, 55, 60, 65], "cooldown": [6, 5.5, 5, 4.5, 4],
-      "targeting": "point", "range": 850, "cast_time": 0.25,
+      "targeting": "point", "range": 850, "cast_time": 0.6,
+      "start_effects": [
+        {"type": "delay", "time": 0.15, "effects": [
+          {"type": "lilly_vfx", "fx": "x_warn", "at": "pos", "len": 300, "w": 120, "r": 90, "rot": 45, "dur": 0.45, "color": "#b77bff"}
+        ]}
+      ],
       "effects": [
         {"type": "lilly_vfx", "fx": "x", "at": "pos", "len": 300, "w": 120, "r": 90, "rot": 45, "color": "#b77bff"},
         {"type": "area", "radius": 90, "show": false, "effects": [

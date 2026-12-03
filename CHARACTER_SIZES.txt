@@ -1,3 +1,50 @@
+UPDATE 3 Dec 2026: asset optimization
+====================================
+The limit is strictly less than 15,000,000 bytes, not 15 MiB. All files in each
+character folder were counted, including sounds and any .import sidecars. No
+.import sidecars were present at measurement time, so excluding them gives the
+same totals:
+
+  ava            5,019,895     clorinde      11,050,930
+  darkrai          752,498     ember              4,867
+  g              5,159,821     gizmo              4,463
+  hackan         6,753,247     honk_lord          7,071
+  leg            4,267,035     lilly            105,570
+  maul           7,664,673     mender             4,747
+  null           3,968,641     prism_gauge        2,402
+  shadowsniper   6,143,078     sion               5,604
+  sir_bonk       3,034,222     sniff         10,995,676
+  wynn              12,413     zeri               4,044
+
+The five oversized characters retain their animation frames, directions and
+forms. Each body frame was resized independently to half its former dimensions,
+then encoded as quality-80 WebP with alpha quantized to 32 levels. Their sprite
+scale is doubled and top is halved; world-space offsets are unchanged. Ava's
+summon sheets remain full-size. Darkrai's placeholder was redrawn for stronger
+contrast; its frame geometry is unchanged.
+G's metadata was updated to scale 2.9 and top 53 for its halved frame sizes.
+Hackan keeps his original frame dimensions and uses quality-80 WebP and 32
+alpha levels. Maul's regenerated sheets use quality-88 WebP and 32 alpha levels.
+Her hair was removed, shoulder armor narrowed and plate skirt flared; sprite
+scale is 1.4875, 15% smaller than the original 1.75.
+
+To reproduce from the ORIGINAL full-resolution sheets and original sprite
+metadata, run `python tools\optimize_character_sprites.py` with Pillow installed,
+then halve the sprite clip frame_width and frame_height, double sprite scale and
+halve top (and any explicit anchors); do not change offsets or timings. The tool
+preflights original dimensions and does not edit JSON. Existing Blender packers
+produce the larger originals, so rerunning them requires this optimization and
+metadata adjustment again. Keep the original sources; do not optimize already
+optimized sheets. Regenerate Darkrai with
+`python tools\darkrai_sprites\make_sprites.py`.
+Hackan's packer applies the same compression to new renders. Maul's packer
+reads the existing sprite metadata and does not rewrite character.json. Render
+all Maul animations plus the portrait with `tools\maul_sprites\maul_blender.py`,
+then run `python tools\maul_sprites\pack.py <render-directory>`. The checked-in
+Maul sprites were rendered with MAUL_SAMPLES=4; the portrait used 8 samples.
+
+The following is the original pre-optimization investigation:
+
 CHARACTER FILE SIZES - which characters are over the 15 MB multiplayer limit, and ideas to fix them
 =====================================================================================================
 (written 2 Dec 2026 - nothing has been changed yet; pick ideas and I'll do them)

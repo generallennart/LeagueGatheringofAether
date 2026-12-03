@@ -60,6 +60,9 @@ func _ready() -> void:
 	if Game.cmdline.get("selftest") == "feedback":
 		await _test_feedback()
 		return
+	if Game.cmdline.get("selftest") == "playtest_fixes":
+		await _test_playtest_fixes()
+		return
 	for e in world.entities.values():
 		if e is Dummy:
 			world.despawn(e)
@@ -133,6 +136,157 @@ func _ready() -> void:
 		dummy.statuses.clear()
 	print("[selftest] done")
 	get_tree().quit()
+
+
+func _test_playtest_fixes() -> void:
+	var ok := _check(Game.content_errors.is_empty(), "all champion content loads")
+	for id in Game.character_packs:
+		var bytes := 0
+		for data in Game.character_packs[id].files.values():
+			bytes += data.size()
+		ok = _check(bytes < 15000000, "%s multiplayer character pack is below 15 MB (%d bytes)" % [id, bytes]) and ok
+	for u in world.units.duplicate():
+		if u is Dummy:
+			world.despawn(u)
+	var center := Vector2(1440, 900)
+	var g: Champion = world.spawn("champion", {"peer": 8001, "team": 0, "character": "g", "pos": center})
+	var foe: Dummy = world.spawn("dummy", {"pos": center + Vector2(20, 0), "hp": 1000000.0})
+	g.rune_state = null
+	g.max_ranks()
+	for empowered_q in [false, true]:
+		g.teleport(center)
+		foe.teleport(center + Vector2(20, 0))
+		g.counters.emp_q = 1.0 if empowered_q else 0.0
+		g.cooldowns.q = 0.0
+		g.mana = g.stats.max_mana
+		g.clear_windup()
+		g.recovery_lock = 0.0
+		var before := foe.total_taken
+		ok = _check(g.cast("q", foe.global_position, foe.net_id, false), "G close Q casts (empowered=%s)" % empowered_q) and ok
+		ok = _check(foe.total_taken == before and g.casting != null, "G Q waits before dealing damage") and ok
+		await _frames(18)
+		ok = _check(g.global_position.distance_to(center) >= 44.0, "G Q lunges even at point blank") and ok
+		ok = _check(foe.total_taken > before and g.anim_variant == Unit.ACT_RECAST, "G Q lands and plays follow-through") and ok
+		await _frames(30)
+	g.counters.clear()
+	g.recompute_stats()
+	for ad in [50.0, 500.0]:
+		g.stats.attack_damage = ad
+		var before := foe.total_taken
+		foe.take_damage(ad, g, "true", {"attack": true})
+		ok = _check(is_equal_approx(foe.total_taken - before, ad * 0.6), "G damage penalty applies at AD %.0f" % ad) and ok
+	g.cooldowns.w = 0.0
+	g.mana = g.stats.max_mana
+	g.teleport(center)
+	ok = _check(g.cast("w", center + Vector2(450, 0), 0, false), "G W casts") and ok
+	ok = _check(g.forced != null and g.forced.vel.length() >= 999.0, "G base W dash is faster") and ok
+	await _frames(36)
+	world.champions.erase(8001)
+	world.despawn(g)
+
+	var lilly: Champion = world.spawn("champion", {"peer": 8002, "team": 0, "character": "lilly", "pos": center})
+	lilly.rune_state = null
+	lilly.max_ranks()
+	foe.teleport(center + Vector2(400, 0))
+	foe.home = foe.global_position
+	var before := foe.total_taken
+	ok = _check(lilly.cast("q", foe.global_position, 0, false), "Lilly Q casts") and ok
+	await _frames(15)
+	ok = _check(foe.total_taken == before and not foe.has_status("stun"), "Lilly X does not hit during warning") and ok
+	var warning := false
+	for node in world.fx_layer.get_children():
+		if node is LillyFx and node.k == "x_warn":
+			warning = true
+	ok = _check(warning, "Lilly X is visible before damage") and ok
+	await _frames(30)
+	ok = _check(foe.has_status("stun") and foe.has_status("dot"), "Lilly Q applies its effects after the delay") and ok
+	await _frames(30)
+	ok = _check(foe.total_taken > before, "Lilly Q damage follows its warning") and ok
+	ok = _check(lilly.base_ability("q").indicator.shape == "cross", "Lilly preview uses the X footprint") and ok
+	world.champions.erase(8002)
+	world.despawn(lilly)
+	foe.cleanse()
+
+	var hackan: Champion = world.spawn("champion", {"peer": 8003, "team": 0, "character": "hackan", "pos": center})
+	hackan.rune_state = null
+	hackan.max_ranks()
+	foe.teleport(center + Vector2(500, 0))
+	foe.home = foe.global_position
+	var weak: Dummy = world.spawn("dummy", {"pos": center + Vector2(230, 0), "hp": 1000000.0})
+	var behind: Dummy = world.spawn("dummy", {"pos": center - Vector2(500, 0), "hp": 1000000.0})
+	before = foe.total_taken
+	hackan.face(center - Vector2(100, 0))
+	ok = _check(hackan.cast("q", foe.global_position, 0, false), "Hackan Q casts toward clicked point") and ok
+	hackan.face(center - Vector2(100, 0))
+	await _frames(85)
+	ok = _check(foe.total_taken - before > 60.0, "Hackan Q still hits clicked sweet spot at 500 after turning away") and ok
+	ok = _check(is_equal_approx(weak.total_taken, 60.0), "Hackan Q weak region also doubles, excluding bonus attacks at 230") and ok
+	ok = _check(behind.total_taken == 0.0, "Hackan Q does not hit behind the clicked direction") and ok
+	world.despawn(weak)
+	world.despawn(behind)
+	world.champions.erase(8003)
+	world.despawn(hackan)
+
+	var maul: Champion = world.spawn("champion", {"peer": 8005, "team": 0, "character": "maul", "pos": center + Vector2(0, 1000)})
+	maul.rune_state = null
+	maul.max_ranks()
+	for slot in ["q", "w", "e"]:
+		var sound: String = {"q": "maul_swing", "w": "maul_stance", "e": "maul_leap"}[slot]
+		ok = _check(maul.cast(slot, maul.global_position + Vector2(200, 0), 0, false), "Maul %s casts without a victim" % slot) and ok
+		await _frames(20 if slot == "q" else 1)
+		var audible := false
+		for node in world.fx_layer.get_children():
+			if node is AudioStreamPlayer2D and node.stream == Sfx.stream(sound):
+				audible = true
+		ok = _check(audible, "Maul %s emits ability audio on a miss" % slot) and ok
+		await _frames(90)
+	foe.teleport(maul.global_position + Vector2(100, 0))
+	foe.home = foe.global_position
+	ok = _check(maul.cast("r", foe.global_position, foe.net_id, false), "Maul R starts its targeted lunge") and ok
+	foe.teleport(center + Vector2(1000, 0))
+	foe.home = foe.global_position
+	await _frames(1)
+	var grab_audio := false
+	for node in world.fx_layer.get_children():
+		if node is AudioStreamPlayer2D and node.stream == Sfx.stream("maul_grab"):
+			grab_audio = true
+	ok = _check(grab_audio, "Maul R emits cast audio even when its victim escapes") and ok
+	await _frames(90)
+	world.champions.erase(8005)
+	world.despawn(maul)
+
+	var caster: Champion = world.spawn("champion", {"peer": 8004, "team": 0, "character": "ember", "pos": center})
+	caster.rune_state = null
+	caster.max_ranks()
+	caster.casting = {"ab": caster.base_ability("q"), "ctx": {}, "time": 1.0}
+	caster.begin_windup(Unit.ANIM_ATTACK, 1.0, Vector2.RIGHT, Vector2.ZERO)
+	caster.add_status({"type": "sleep", "time": 2.0}, foe)
+	ok = _check(caster.casting == null and not caster.attack_starting and not caster.can_move() and not caster.can_cast(true) and not caster.can_attack(),
+		"sleep interrupts an existing cast and windup and blocks all actions") and ok
+	var minion := Minion.new()
+	minion.team = 1
+	minion.world = world
+	caster.take_damage(5.0, minion, "true", {"attack": true})
+	ok = _check(caster.has_status("sleep"), "minion damage does not wake sleep") and ok
+	caster.take_damage(5.0, foe, "true", {"dot": true})
+	ok = _check(caster.has_status("sleep"), "damage over time does not wake sleep") and ok
+	caster.take_damage(5.0, foe, "true", {"ability": "q"})
+	ok = _check(not caster.has_status("sleep"), "a direct non-minion hit still wakes sleep") and ok
+	minion.free()
+	world.champions.erase(8004)
+	world.despawn(caster)
+
+	var preview: Dictionary = Game.characters.shadowsniper.abilities.w.indicator
+	ok = _check(preview.get("shape") == "cone" and preview.get("back") == 300 and preview.get("inner") == 230,
+		"Shadowsniper W preview is the shifted annular crescent, not the backdash") and ok
+	var overlay := ShadowFx.overlay(world)
+	for i in 200:
+		overlay._drop(center, Vector2.UP, 3.0, false, center.y)
+		overlay.add_splat(center, 5.0)
+	ok = _check(overlay.drops.size() <= 120 and overlay.splats.size() <= 64, "bleed visuals remain budgeted under bursts") and ok
+	world.despawn(foe)
+	print("[playtest_fixes] ", "PASS" if ok else "FAIL")
+	get_tree().quit(0 if ok else 1)
 
 
 func _test_colorblind() -> void:

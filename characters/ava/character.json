@@ -5,45 +5,45 @@
   "color": "#6b2fa0",
   "sprite": {
     "directions": 8,
-    "scale": 1.15,
+    "scale": 2.3,
     "offset": [0, 30],
-    "top": 102,
+    "top": 51,
     "filter": "linear",
     "blend": 0.12,
     "animations": {
-      "idle": {"sheet": "sprites/idle.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 10},
-      "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 10},
-      "walk": {"sheet": "sprites/walk.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 16, "speed": 190},
-      "run": {"sheet": "sprites/run.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 22, "speed": 360},
+      "idle": {"sheet": "sprites/idle.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 10},
+      "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 10},
+      "walk": {"sheet": "sprites/walk.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 16, "speed": 190},
+      "run": {"sheet": "sprites/run.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 22, "speed": 360},
       "attack": [
-        {"sheet": "sprites/attack.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 22, "hit": 7},
-        {"sheet": "sprites/attack2.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 22, "hit": 7}
+        {"sheet": "sprites/attack.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 22, "hit": 7},
+        {"sheet": "sprites/attack2.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 22, "hit": 7}
       ],
-      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 20, "hit": 10},
-      "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 254, "frame_height": 256, "frames": 13, "fps": 30},
-      "guard": {"sheet": "sprites/guard.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 10},
-      "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 24, "hit": 6},
-      "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 20, "hit": 11},
-      "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 28},
-      "stun": {"sheet": "sprites/stun.webp", "frame_width": 254, "frame_height": 256, "frames": 12, "fps": 18, "loop_from": 5, "loop_fps": 9},
-      "recall": {"sheet": "sprites/recall.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 14, "loop_from": 5, "loop_fps": 7},
-      "spawn": {"sheet": "sprites/spawn.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 16},
-      "death": {"sheet": "sprites/death.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 14}
+      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 20, "hit": 10},
+      "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 127, "frame_height": 128, "frames": 13, "fps": 30},
+      "guard": {"sheet": "sprites/guard.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 10},
+      "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 24, "hit": 6},
+      "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 20, "hit": 11},
+      "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 28},
+      "stun": {"sheet": "sprites/stun.webp", "frame_width": 127, "frame_height": 128, "frames": 12, "fps": 18, "loop_from": 5, "loop_fps": 9},
+      "recall": {"sheet": "sprites/recall.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 14, "loop_from": 5, "loop_fps": 7},
+      "spawn": {"sheet": "sprites/spawn.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 16},
+      "death": {"sheet": "sprites/death.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 14}
     },
     "forms": {
       "block": {
-        "idle": {"sheet": "sprites/guard.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 10},
-        "walk": {"sheet": "sprites/guard_walk.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 14, "speed": 120},
-        "run": {"sheet": "sprites/guard_walk.webp", "frame_width": 254, "frame_height": 256, "frames": 15, "fps": 14, "speed": 120}
+        "idle": {"sheet": "sprites/guard.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 10},
+        "walk": {"sheet": "sprites/guard_walk.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 14, "speed": 120},
+        "run": {"sheet": "sprites/guard_walk.webp", "frame_width": 127, "frame_height": 128, "frames": 15, "fps": 14, "speed": 120}
       },
       "weapon": {
-        "idle": {"sheet": "sprites/w_idle.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 12},
-        "guard": {"sheet": "sprites/w_idle.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 12},
-        "fidget": {"sheet": "sprites/w_idle.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 12},
-        "walk": {"sheet": "sprites/w_run.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 24, "speed": 520},
-        "run": {"sheet": "sprites/w_run.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 24, "speed": 520},
-        "attack": {"sheet": "sprites/w_attack.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 22, "hit": 6},
-        "cast_w": {"sheet": "sprites/w_cast_w.webp", "frame_width": 256, "frame_height": 256, "frames": 15, "fps": 25}
+        "idle": {"sheet": "sprites/w_idle.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 12},
+        "guard": {"sheet": "sprites/w_idle.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 12},
+        "fidget": {"sheet": "sprites/w_idle.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 12},
+        "walk": {"sheet": "sprites/w_run.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 24, "speed": 520},
+        "run": {"sheet": "sprites/w_run.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 24, "speed": 520},
+        "attack": {"sheet": "sprites/w_attack.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 22, "hit": 6},
+        "cast_w": {"sheet": "sprites/w_cast_w.webp", "frame_width": 128, "frame_height": 128, "frames": 15, "fps": 25}
       }
     }
   },
@@ -83,7 +83,7 @@
     "attack_damage": 60,
     "ability_power": 0,
     "attack_speed": 0.58,
-    "attack_range": 150,
+    "attack_range": 135,
     "armor": 24,
     "magic_resist": 28,
     "move_speed": 350,

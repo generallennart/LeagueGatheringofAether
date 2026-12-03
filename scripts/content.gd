@@ -603,30 +603,51 @@ static func _has_rank_values(v) -> bool:
 static func _indicator(list) -> Dictionary:
 	if not (list is Array):
 		return {}
+	# A cross's central sweet spot is a separate effect, not the spell's full footprint.
+	for e in list:
+		if e is Dictionary and e.get("type") == "area" and e.get("shape") == "cross":
+			return {"shape": "cross", "length": e.get("arm_length", 300.0), "width": e.get("arm_width", 120.0),
+				"rotation": e.get("rotation", 45.0), "arms": e.get("arms", 4), "taper": e.get("taper", true),
+				"radius": 0.0, "center_radius": _find_radius(list)}
 	for e in list:
 		if not (e is Dictionary):
 			continue
 		match str(e.get("type", "")):
 			"projectile":
-				var count := int(_n(e.get("count"), 1.0))
-				return {"shape": "line", "width": _n(e.get("hit_radius", e.get("radius")), 12.0) * 2.0, "count": count,
-					"spread": _n(e.get("spread"), 0.0 if count == 1 else 30.0)}
+				var count = e.get("count", 1)
+				return {"shape": "line", "half_width": e.get("hit_radius", e.get("radius", 12.0)), "count": count,
+					"spread": e.get("spread", 0.0 if count is int and count == 1 else 30.0)}
 			"beam":
-				return {"shape": "line", "width": _n(e.get("width"), 70.0), "count": 1, "spread": 0.0}
+				return {"shape": "line", "width": e.get("width", 70.0), "count": 1, "spread": 0.0}
 			"dash":
 				return {"shape": "dash", "length": e.get("distance", 350.0), "radius": _find_radius(e.get("on_end")),
+					"hit_radius": e.get("hit_radius", 0.0),
 					"full": str(e.get("to", "aim")) == "direction"}
 			"area":
-				var r := _n(e.get("radius"), 150.0) + _n(e.get("scatter"), 0.0)
+				var r = e.get("radius", 150.0)
 				if _n(e.get("angle"), 360.0) < 359.0:
-					return {"shape": "cone", "radius": r, "angle": _n(e.get("angle"), 90.0), "inner": _n(e.get("inner_radius"), 0.0)}
-				return {"shape": "self" if str(e.get("at", "pos")) == "self" else "circle", "radius": r}
+					return {"shape": "cone", "radius": r, "angle": e.get("angle", 90.0),
+						"inner": e.get("inner_radius", 0.0), "at": e.get("at", "pos")}
+				return {"shape": "self" if str(e.get("at", "pos")) == "self" else "circle", "radius": r,
+					"offset": e.get("offset", 0.0), "scatter": e.get("scatter", 0.0)}
+			"grow_area":
+				return {"shape": "self" if str(e.get("from", "self")) == "self" else "circle",
+					"radius": e.get("radius", 300.0), "offset": e.get("offset", 0.0), "center_radius": e.get("center_radius", 0.0)}
 			"zone", "trap":
 				return {"shape": "circle", "radius": _n(e.get("radius"), 150.0)}
 			"teleport", "blink":
 				return {"shape": "circle", "radius": 30.0}
+			"ssk_shift":
+				var inner := _indicator(e.get("effects"))
+				if not inner.is_empty():
+					inner["back"] = e.get("back", 0.0)
+					return inner
 			"repeat", "delay":
 				var inner := _indicator(e.get("effects"))
+				if not inner.is_empty():
+					return inner
+			"rise":
+				var inner := _indicator(e.get("on_end"))
 				if not inner.is_empty():
 					return inner
 	return {}

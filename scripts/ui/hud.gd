@@ -1808,7 +1808,7 @@ const CAMP_COLORS := {"blue": Color(0.3, 0.55, 1.0), "red": Color(1.0, 0.4, 0.25
 	"baron": Color(0.7, 0.4, 1.0)}
 
 
-## Jungle camp icons: coloured while up, grey with the respawn countdown while down.
+## Public epic state and witnessed camp countdowns; unknown camps retain a neutral location marker.
 func _draw_minimap_camps(c: Control, sc: float) -> void:
 	var jg := world.jungle
 	for i in jg.camps.size():
@@ -1816,7 +1816,13 @@ func _draw_minimap_camps(c: Control, sc: float) -> void:
 		var p: Vector2 = cp.pos * sc
 		var epic: bool = cp.def.get("epic", false)
 		var r := 6.0 if epic else 4.0
-		var wait := jg.respawn_in(i)
+		var deadline := jg.known_deadline(i, world.local_team)
+		if deadline == -2.0:
+			c.draw_circle(p, r + 1.5, Color.BLACK)
+			c.draw_circle(p, r, Color(0.45, 0.45, 0.45))
+			c.draw_string(font, p + Vector2(-5, 3), "?", HORIZONTAL_ALIGNMENT_CENTER, 10, 9, Color.WHITE)
+			continue
+		var wait := maxf(deadline - world.time, 0.0) if deadline >= 0.0 else 0.0
 		var col: Color = CAMP_COLORS.get(cp.kind, Color(0.95, 0.82, 0.35))
 		if cp.kind == "dragon":
 			col = DRAKE_COLORS.get(jg.next_drake, col) if not jg.elder_time() else Color(0.8, 0.75, 1.0)
@@ -1910,7 +1916,7 @@ func _draw_scores(c: Scoreboard) -> void:
 	_draw_jungle_timers(c)
 
 
-## Jungle timers on the scoreboard (hold Tab): every camp's respawn; click one to ping its timer to your team.
+## Jungle timers on the scoreboard (hold Tab); known timers can be pinged to your team.
 func _draw_jungle_timers(c: Scoreboard) -> void:
 	var jg := world.jungle
 	if jg == null:
@@ -1922,16 +1928,17 @@ func _draw_jungle_timers(c: Scoreboard) -> void:
 	for i in jg.camps.size():
 		var cp: Dictionary = jg.camps[i]
 		var name := camp_name(i)
-		var wait := jg.respawn_in(i)
-		var up := wait <= 0.0
-		var txt := "up" if up else "spawns %s" % clock_text(world.time + wait)
+		var deadline := jg.known_deadline(i, world.local_team)
+		var unknown := deadline == -2.0
+		var up := deadline == -1.0 or (deadline >= 0.0 and deadline <= world.time)
+		var txt := "unknown" if unknown else ("up" if up else "spawns %s" % clock_text(deadline))
 		var col: Color = CAMP_COLORS.get(cp.kind, Color(0.95, 0.82, 0.35))
 		var r := Rect2(x - 4, y - 16, 246, 22)
 		c.draw_rect(r, Color(1, 1, 1, 0.04))
 		c.draw_string(font, Vector2(x, y), name, HORIZONTAL_ALIGNMENT_LEFT, 150, 14, col.lightened(0.2))
 		c.draw_string(font, Vector2(x + 150, y), txt, HORIZONTAL_ALIGNMENT_LEFT, 92, 14, Color(0.9, 0.9, 0.9) if not up else Color(0.6, 1.0, 0.6))
-		if wait > 0.0:
-			_score_boxes.append([r, "ping", ["timer", cp.pos, "%s spawns at %s" % [name, clock_text(world.time + wait)]]])
+		if not unknown and not up:
+			_score_boxes.append([r, "ping", ["timer", cp.pos, "%s spawns at %s" % [name, clock_text(deadline)]]])
 		elif up:
 			_score_boxes.append([r, "ping", ["timer", cp.pos, "%s is up" % name]])
 		y += 24.0

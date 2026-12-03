@@ -3,9 +3,9 @@
   python tools/maul_sprites/pack.py [render dir]
       (needs Pillow; default: %TEMP%/maul_render)
 
-Cells cropped to the smallest box symmetric around the cell center (the root stays centered), scaled by SHRINK
-(about the frame size of the other champions) and saved as lossy WebP into characters/maul/sprites/. Writes the "sprite" block into character.json, the portrait and
-the rock chunks of her particle effects (fx/rocks.png).
+Frames use the original centered crop and 0.8 packing scale inferred from the
+existing cell sizes. This leaves character.json untouched, including concurrent edits.
+The portrait is updated if a portrait render is present.
 """
 import glob
 import json
@@ -20,10 +20,8 @@ CHAR = os.path.join(HERE, "..", "..", "characters", "maul")
 OUT = os.path.join(CHAR, "sprites")
 DIRS = 8
 CELL = 384
-SCALE = 1.4          # on-screen scale of a full-resolution cell
-SHRINK = 0.8         # stored frames are this much smaller; character.json gets SCALE / SHRINK, so she looks the same
+SHRINK = 0.8
 QUALITY = int(os.environ.get("MAUL_WEBP_Q", "88"))
-ALPHA_Q = int(os.environ.get("MAUL_WEBP_AQ", "80"))
 # anim: extra keys for character.json (fps, hit frame, loops).
 ANIMS = {
     "idle": {"fps": 10}, "run": {"fps": 14, "speed": 340}, "attack": {"fps": 16, "hit": 5}, "attack2": {"fps": 16, "hit": 5},
@@ -31,68 +29,68 @@ ANIMS = {
     "cast_r": {"fps": 14, "hit": 4, "land": 9}, "death": {"fps": 12},
     "idle@jugg": {"fps": 10}, "run@jugg": {"fps": 12, "speed": 238},
 }
-LISTS = {"attack": ["attack", "attack2"]}
 
 
-def pack(anim):
+def original_half_extent(size):
+    candidates = [i for i in range(1, CELL // 2 + 1) if 2 * round(i * SHRINK) == size]
+    if len(candidates) != 1:
+        raise ValueError(f"{size}: original crop cannot be inferred uniquely")
+    return candidates[0]
+
+
+def pack(anim, spec):
     rows = []
     for d in range(DIRS):
         fs = sorted(glob.glob(os.path.join(SRC, "base", anim, "d%d_f*.png" % d)))
         if not fs:
             return None
         rows.append([Image.open(f).convert("RGBA") for f in fs])
-    c = CELL // 2
-    hx = hy = 1
-    for row in rows:
-        for im in row:
-            b = im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
-            if b:
-                hx = max(hx, c - b[0], b[2] - c)
-                hy = max(hy, c - b[1], b[3] - c)
-    w, h, n = 2 * round(hx * SHRINK), 2 * round(hy * SHRINK), len(rows[0])
+    w, h, n = spec["frame_width"], spec["frame_height"], spec["frames"]
+    if any(len(row) != n for row in rows):
+        raise ValueError(f"{anim}: render count does not match character metadata")
+    cx = CELL // 2
+    hx, hy = original_half_extent(w), original_half_extent(h)
+    crop = (cx - hx, cx - hy, cx + hx, cx + hy)
     sheet = Image.new("RGBA", (w * n, h * DIRS), (0, 0, 0, 0))
     for r, row in enumerate(rows):
         for i, im in enumerate(row):
-            sheet.paste(im.crop((c - hx, c - hy, c + hx, c + hy)).resize((w, h), Image.LANCZOS), (i * w, r * h))
-    b = rows[2][0].getchannel("A").point(lambda a: 255 if a > 100 else 0).getbbox()
-    top = round((c - b[1]) * SHRINK) if b else 0
+            if im.size != (CELL, CELL):
+                raise ValueError(f"{anim}: expected {CELL}x{CELL} renders, got {im.size}")
+            # Values through 12 quantize to at most 8/255 in the output.
+            bounds = im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+            if bounds and (bounds[0] < crop[0] or bounds[1] < crop[1] or bounds[2] > crop[2] or bounds[3] > crop[3]):
+                raise ValueError(f"{anim}: original crop would clip frame {r}/{i}")
+            sheet.paste(im.crop(crop).resize((w, h), Image.LANCZOS), (i * w, r * h))
     os.makedirs(OUT, exist_ok=True)
     fname = anim.replace("@", "_") + ".webp"
     path = os.path.join(OUT, fname)
-    sheet.save(path, "WEBP", quality=QUALITY, alpha_quality=ALPHA_Q, method=6)
-    print("%-18s %dx%d x %d   top %d   (%d KB)" % (anim, w, h, n, top, os.path.getsize(path) // 1024))
-    spec = {"sheet": "sprites/" + fname, "frame_width": w, "frame_height": h, "frames": n}
-    spec.update(ANIMS[anim])
-    return spec, top
+    alpha = [round(round(i * 31 / 255) * 255 / 31) for i in range(256)]
+    sheet.putalpha(sheet.getchannel("A").point(alpha))
+    sheet.save(path, "WEBP", quality=QUALITY, method=5)
+    print("%-18s %dx%d x %d   (%d KB)" % (anim, w, h, n, os.path.getsize(path) // 1024))
+    return True
 
 
 def main():
-    anims, top = {}, 0
-    for a in ANIMS:
-        r = pack(a)
-        if r is None:
-            continue
-        spec, t = r
-        anims[a] = spec
-        if a == "idle":
-            top = t
-    for k, names in LISTS.items():   # swings that take turns
-        if all(n in anims for n in names):
-            lst = [anims.pop(n) for n in names]
-            anims[k] = lst
-    order = [k for k in ANIMS.keys() if k not in sum(LISTS.values(), [])] + list(LISTS.keys())
-    anims = {k: anims[k] for k in order if k in anims}
     path = os.path.join(CHAR, "character.json")
     with open(path, encoding="utf-8") as f:
-        d = json.load(f)
-    d["sprite"] = {"directions": 8, "scale": round(SCALE / SHRINK, 3), "offset": [0, 30], "top": top, "filter": "linear", "blend": 0.12,
-                   "animations": anims}
-    out = {}
-    for k, v in d.items():      # keep "sprite" where it was
-        out[k] = d["sprite"] if k == "sprite" else v
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
-    print("character.json sprite block updated")
+        sprite = json.load(f)["sprite"]
+    specs = {}
+    for value in sprite["animations"].values():
+        for clip in value if isinstance(value, list) else [value]:
+            specs[os.path.basename(clip["sheet"])] = clip
+    for a in ANIMS:
+        filename = a.replace("@", "_") + ".webp"
+        if filename not in specs:
+            raise ValueError(f"{filename}: missing sprite metadata")
+        for direction in range(DIRS):
+            files = glob.glob(os.path.join(SRC, "base", a, "d%d_f*.png" % direction))
+            if len(files) != specs[filename]["frames"]:
+                raise ValueError(f"{a}: direction {direction} has {len(files)} renders; expected {specs[filename]['frames']}")
+    for a in ANIMS:
+        filename = a.replace("@", "_") + ".webp"
+        if not pack(a, specs[filename]):
+            raise ValueError(f"{a}: missing renders")
     p = os.path.join(SRC, "base", "portrait.png")
     if os.path.exists(p):
         im = Image.open(p).convert("RGBA").resize((96, 96), Image.LANCZOS)

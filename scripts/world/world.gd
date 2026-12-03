@@ -647,6 +647,12 @@ func _send_team_ping(pid: int, team: int, args: Array) -> void:
 func bot_ping(c: Champion, kind: String, at: Vector2, text := "") -> void:
 	if c == null or ended or not started:
 		return
+	if kind == "timer" and jungle != null:
+		for camp in jungle.camps:
+			if camp.pos == at and not camp.def.get("epic", false):
+				if jungle.known_deadline(int(camp.id), c.team) != float(camp.next):
+					return
+				break
 	_send_team_ping(c.peer, c.team, [kind, at, text] if text != "" else [kind, at])
 
 
@@ -1217,7 +1223,10 @@ func end_match(win_team: int) -> void:
 ## Host: sends camp timers and the Dragon state to the clients (HUD/minimap).
 func sync_jungle() -> void:
 	if online and is_server and jungle != null:
-		_rpc_jungle.rpc(jungle.state())
+		for peer in multiplayer.get_peers():
+			var recipient: Champion = champions.get(peer)
+			if recipient != null and recipient.team in [0, 1]:
+				_rpc_jungle.rpc_id(peer, jungle.state(recipient.team))
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1830,25 +1839,23 @@ func _draw_indicator(n: Node2D) -> void:
 	if amove_armed or _amove_ring > 0.0:
 		var a := 0.7 if amove_armed else 0.7 * _amove_ring / 0.35
 		n.draw_arc(p, c.stats.attack_range + c.radius, 0, TAU, 64, Color(1, 0.35, 0.3, a), 2.0, true)
-	if aim_slot == "":
-		var hr := hover_range()
-		if hr > 0.0:
-			n.draw_circle(p, hr, Color(0.45, 0.82, 1.0, 0.06))
-			n.draw_arc(p, hr, 0, TAU, 96, Color(0.45, 0.82, 1.0, 0.6), 2.5, true)
+	var slot := aim_slot if aim_slot != "" else hover_slot
+	if slot == "":
 		return
-	var ab = aim_ability(aim_slot)
+	var ab = aim_ability(slot)
 	if ab == null:
 		return
 	var ind: Dictionary = ab.get("indicator", {})
-	var rng := Effects.num(ab.range, {"caster": c, "rank": maxi(int(c.ranks.get(aim_slot, 1)), 1)}, 700.0)
-	var on_cd: bool = c.cooldowns.get(aim_slot, 0.0) > 0.0
-	if aim_slot == "t":
+	var ctx := {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(slot, 1)), 1)}
+	var rng := Effects.num(ab.range, ctx, 700.0)
+	var on_cd: bool = c.cooldowns.get(slot, 0.0) > 0.0
+	if slot == "t":
 		on_cd = c.trinket_charges <= 0
-	elif aim_slot.begins_with("i"):
-		on_cd = c.items[int(aim_slot.substr(1))] != null and c.items[int(aim_slot.substr(1))].cd > 0.0
-	elif aim_slot.begins_with("s"):
-		var spd = c.summoner_def(int(aim_slot.substr(1)))
-		on_cd = spd != null and c.sum_cd[int(aim_slot.substr(1))] > 0.0 and ab == spd.active
+	elif slot.begins_with("i"):
+		on_cd = c.items[int(slot.substr(1))] != null and c.items[int(slot.substr(1))].cd > 0.0
+	elif slot.begins_with("s"):
+		var spd = c.summoner_def(int(slot.substr(1)))
+		on_cd = spd != null and c.sum_cd[int(slot.substr(1))] > 0.0 and ab == spd.active
 	var col := Color(0.6, 0.6, 0.6) if on_cd else Color(0.45, 0.82, 1.0)
 	var m: Vector2 = aim_point()
 	var to := m - p
@@ -1861,7 +1868,7 @@ func _draw_indicator(n: Node2D) -> void:
 		var st := _vec_start if _vec_start.is_finite() else end
 		var d2 := m - st
 		var vd := d2.normalized() if d2.length() > 10.0 else ((st - p).normalized() if (st - p).length() > 1.0 else dir)
-		var vctx := {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(aim_slot, 1)), 1)}
+		var vctx := ctx
 		var vlen := Effects.num(ab.get("vector_length", 800.0), vctx, 800.0)
 		var vw := Effects.num(ab.get("vector_width", 100.0), vctx, 100.0)
 		_draw_lane(n, st, vd, vlen, vw, col)
@@ -1872,42 +1879,41 @@ func _draw_indicator(n: Node2D) -> void:
 		if t != null:
 			n.draw_arc(t.global_position, t.radius + 8.0, 0, TAU, 32, col, 4.0, true)
 		return
-	var r: float = ind.get("radius", ab.indicator_radius)
+	var r := Effects.num(ind.get("radius", ab.indicator_radius), ctx, 0.0)
+	r += Effects.num(ind.get("scatter"), ctx, 0.0)
 	match str(ind.get("shape", "")):
 		"line":
-			var count := int(ind.get("count", 1))
-			var spread := deg_to_rad(float(ind.get("spread", 0.0)))
+			var count := clampi(int(Effects.num(ind.get("count"), ctx, 1.0)), 1, 64)
+			var spread := deg_to_rad(Effects.num(ind.get("spread"), ctx, 0.0))
+			var width := 2.0 * Effects.num(ind.half_width, ctx, 12.0) if ind.has("half_width") else Effects.num(ind.get("width"), ctx, 24.0)
 			for k in count:
 				var a := 0.0
 				if count > 1:
 					a = TAU * k / count if spread >= TAU - 0.01 else -spread * 0.5 + spread * k / (count - 1)
-				_draw_lane(n, p, dir.rotated(a), rng, maxf(float(ind.get("width", 24.0)), 8.0), col)
+				_draw_lane(n, p, dir.rotated(a), rng, maxf(width, 8.0), col)
 		"dash":
-			var full_len := Effects.num(ind.get("length", 350.0), {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(aim_slot, 1)), 1)}, 350.0)
+			var full_len := Effects.num(ind.get("length", 350.0), ctx, 350.0)
 			var length := full_len if ind.get("full", false) else minf(to.length(), full_len)
 			var tip := p + dir * length
-			_draw_lane(n, p, dir, length, c.radius * 2.0, col)
+			var hit_radius := Effects.num(ind.get("hit_radius"), ctx, 0.0)
+			_draw_lane(n, p, dir, length, (hit_radius if hit_radius > 0.0 else c.radius) * 2.0, col)
 			if r > 0.0:
 				_draw_disc(n, tip, r, col)
 		"cone":
-			var half := deg_to_rad(float(ind.get("angle", 90.0))) * 0.5
-			var pts := PackedVector2Array([p])
-			for i in 21:
-				pts.append(p + dir.rotated(-half + 2.0 * half * i / 20.0) * r)
-			n.draw_colored_polygon(pts, Color(col, 0.18))
-			pts.append(p)
-			n.draw_polyline(pts, Color(col, 0.85), 2.0, true)
-			var inner := float(ind.get("inner", 0.0))
-			if inner > 0.0:
-				# The outer edge (Ava's E): marked in a second color.
-				var ring := PackedVector2Array()
-				for i in 21:
-					ring.append(p + dir.rotated(-half + 2.0 * half * i / 20.0) * inner)
-				for i in 21:
-					ring.append(p + dir.rotated(half - 2.0 * half * i / 20.0) * r)
-				n.draw_colored_polygon(ring, Color(1.0, 0.55, 0.25, 0.22))
+			var point := m if bool(ab.get("approach", false)) and to.length() > rng else end
+			var center := p if str(ind.get("at", "pos")) == "self" else point
+			center -= dir * Effects.num(ind.get("back"), ctx, 0.0)
+			_draw_sector(n, center, dir, r, Effects.num(ind.get("inner"), ctx, 0.0),
+				Effects.num(ind.get("angle"), ctx, 90.0), col)
+		"cross":
+			var center := m if bool(ab.get("approach", false)) and to.length() > rng else end
+			_draw_cross(n, center, dir, ind, ctx, col)
 		"self":
-			_draw_disc(n, p, r, col)
+			var center := p + dir * Effects.num(ind.get("offset"), ctx, 0.0)
+			_draw_disc(n, center, r, col)
+			var sweet := Effects.num(ind.get("center_radius"), ctx, 0.0)
+			if sweet > 0.0:
+				_draw_disc(n, center, sweet, col.lightened(0.3))
 		_:
 			if ab.targeting == "self":
 				_draw_disc(n, p, r if r > 0.0 else c.radius + 20.0, col)
@@ -1922,6 +1928,38 @@ func _draw_indicator(n: Node2D) -> void:
 func _draw_disc(n: Node2D, at: Vector2, r: float, col: Color) -> void:
 	n.draw_circle(at, r, Color(col, 0.15))
 	n.draw_arc(at, r, 0, TAU, 64, Color(col, 0.9), 2.5, true)
+
+
+func _draw_sector(n: Node2D, at: Vector2, dir: Vector2, outer: float, inner: float, angle: float, col: Color) -> void:
+	var half := deg_to_rad(angle) * 0.5
+	var points := PackedVector2Array()
+	for i in 33:
+		points.append(at + dir.rotated(-half + angle * PI / 180.0 * i / 32.0) * outer)
+	if inner > 0.0:
+		for i in range(32, -1, -1):
+			points.append(at + dir.rotated(-half + angle * PI / 180.0 * i / 32.0) * inner)
+	else:
+		points.append(at)
+	n.draw_colored_polygon(points, Color(col, 0.18))
+	points.append(points[0])
+	n.draw_polyline(points, Color(col, 0.9), 2.5, true)
+
+
+func _draw_cross(n: Node2D, at: Vector2, dir: Vector2, ind: Dictionary, ctx: Dictionary, col: Color) -> void:
+	var length := Effects.num(ind.get("length"), ctx, 300.0)
+	var half := Effects.num(ind.get("width"), ctx, 120.0) * 0.5
+	var arms := maxi(int(Effects.num(ind.get("arms"), ctx, 4.0)), 1)
+	var rot := deg_to_rad(Effects.num(ind.get("rotation"), ctx, 45.0))
+	for i in arms:
+		var arm := dir.rotated(rot + TAU * i / arms)
+		var side := arm.orthogonal() * half
+		var points := PackedVector2Array([at + side, at + arm * length, at - side])
+		if not bool(ind.get("taper", true)):
+			points = PackedVector2Array([at + side, at + arm * length + side, at + arm * length - side, at - side])
+		n.draw_colored_polygon(points, Color(col, 0.18))
+		points.append(points[0])
+		n.draw_polyline(points, Color(col, 0.85), 2.0, true)
+	_draw_disc(n, at, Effects.num(ind.get("center_radius"), ctx, 0.0), col.lightened(0.3))
 
 
 ## Skillshot lane with an arrow head.

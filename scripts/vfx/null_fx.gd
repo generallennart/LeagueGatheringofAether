@@ -181,28 +181,18 @@ func _spray(at: Vector2, n: int, lo: float, hi: float, delay: float) -> void:
 
 
 func _sound(w: World) -> void:
-	var file := ""
-	var vol := -5.0
+	var sound := ""
 	match k:
-		"q_charge": file = "sounds/q_charge.wav"
-		"q_burst": file = "sounds/q_burst.wav"
-		"w_blink": file = "sounds/blink.wav"
-		"e_select": file = "sounds/select.wav"
-		"e_pop": file = "sounds/error.wav"
-		"r_kick": file = "sounds/delete.wav"
-	if file == "":
+		"q_charge": sound = "null_charge"
+		"q_burst": sound = "null_burst"
+		"w_blink": sound = "null_blink"
+		"e_select": sound = "null_select"
+		"e_pop": sound = "null_error"
+		"r_kick": sound = "null_delete"
+	if sound == "":
 		return
-	var stream = w._load_sound(CHAR, file)
-	if stream == null:
-		return
-	var p := AudioStreamPlayer2D.new()
-	p.stream = stream
-	p.volume_db = vol
-	p.max_distance = 2600.0
-	add_child(p)
 	var u := unit(d.get("c", d.get("u", 0)))
-	p.global_position = d.get("p", u.global_position if u != null else Vector2.ZERO)
-	p.play()
+	w._sfx(sound, d.get("p", u.global_position if u != null else Vector2.ZERO), -16.0)
 
 
 func _process(delta: float) -> void:

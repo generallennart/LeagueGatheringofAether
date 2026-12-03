@@ -23,9 +23,10 @@ static func play(world: World, data: Dictionary) -> void:
 	f.k = str(data.get("k", ""))
 	f.d = data
 	f.position = data.get("p", Vector2.ZERO)
-	f.z_index = -1 if f.k in ["x", "e_line", "rise", "thrall"] else 5
+	f.z_index = -1 if f.k in ["x", "x_warn", "e_line", "rise", "thrall"] else 5
 	match f.k:
 		"x": f.dur = 0.9
+		"x_warn": f.dur = float(data.get("dur", 0.45))
 		"rise": f.dur = 0.8
 		"crumble": f.dur = 0.6
 		"thrall": f.dur = 1.4
@@ -38,7 +39,7 @@ static func play(world: World, data: Dictionary) -> void:
 	world.fx_layer.add_child(f)
 	var col: Color = data.get("c", Color(0.75, 0.45, 1.0))
 	match f.k:
-		"x":
+		"x", "x_warn":
 			Vfx.particles(world.fx_layer, f.position, col.lightened(0.3), 16, 260.0, 0.5, 3.0)
 		"rise":
 			Vfx.particles(world.fx_layer, f.position, Color(0.45, 0.75, 0.4), 14, 180.0, 0.7, 3.5, Vector2(0, -160), Vector2.UP, 50.0)
@@ -73,7 +74,7 @@ func _draw() -> void:
 	var p: float = clampf(t / maxf(dur, 0.01), 0.0, 1.0)
 	var col: Color = d.get("c", Color(0.75, 0.45, 1.0))
 	match k:
-		"x":
+		"x", "x_warn":
 			_draw_x(p, col)
 		"rise", "thrall":
 			var r: float = float(d.get("r", 20.0)) * (2.4 if k == "thrall" else 1.6)
@@ -159,8 +160,8 @@ func _draw_x(p: float, col: Color) -> void:
 	var length: float = float(d.get("len", 300.0))
 	var width: float = float(d.get("w", 120.0))
 	var rot: float = deg_to_rad(float(d.get("rot", 45.0)))
-	var grow: float = minf(p * 6.0, 1.0)
-	var a: float = 1.0 - maxf(p - 0.4, 0.0) / 0.6
+	var grow: float = 1.0 if k == "x_warn" else minf(p * 6.0, 1.0)
+	var a: float = 0.65 + 0.35 * p if k == "x_warn" else 1.0 - maxf(p - 0.4, 0.0) / 0.6
 	for i in 4:
 		var arm: Vector2 = dir.rotated(rot + i * TAU / 4.0)
 		var side: Vector2 = arm.orthogonal() * width * 0.5

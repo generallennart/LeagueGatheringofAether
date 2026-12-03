@@ -51,7 +51,7 @@
     "move_speed": 340,
     "attack_damage": 62,
     "attack_speed": 0.7,
-    "attack_range": 125,
+    "attack_range": 112.5,
     "armor": 28,
     "magic_resist": 30
   },

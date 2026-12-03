@@ -66,7 +66,7 @@
     275,
     300
    ],
-   "top_bonus": "[0.8, 1.1, 1.4, 1.7, 2.0][rank - 1] + 0.1 * ap / 100.0",
+   "top_bonus": "[1.2, 1.4, 1.6, 1.8, 2.0][rank - 1] + 0.1 * ap / 100.0",
    "queue_time": 0.5,
    "resurface_time": 0.5,
    "coast_time": 1.5,
@@ -85,7 +85,7 @@
   "attack_damage": 58,
   "ability_power": 0,
   "attack_speed": 0.69,
-  "attack_range": 125,
+  "attack_range": 112.5,
   "armor": 26,
   "magic_resist": 28,
   "move_speed": 355
@@ -222,7 +222,7 @@
   "w": {
    "name": "Shadow Travel",
    "short_description": "Darkrai becomes an untargetable shadow that glides toward the cursor, faster and faster, and can pass through walls. Out of combat it lasts as long as his mana does.",
-   "description": "Darkrai becomes an untargetable shadow for up to 2s and can pass through walls. Enemies within 1000 range still see the shadow. He cannot cast this while rooted or grounded.\nHe glides toward the cursor and builds up momentum: he gains 200 / 225 / 250 / 275 / 300 speed per second, up to 80 / 110 / 140 / 170 / 200% (+10% per 100 AP) extra move speed. He cannot stop or turn sharply while he is fast.\nCast out of combat, it has no time limit, but it ends 2s after he comes within 1000 range of an enemy champion.\nRecasting W ends it, and he then cannot attack, cast or use items for 0.5s. Pressing another ability during W makes him pop out 0.5s later and cast it at once. His extra speed fades over 1.5s after he pops out.\nCost: 30 mana, then 50 mana per second. The cooldown drops to 0 once he has been out of combat for 2s.",
+   "description": "Darkrai becomes an untargetable shadow for up to 2s and can pass through walls. Enemies within 1000 range still see the shadow. He cannot cast this while rooted or grounded.\nHe glides toward the cursor and builds up momentum: he gains 200 / 225 / 250 / 275 / 300 speed per second, up to 120 / 140 / 160 / 180 / 200% (+10% per 100 AP) extra move speed. He cannot stop or turn sharply while he is fast.\nCast out of combat, it has no time limit, but it ends 2s after he comes within 1000 range of an enemy champion.\nRecasting W ends it, and he then cannot attack, cast or use items for 0.5s. Pressing another ability during W makes him pop out 0.5s later and cast it at once. His extra speed fades over 1.5s after he pops out.\nCost: 30 mana, then 50 mana per second. The cooldown drops to 0 once he has been out of combat for 2s.",
    "cost": 30,
    "cooldown": [
     20,

@@ -23,9 +23,9 @@ SS = 3                      # supersampling
 ROWS = [("idle", 8), ("run", 8), ("attack", 6), ("cast", 6), ("death", 8)]
 
 INK = (14, 10, 22)
-BODY = (34, 24, 52)
-BODY_HI = (70, 48, 104)
-SMOKE = (44, 32, 66)
+BODY = (48, 32, 72)
+BODY_HI = (94, 65, 137)
+SMOKE = (72, 50, 106)
 MASK = (226, 222, 236)
 MASK_SH = (150, 144, 170)
 RED = (240, 34, 52)
@@ -91,7 +91,7 @@ def frame(kind, i, n):
         a = s / 40 * math.pi
         y = lerp(top + 26, base, (1 - math.cos(a)) / 2)
         k = (y - top) / (base - top)
-        half = 34 * math.sin(min(k * 1.25, 1.0) * math.pi * 0.62 + 0.35) * (1.0 - 0.72 * k) + math.sin(ph + k * 5) * 1.5
+        half = 40 * math.sin(min(k * 1.25, 1.0) * math.pi * 0.62 + 0.35) * (1.0 - 0.65 * k) + math.sin(ph + k * 5) * 1.5
         body.append((y, half))
     left = [P(cx - h, y) for y, h in body]
     right = [P(cx + h, y) for y, h in reversed(body)]
@@ -99,6 +99,9 @@ def frame(kind, i, n):
     # Shading: a lighter band on the leading side.
     hi = [P(cx + h * 0.35, y) for y, h in body] + [P(cx + h * 0.9, y) for y, h in reversed(body)]
     d.polygon(hi, fill=BODY_HI + (int(110 * fade),))
+    # A bright rim separates the cloak from dark maps at game scale.
+    d.line(left, fill=(126, 91, 167, int(200 * fade)), width=2 * S)
+    d.line(list(reversed(right)), fill=(126, 91, 167, int(150 * fade)), width=2 * S)
 
     # Hood: a rounded cowl over the head, its tip bent back.
     hood_c = P(cx + 4, top + 26)
@@ -107,6 +110,9 @@ def frame(kind, i, n):
     tip = [P(cx - 6, top + 2), P(cx - 26, top + 2 + 2 * math.cos(ph)), P(cx - 40 - 5 * math.sin(ph), top + 16 + 3 * math.cos(ph)),
            P(cx - 22, top + 22)]
     d.polygon(tip, fill=INK + (int(255 * fade),))
+    d.line([P(cx - 40 - 5 * math.sin(ph), top + 16 + 3 * math.cos(ph)),
+            P(cx - 26, top + 2 + 2 * math.cos(ph)), P(cx - 6, top + 2)],
+           fill=(132, 99, 167, int(220 * fade)), width=2 * S)
     # Inside of the hood (darker), then the mask.
     ir = 19 * S
     mc = P(cx + 9, top + 30)
@@ -129,7 +135,13 @@ def frame(kind, i, n):
         r = 9 * S
         g.ellipse([ex - r, ey - r, ex + r, ey + r], fill=RED + (int(150 * fade),))
 
-    # Chest ember: a small crack of red light.
+    # Red collar and central ember give the silhouette a readable focal point.
+    d.polygon([P(cx - 31, top + 49), P(cx - 17, top + 53), P(cx - 6, top + 62),
+               P(cx + 6, top + 67), P(cx + 18, top + 58), P(cx + 30, top + 51),
+               P(cx + 23, top + 67), P(cx + 6, top + 75), P(cx - 14, top + 67)],
+              fill=(161, 30, 55, int(255 * fade)))
+    d.line([P(cx - 29, top + 50), P(cx - 7, top + 61), P(cx + 6, top + 66),
+            P(cx + 28, top + 52)], fill=(248, 77, 89, int(240 * fade)), width=2 * S)
     ec = P(cx + 6, top + 66)
     pulse = 0.7 + 0.3 * math.sin(ph * 2)
     d.line([(ec[0] - 3 * S, ec[1] - 7 * S), (ec[0] + 2 * S, ec[1]), (ec[0] - 2 * S, ec[1] + 8 * S)], fill=EMBER + (int(230 * fade),), width=2 * S)
@@ -143,10 +155,11 @@ def frame(kind, i, n):
         ey_ = sy_ + math.sin(angle) * length * 0.55 * S
         hx = ex_ + math.cos(angle + 0.35) * length * 0.45 * S
         hy = ey_ + math.sin(angle + 0.35) * length * 0.45 * S
-        d.line([(sx_, sy_), (ex_, ey_), (hx, hy)], fill=INK + (int(255 * fade),), width=int(6 * S), joint="curve")
+        d.line([(sx_, sy_), (ex_, ey_), (hx, hy)], fill=(101, 72, 138, int(255 * fade)), width=int(8 * S), joint="curve")
+        d.line([(sx_, sy_), (ex_, ey_), (hx, hy)], fill=INK + (int(255 * fade),), width=int(5 * S), joint="curve")
         for c in (-1, 0, 1):
             ca = angle + 0.35 + c * claw_open
-            d.line([(hx, hy), (hx + math.cos(ca) * 13 * S, hy + math.sin(ca) * 13 * S)], fill=(20, 14, 30, int(255 * fade)), width=int(2.4 * S))
+            d.line([(hx, hy), (hx + math.cos(ca) * 13 * S, hy + math.sin(ca) * 13 * S)], fill=(145, 110, 178, int(255 * fade)), width=int(2.4 * S))
         return hx, hy
 
     fa = 1.2 + 0.12 * math.sin(ph)     # front arm hangs down-forward

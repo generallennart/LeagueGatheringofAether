@@ -771,8 +771,8 @@ func take_damage(amount: float, source = null, dtype := "physical", hit := {}) -
 	hp -= amount
 	flash = 0.12
 	hurt_t = world.time
-	# Sleep: a hit wakes the unit, except damage over time and hits marked "no_wake" (Darkrai's passive).
-	if not statuses.is_empty() and not hit.get("dot", false) and not hit.get("no_wake", false) and dealt > 0.0:
+	# Lane minions and damage over time must not prematurely end sleep.
+	if not statuses.is_empty() and not src is Minion and not hit.get("dot", false) and not hit.get("no_wake", false) and dealt > 0.0:
 		wake(src)
 	var credit = src
 	if src != null and friendly:
@@ -1014,7 +1014,7 @@ func add_status(s: Dictionary, source = null, key := "") -> void:
 		s.stacks = mini(int(s.get("add_stacks", 1)), int(s.max_stacks))
 		_apply_stacks(s)
 	statuses.append(s)
-	if s.type == "stun" or s.type == "stasis":
+	if s.type in ["stun", "stasis", "sleep"]:
 		_interrupted()
 
 
@@ -1688,7 +1688,7 @@ func _set_sprite_form(form: String) -> void:
 func _sprite_state() -> Array:
 	if dead:
 		return ["death", _clips("death")[0]] if _clips("death") != null else ["idle", _clips("idle")[0]]
-	if flags & F_STUN and _clips("stun") != null:
+	if flags & (F_STUN | F_SLEEP) and _clips("stun") != null:
 		_act_on = false
 		_oneshot = ""
 		return ["stun", _clips("stun")[0]]

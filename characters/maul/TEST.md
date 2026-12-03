@@ -1,5 +1,11 @@
 # Maul - scripted tests
 
+Current playtest changes: base attack speed **0.425** (was 0.5), growth **3.4%** per level
+(was 2%), recovering approximately the old level-18 attack speed. Base attack range is **135**
+(was 150), before her passive's size multiplier. Historical speed/range and attack-count values
+below predate this tuning. All four abilities now make a cast sound even when they hit no enemy;
+E landing and R wall impact have additional impact audio. Check whiffs without `--headless`.
+
 Every command runs in the project folder (Godot 4.7.2, headless). Prefix:
 
 ```

@@ -23,7 +23,7 @@
     "move_speed": 345,
     "attack_damage": 55,
     "attack_speed": 1.0,
-    "attack_range": 125,
+    "attack_range": 112.5,
     "armor": 22
   },
   "per_level": {"max_hp": 85, "attack_damage": 4},

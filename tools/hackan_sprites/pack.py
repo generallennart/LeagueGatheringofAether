@@ -3,7 +3,7 @@
   python tools/hackan_sprites/pack.py [render dir]      (needs Pillow; default render dir: %TEMP%/hackan_render)
 
 The renders are scaled to CELL x CELL, cropped to the smallest box symmetric around the cell center (the root stays
-centered) and saved as lossless WebP into characters/hackan/sprites/ (pixel-exact; CELL 200 at scale 2.32 is the
+centered) and saved as compressed WebP into characters/hackan/sprites/ (CELL 200 at scale 2.32 is the
 same pixel density as Sir Bonk's sheets). If you change CELL,
 scale "scale" and "top" in character.json by the inverse (scale 2.32 and top 69 belong to CELL 200). The frame sizes are written into characters/hackan/character.json
 (every animation whose "sheet" is sprites/<name>.webp). The portrait gets a dark red vignette background.
@@ -26,7 +26,9 @@ SIZES = {}
 
 
 def save_sheet(sheet, path):
-    sheet.save(path, "WEBP", lossless=True, quality=100, method=6)
+    alpha = [round(round(i * 31 / 255) * 255 / 31) for i in range(256)]
+    sheet.putalpha(sheet.getchannel("A").point(alpha))
+    sheet.save(path, "WEBP", quality=80, method=5)
 
 
 def update_json():

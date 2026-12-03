@@ -6,8 +6,8 @@ the Shadow Sniper King and the leg), her portrait and the rock chunks her partic
 Frames go to <out dir>/base/<anim>/d<dir>_f<frame>.png. tools/maul_sprites/pack.py makes the sheets.
 
 The look: a fat tank in full plate. A huge round belly in banded dark steel with brass trim, a broad breastplate,
-layered spiked pauldrons, a closed great helm with a glowing ember visor slit, a bronze fin crest and a long
-copper braid down her back, a dark leather tabard, short stout armored legs. In each hand she grips a short haft with
+layered spiked pauldrons, a closed great helm with a glowing ember visor slit and a bronze fin crest,
+a dark leather tabard and short stout armored legs. In each hand she grips a short haft with
 two spiked iron balls on chains (two morning stars per hand). Her W ("True Juggernaut") makes the seams of her
 armor shine bronze-gold. Everything is built from primitives in code and posed per frame from smooth curves.
 """
@@ -42,7 +42,6 @@ BASE.update({
     "shoulder_R": (-12.0, 26.0, 0.0), "elbow_R": (-38.0, 0.0, 0.0), "wrist_R": (0.0, 0.0, 0.0),
     "thigh_L": (0.0, -6.0, 0.0), "knee_L": (4.0, 0.0, 0.0), "ankle_L": (-4.0, 0.0, 0.0),
     "thigh_R": (0.0, 6.0, 0.0), "knee_R": (4.0, 0.0, 0.0), "ankle_R": (-4.0, 0.0, 0.0),
-    "braid": (12.0, 0.0, 0.0),
     # Chain directions in body space (Euler X, Y, Z in degrees applied to "straight down").
     # X < 0 swings forward, X > 0 back; Y < 0 toward her left (+x), Y > 0 toward her right.
     "fL1": (4.0, -10.0, 0.0), "fL2": (-6.0, 4.0, 0.0), "fR1": (4.0, 10.0, 0.0), "fR2": (-6.0, -4.0, 0.0),
@@ -99,7 +98,6 @@ def build_maul():
     lea = mat("leather", (0.14, 0.085, 0.055), 0.0, 0.62)
     iron = mat("iron", (0.07, 0.07, 0.08), 0.8, 0.42)
     spk = mat("spike", (0.45, 0.45, 0.48), 0.95, 0.22)
-    hair = mat("hair", (0.42, 0.15, 0.05), 0.0, 0.45, coat=0.2)
     glow = mat("ember", (1.0, 0.5, 0.15), 0.0, 0.4, emit=EMBER, strength=6.0)
     seam = mat("seam", GOLD, 0.0, 0.4, emit=GOLD, strength=0.0)
     FX["glow"] = glow
@@ -111,11 +109,14 @@ def build_maul():
     part("sphere", "pelvis", (1.0, 0.76, 0.42), (0, 0, 0.0), hips, sd, subd=1)
     part("torus", "belt", (1.06, 0.8, 0.5), (0, 0, 0.1), hips, lea, r2=0.09, verts=40)
     part("cube", "buckle", (0.16, 0.05, 0.12), (0, -0.37, 0.1), hips, br, bev=0.02)
-    for i, (z, w) in enumerate([(-0.02, 1.12), (-0.13, 1.16), (-0.24, 1.18)]):
+    for i, (z, w) in enumerate([(-0.02, 1.12), (-0.13, 1.20), (-0.24, 1.28)]):
         part("cone", "fauld%d" % i, (w, w * 0.84, 0.14), (0, 0.02, z), hips, sd if i % 2 == 0 else st, r2=0.43, verts=36)
         part("torus", "fauld_trim%d" % i, (w * 0.98, w * 0.8, 0.3), (0, 0.02, z - 0.07), hips, br, r2=0.025, verts=36)
     part("cube", "tabard", (0.34, 0.03, 0.62), (0, -0.42, -0.2), hips, red, rot=(-8, 0, 0), bev=0.01)
     part("cube", "tabard_hem", (0.36, 0.035, 0.05), (0, -0.465, -0.5), hips, br, rot=(-8, 0, 0))
+    for side in (-1, 1):
+        part("cube", "tabard_edge%d" % side, (0.025, 0.035, 0.57), (side * 0.15, -0.44, -0.2),
+             hips, br, rot=(-8, 0, 0))
     part("cube", "tabard_bk", (0.4, 0.03, 0.56), (0, 0.42, -0.18), hips, red_dk, rot=(8, 0, 0), bev=0.01)
 
     spine = J["spine"] = empty("spine", (0, 0, 0.12), hips)
@@ -132,7 +133,7 @@ def build_maul():
         a = j * TAU / 8.0
         part("cone", "boss_sp%d" % j, (0.05, 0.05, 0.08), (0.15 * math.cos(a), -0.58, 0.16 + 0.15 * math.sin(a)), spine, spk, rot=(-80, 0, 0), r2=0.0, verts=8)
     chest = J["chest"] = empty("chest", (0, 0, 0.28), spine)
-    part("sphere", "breast", (1.14, 0.86, 0.56), (0, -0.02, 0.12), chest, st, subd=1, verts=32)
+    part("sphere", "breast", (1.03, 0.86, 0.56), (0, -0.02, 0.12), chest, st, subd=1, verts=32)
     part("cube", "ridge", (0.06, 0.05, 0.5), (0, -0.42, 0.12), chest, br, rot=(-12, 0, 0), bev=0.02)
     part("torus", "neckline", (0.62, 0.5, 0.4), (0, 0, 0.38), chest, br, r2=0.06, verts=36)
     part("cyl", "gorget", (0.52, 0.46, 0.2), (0, 0.01, 0.44), chest, sd, verts=32)
@@ -159,18 +160,12 @@ def build_maul():
         a = math.radians(-60 + i * 20)
         part("cube", "crest%d" % i, (0.05, 0.12, 0.1), (0, 0.24 * math.sin(a), 0.44 + 0.13 * math.cos(a)), head, crest_m,
              rot=(math.degrees(a), 0, 0), bev=0.015)
-    # A long copper braid from under the helm down her back (it swings with "braid").
-    bp = J["braid"] = empty("braid", (0, 0.24, 0.06), head)
-    for i in range(7):
-        part("sphere", "braid%d" % i, (0.11 - 0.008 * i, 0.1 - 0.008 * i, 0.13), (0, 0.0, -0.1 * i), bp, hair, verts=12)
-    part("torus", "braid_ring", (0.08, 0.08, 0.1), (0, 0, -0.64), bp, br, r2=0.12, verts=16)
-
     for side, sx in (("L", 1.0), ("R", -1.0)):
-        sh = J["shoulder_" + side] = empty("shoulder_" + side, (0.62 * sx, 0.0, 0.26), chest)
+        sh = J["shoulder_" + side] = empty("shoulder_" + side, (0.58 * sx, 0.0, 0.26), chest)
         # Layered pauldron with spikes.
         for j, (z, s) in enumerate([(0.12, 1.0), (0.04, 0.92), (-0.05, 0.84)]):
-            part("sphere", "paul%s%d" % (side, j), (0.6 * s, 0.62 * s, 0.38 * s), (0.08 * sx, 0, z), sh, st if j == 0 else sd, subd=1)
-            part("torus", "paultrim%s%d" % (side, j), (0.58 * s, 0.6 * s, 0.3), (0.08 * sx, 0, z - 0.06), sh, br, r2=0.03, verts=32)
+            part("sphere", "paul%s%d" % (side, j), (0.54 * s, 0.58 * s, 0.38 * s), (0.08 * sx, 0, z), sh, st if j == 0 else sd, subd=1)
+            part("torus", "paultrim%s%d" % (side, j), (0.52 * s, 0.56 * s, 0.3), (0.08 * sx, 0, z - 0.06), sh, br, r2=0.03, verts=32)
         for j in range(3):
             o = part("cone", "paulspike%s%d" % (side, j), (0.09, 0.09, 0.3), (0.1 * sx, -0.14 + 0.14 * j, 0.33), sh, spk, r2=0.0, verts=10)
             o.rotation_euler = (0, math.radians(18 * sx), 0)
@@ -264,7 +259,7 @@ def a_idle(t):
              hips_z=0.008 * s, shoulder_L=(-12.0 + 2.0 * s, -26.0 - 1.5 * s, 0), shoulder_R=(-12.0 + 2.0 * math.sin(ph + 0.5), 26.0 + 1.5 * s, 0),
              fL1=(4.0 + 7.0 * math.sin(ph - 0.6), -10.0, 0), fL2=(-6.0 + 6.0 * math.sin(ph - 1.2), 4.0 + 3.0 * s, 0),
              fR1=(4.0 + 7.0 * math.sin(ph - 0.3), 10.0, 0), fR2=(-6.0 + 6.0 * math.sin(ph - 0.9), -4.0 - 3.0 * s, 0),
-             braid=(12.0 + 4.0 * math.sin(ph - 0.8), 0, 3.0 * s), glow=0.3 + 0.15 * s, spin=10.0 * s)
+             glow=0.3 + 0.15 * s, spin=10.0 * s)
 
 
 def a_run(t):
@@ -275,7 +270,7 @@ def a_run(t):
              elbow_L=(-50.0, 0, 0), elbow_R=(-50.0, 0, 0),
              fL1=(28.0 * math.sin(ph - 1.0) + 14.0, -14.0, 0), fL2=(22.0 * math.sin(ph - 1.5) + 8.0, 6.0, 0),
              fR1=(-28.0 * math.sin(ph - 1.0) + 14.0, 14.0, 0), fR2=(-22.0 * math.sin(ph - 1.5) + 8.0, -6.0, 0),
-             head=(-2.0, 0, -4.0 * s), braid=(30.0 + 8.0 * math.sin(2 * ph - 0.6), 0, 6.0 * s), spin=60.0 * t * 6,
+             head=(-2.0, 0, -4.0 * s), spin=60.0 * t * 6,
              glow=0.35)
     return p
 
@@ -283,8 +278,7 @@ def a_run(t):
 JUGG = P(thigh_L=(-6.0, -18.0, 0), thigh_R=(6.0, 18.0, 0), knee_L=(26.0, 0, 0), knee_R=(26.0, 0, 0), ankle_L=(-14.0, 10.0, 0),
          ankle_R=(-14.0, -10.0, 0), hips_z=-0.12, spine=(14.0, 0, 0), chest=(4.0, 0, 0), head=(-8.0, 0, 0),
          shoulder_L=(-30.0, -44.0, 0), elbow_L=(-30.0, 0, 0), shoulder_R=(-30.0, 44.0, 0), elbow_R=(-30.0, 0, 0),
-         fL1=(-8.0, -28.0, 0), fL2=(-18.0, -10.0, 0), fR1=(-8.0, 28.0, 0), fR2=(-18.0, 10.0, 0), glow=1.0, jugg=1.0,
-         braid=(18.0, 0, 0))
+         fL1=(-8.0, -28.0, 0), fL2=(-18.0, -10.0, 0), fR1=(-8.0, 28.0, 0), fR2=(-18.0, 10.0, 0), glow=1.0, jugg=1.0)
 
 
 def a_cast_w(t):
@@ -303,8 +297,7 @@ def a_idle_jugg(t):
     s = math.sin(ph)
     p = dict(JUGG)
     p.update(spine=(14.0 + 1.5 * s, 0, 0), hips_z=-0.12 + 0.01 * s, jugg=0.75 + 0.25 * s, glow=0.85 + 0.15 * s,
-             fL1=(-8.0 + 5.0 * math.sin(ph - 0.7), -28.0, 0), fR1=(-8.0 + 5.0 * math.sin(ph - 0.4), 28.0, 0),
-             braid=(18.0 + 3.0 * math.sin(ph - 0.8), 0, 0))
+             fL1=(-8.0 + 5.0 * math.sin(ph - 0.7), -28.0, 0), fR1=(-8.0 + 5.0 * math.sin(ph - 0.4), 28.0, 0))
     return p
 
 
@@ -369,15 +362,15 @@ def a_cast_e(t):
     launch = P(root_z=0.35, thigh_L=(10.0, -6.0, 0), thigh_R=(10.0, 6.0, 0), knee_L=(4.0, 0, 0), knee_R=(4.0, 0, 0),
                ankle_L=(30.0, 0, 0), ankle_R=(30.0, 0, 0), spine=(-6.0, 0, 0), shoulder_L=(-150.0, -30.0, 0),
                shoulder_R=(-150.0, 30.0, 0), fL1=(20.0, -20.0, 0), fR1=(20.0, 20.0, 0), fL2=(10.0, -8.0, 0), fR2=(10.0, 8.0, 0),
-               glow=0.8, braid=(-20.0, 0, 0))
+               glow=0.8)
     apex = P(root_z=1.15, thigh_L=(-60.0, -12.0, 0), thigh_R=(-60.0, 12.0, 0), knee_L=(80.0, 0, 0), knee_R=(80.0, 0, 0),
              spine=(-10.0, 0, 0), shoulder_L=(-175.0, -24.0, 0), shoulder_R=(-175.0, 24.0, 0), elbow_L=(-40.0, 0, 0),
              elbow_R=(-40.0, 0, 0), fL1=(160.0, -20.0, 0), fR1=(160.0, 20.0, 0), fL2=(150.0, -6.0, 0), fR2=(150.0, 6.0, 0),
-             glow=1.0, braid=(60.0, 0, 0), head=(-12.0, 0, 0))
+             glow=1.0, head=(-12.0, 0, 0))
     land = P(root_z=0.0, hips_z=-0.22, knee_L=(56.0, 0, 0), knee_R=(56.0, 0, 0), thigh_L=(-40.0, -16.0, 0), thigh_R=(-40.0, 16.0, 0),
              ankle_L=(-16.0, 0, 0), ankle_R=(-16.0, 0, 0), spine=(34.0, 0, 0), shoulder_L=(-60.0, -16.0, 0),
              shoulder_R=(-60.0, 16.0, 0), elbow_L=(-4.0, 0, 0), elbow_R=(-4.0, 0, 0), fL1=(-80.0, -14.0, 0), fR1=(-80.0, 14.0, 0),
-             fL2=(-66.0, 4.0, 0), fR2=(-66.0, -4.0, 0), glow=1.0, braid=(-10.0, 0, 0))
+             fL2=(-66.0, 4.0, 0), fR2=(-66.0, -4.0, 0), glow=1.0)
     return keyed(t, [(0.0, P()), (0.2, crouch), (0.3, launch), (0.52, apex), (0.75, land), (0.86, land), (1.0, P())])
 
 
@@ -388,7 +381,7 @@ def a_cast_r(t):
     lunge = P(spine=(32.0, 0, 0), chest=(8.0, 0, 0), head=(-10.0, 0, 0), shoulder_L=(-100.0, 8.0, 0), shoulder_R=(-100.0, -8.0, 0),
               elbow_L=(-12.0, 0, 0), elbow_R=(-12.0, 0, 0), thigh_L=(-40.0, -8.0, 0), knee_L=(40.0, 0, 0), thigh_R=(30.0, 8.0, 0),
               knee_R=(10.0, 0, 0), hips_y=-0.12, hips_z=-0.1, fL1=(50.0, -6.0, 0), fR1=(50.0, 6.0, 0), fL2=(40.0, 8.0, 0),
-              fR2=(40.0, -8.0, 0), glow=1.0, braid=(50.0, 0, 0))
+              fR2=(40.0, -8.0, 0), glow=1.0)
     hold = dict(lunge)
     hold.update(shoulder_L=(-96.0, 14.0, 0), shoulder_R=(-96.0, -14.0, 0), elbow_L=(-40.0, 0, 0), elbow_R=(-40.0, 0, 0))
     return keyed(t, [(0.0, P()), (0.25, rear), (0.4, lunge), (0.8, hold), (1.0, hold)])
