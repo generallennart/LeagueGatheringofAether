@@ -44,7 +44,9 @@ const BUF_META := "mg_buf"
 const BRASS := Color(1.0, 0.8, 0.35)
 
 static var _sent := {}
-static var _inner := false   # true while the kit itself replays a buffered cast
+static var _inner := false
+static var _seen := {}       # every peer: champion net id -> E mode from the last "mg_state" ("idle" / "aim" / "fly")
+static var _recover := {}    # every peer: champion net id -> world time until which the steered recovery clip plays   # true while the kit itself replays a buffered cast
 static var _world_id := 0
 
 
@@ -55,8 +57,12 @@ static func register() -> void:
 	Kits.add_effect("gunship", func(e: Dictionary, ctx: Dictionary) -> void: _gunship(e, ctx))
 	Kits.add_effect("margulon_vfx", func(e: Dictionary, ctx: Dictionary) -> void: vfx(e, ctx))
 	Kits.add_entity("mg_ord", MargulonOrd)
-	Kits.add_fx("mgfx", func(w: World, d: Dictionary) -> void: MargulonFx.play(w, d))
-	Kits.add_fx("mg_state", func(w: World, d: Dictionary) -> void: MargulonFx.state(w, d))
+	Kits.add_fx("mgfx", func(w: World, d: Dictionary) -> void:
+		_seen_fx(w, d)
+		MargulonFx.play(w, d))
+	Kits.add_fx("mg_state", func(w: World, d: Dictionary) -> void:
+		_seen[int(d.get("c", 0))] = str(d.get("e", "idle"))
+		MargulonFx.state(w, d))
 	MargulonFx.register_looks()
 
 
@@ -80,12 +86,13 @@ static func install(ch: Champion) -> void:
 			_tick(c, delta)
 		ch.hooks["move"] = func(c: Champion, _delta: float) -> bool: return _rooted(c)
 		# Left click while aiming the rocket fires it (runs on the clicking client; the aim stance status is synced).
+		# Clients have no statuses, so both hooks read what the kit's fx events told every peer.
 		ch.hooks["click_cast"] = func(c: Champion) -> String:
-			return "" if c.find_status("mg_e_a").is_empty() else "e"
+			return "e" if str(_seen.get(c.net_id, "idle")) == "aim" else ""
 		# The steered rocket's recovery plays "cast_e_recover" (cast_e itself is drawing the launcher on the press).
 		var prev_clip = ch.hooks.get("clip_variant")
 		ch.hooks["clip_variant"] = func(c: Unit, k: String) -> String:
-			if k == "cast_e" and not c.find_status("mg_e_lag").is_empty():
+			if k == "cast_e" and c.world != null and float(c.world.time) < float(_recover.get(c.net_id, -1.0)):
 				return "_recover"
 			return str(prev_clip.call(c, k)) if prev_clip is Callable else ""
 		ch.hooks["cast_slot"] = func(c: Champion, slot: String, aim: Vector2, tid: int) -> int: return _cast_slot(c, slot, aim, tid)
@@ -129,6 +136,17 @@ static func _add_self(u: Unit, type: String, id: String, time: float, extra := {
 	var s := {"type": type, "id": id, "time": time}
 	s.merge(extra, true)
 	u.add_status(s, u, "%d:%s:%s" % [u.net_id, id, type])
+
+
+## Every peer: remembers what the hooks above need from the one-shot events.
+static func _seen_fx(w: World, d: Dictionary) -> void:
+	if w.get_instance_id() != _world_id:
+		_world_id = w.get_instance_id()
+		_sent = {}
+		_seen = {}
+		_recover = {}
+	if str(d.get("k", "")) == "e_recover":
+		_recover[int(d.get("c", 0))] = float(w.time) + float(d.get("dur", 1.0))
 
 
 static func _fx(w: World, d: Dictionary) -> void:
@@ -1021,6 +1039,8 @@ static func _sync(ch: Champion, force: bool) -> void:
 	if id != _world_id:
 		_world_id = id
 		_sent = {}
+		_seen = {}
+		_recover = {}
 	var ws := _w(ch)
 	var es := _e(ch)
 	# w: lock target net id or -1, wr: attack speed ramp 0..1; e: "idle" | "aim" | "fly";
