@@ -133,7 +133,7 @@ func _grab(ch: Champion, t, kind: String, at: Vector2) -> bool:
 		"unit":
 			var u: Unit = t
 			if u.is_champion or u is Monster:
-				Effects.run([{"type": "damage", "amount": Effects.num(e.get("amount"), ctx, 30.0), "damage_type": LinkKit.adaptive(ch), "vfx": "spark"},
+				Effects.run([{"type": "damage", "amount": Effects.num(e.get("amount"), ctx, 30.0), "damage_type": "magic", "vfx": "spark"},
 					{"type": "slow", "amount": Effects.num(e.get("slow"), ctx, 0.2), "duration": Effects.num(e.get("slow_time"), ctx, 0.5)}],
 					Effects.sub(ctx, {"target": u, "pos": u.global_position, "origin": ch.global_position}))
 			if u.dead:
@@ -192,7 +192,9 @@ func _draw() -> void:
 	var claw := Vector2(0, -36)
 	var face := dir
 	if o is Unit:
-		var hand: Vector2 = to_local(o.global_position) + Vector2(0, -40 - o.lift)
+		# The chain runs from the launcher's tip as his sprite shows it (a guess above him without sockets).
+		var tip: Vector2 = o.socket("item_tip")
+		var hand: Vector2 = to_local(tip) if tip.is_finite() else to_local(o.global_position) + Vector2(0, -40 - o.lift)
 		var span := claw - hand
 		if span.length() > 2.0:
 			face = span.normalized()

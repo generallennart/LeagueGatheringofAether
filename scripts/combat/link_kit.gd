@@ -13,7 +13,8 @@ extends RefCounted
 ##   link_lower                                                                   lowers the shield (Q/E/R casts)
 ##   link_reset                                                                   on death: stops everything in progress
 ##   link_bomb, link_detonate, link_boomerang, link_hookshot, link_cryonis, link_stasis, link_fairy   E gadgets
-##   link_arrow  {amount, min_mult, speed, width, minion_mult, slow, slow_time, reveal}   R: Light Arrow
+##   link_arrow  {amount, min_mult, speed, width, minion_mult, slow, slow_time, reveal, execute, damage_type (physical)}   R: Light Arrow
+##   link_air_arrow  {the same, radius, center}   R from mid-air: shot down at a spot, a blast there (only its center executes)
 ##   link_land   (internal) the end of one of Link's own leaps
 ## Entities: link_bomb (LinkBomb), link_boomerang (LinkBoomerang), link_hookshot (LinkHookshot),
 ## link_pillar (LinkPillar), link_shot (LinkShot: beams, the arrow, ice shards).
@@ -27,13 +28,14 @@ const AIR := "link_air"           # in one of his own leaps (Bomb Jump, Hookshot
 const PERCH := "link_perch"       # standing on one of his ice pillars (Vantage)
 const PERCH_SORT := Vector2(0, 1) # on a pillar he stands a pixel in front of its center, so he draws over it
 const SHIELD := "link_shield"     # the shield is raised (the W recast lives while this does)
+const AIRBOW := "link_airbow"     # Aerial Focus: drawing the bow in bullet time (the "airbow" animation set)
 
 ## Sound cues: [synthesized stand-in, volume dB, pitch, random pitch +-]. A file for a cue goes in
 ## rules.link.sounds {"cue": "sfx/file.ogg"} (see characters/link/sfx/README.md).
 const CUES := {
-	"swing1": ["swish", -9.0, 1.2, 0.06], "swing2": ["swish", -7.0, 0.95, 0.06],
+	"swing1": ["swish", -9.0, 1.2, 0.06], "swing2": ["swish", -7.0, 0.95, 0.06], "slash_hit": ["hit", -6.0, 0.85, 0.08],
 	"spin": ["whoosh", -5.0, 1.15, 0.04], "great_spin": ["whoosh", -2.0, 0.8, 0.0],
-	"spin_charge": ["chime", -16.0, 0.7, 0.0], "spin_full": ["ping", -9.0, 1.5, 0.0],
+	"spin_charge": ["chime", -16.0, 0.7, 0.0], "spin_full": ["pling", -7.0, 1.0, 0.0],
 	"plunge": ["boom", -6.0, 1.3, 0.05], "land": ["hit", -14.0, 0.7, 0.1], "launch": ["boom", -8.0, 1.6, 0.05],
 	"beam": ["zap", -12.0, 1.5, 0.05], "beam_hit": ["hit", -12.0, 1.3, 0.08],
 	"sword_ready": ["chime", -10.0, 1.3, 0.0], "sword_lost": ["clang", -18.0, 0.6, 0.0],
@@ -49,6 +51,7 @@ const CUES := {
 	"fairy": ["fairy", -4.0, 1.0, 0.0], "select": ["click", -14.0, 1.0, 0.0],
 	"bow_draw": ["chime", -14.0, 0.6, 0.0], "bow_full": ["ping", -8.0, 0.9, 0.0], "arrow_fire": ["zap", -2.0, 0.7, 0.0],
 	"arrow_hit": ["boom", -4.0, 1.4, 0.05], "prism": ["ping", -6.0, 1.7, 0.0], "hover": ["chime", -12.0, 1.1, 0.0],
+	"focus_in": ["slow_in", -6.0, 1.0, 0.0], "focus_out": ["slow_out", -8.0, 1.0, 0.0],
 }
 
 static var _s := {}       # host: Link net id -> state (see state())
@@ -74,6 +77,7 @@ static func register() -> void:
 	Kits.add_effect("link_stasis", func(e: Dictionary, ctx: Dictionary) -> void: stasis_effect(e, ctx))
 	Kits.add_effect("link_fairy", func(_e: Dictionary, ctx: Dictionary) -> void: fairy_effect(ctx))
 	Kits.add_effect("link_arrow", func(e: Dictionary, ctx: Dictionary) -> void: arrow_effect(e, ctx))
+	Kits.add_effect("link_air_arrow", func(e: Dictionary, ctx: Dictionary) -> void: air_arrow_effect(e, ctx))
 	Kits.add_effect("link_land", func(e: Dictionary, ctx: Dictionary) -> void: land_effect(e, ctx))
 	Kits.add_entity("link_bomb", LinkBomb)
 	Kits.add_entity("link_boomerang", LinkBoomerang)
@@ -84,6 +88,8 @@ static func register() -> void:
 	Kits.add_fx("link_vfx", func(w: World, d: Dictionary) -> void: LinkVisuals.play(w, d))
 	Kits.add_fx("link_sfx", func(w: World, d: Dictionary) -> void: play_sfx(w, d))
 	Kits.add_fx("link_stasis", func(w: World, d: Dictionary) -> void: _stasis_fx(w, d))
+	# Aerial Focus: his jump arc in progress lasts "k" times as long from here (same height and shape).
+	Kits.add_fx("link_arc", func(w: World, d: Dictionary) -> void: _arc_fx(w, d))
 
 
 static func install(ch: Champion) -> void:
@@ -100,6 +106,8 @@ static func install(ch: Champion) -> void:
 	ch.hooks["selected"] = func(c: Champion, _slot: String, _v: String) -> void: sfx(c, "select", null, true)
 	ch.hooks["draw"] = func(c: Champion, n: Node2D) -> void: LinkVisuals.draw_link(c, n)
 	ch.hooks["tip_extra"] = func(c: Champion, slot: String, expanded: bool) -> String: return tip_extra(c, slot, expanded)
+	ch.hooks["cast_clip"] = func(c: Champion, ab: Dictionary, clip: String) -> String: return cast_clip(c, ab, clip)
+	ch.hooks["trail_color"] = func(u: Unit, clip: String) -> Color: return trail_color(u, clip)
 
 
 static func scoreboard_rows(_ch: Champion) -> Array:
@@ -151,14 +159,9 @@ static func state(ch: Champion) -> Dictionary:
 	if not _s.has(ch.net_id):
 		_s[ch.net_id] = {"beam": false, "shield_to": 0.0, "parry_to": 0.0, "guard": 0.3, "refund": 0.6, "arc": 140.0,
 			"refunded": false, "refund_due": false, "parried": {}, "blocked_t": -1.0, "step": {}, "plunge": {}, "zip": {},
-			"hover": {}, "perch": 0, "reveal_t": 0.0, "rings": [], "stasis": {}, "flights": [], "full_sent": false, "sent": ""}
+			"focus": {}, "focused": false, "perch": 0, "reveal_t": 0.0, "rings": [], "stasis": {}, "flights": [],
+			"full_sent": false, "sent": ""}
 	return _s[ch.net_id]
-
-
-## Damage type of everything Link deals: physical with more bonus AD than AP, else magic.
-static func adaptive(ch: Unit) -> String:
-	var bonus_ad: float = ch.stats.attack_damage - ch.base_stats.attack_damage
-	return "physical" if bonus_ad >= ch.stats.ability_power else "magic"
 
 
 ## Every peer: Link's objects register themselves here (see track()).
@@ -213,10 +216,23 @@ static func _ctx(ch: Champion, slot: String, ability: String) -> Dictionary:
 		"dir": Vector2.from_angle(ch.face_angle)}
 
 
-static func _damage(u: Unit, amount: float, dtype: String, ctx: Dictionary, vfx := "slash1_c5", extra := []) -> void:
-	var list: Array = [{"type": "damage", "amount": amount, "damage_type": dtype, "vfx": vfx}]
+## Damages `u`. Sword hits show no sprite on the victim (`vfx` "none": the blade, its trail and the contact
+## sparks tell the story); `feel` adds damage-effect keys such as "knock" (px) and "impact" (contact sparks).
+static func _damage(u: Unit, amount: float, dtype: String, ctx: Dictionary, vfx := "none", extra := [], feel := {}) -> void:
+	var dmg := {"type": "damage", "amount": amount, "damage_type": dtype, "vfx": vfx}
+	dmg.merge(feel, true)
+	var list: Array = [dmg]
 	list.append_array(extra)
 	Effects.run(list, Effects.sub(ctx, {"target": u, "pos": u.global_position}))
+
+
+## Hit-stop for Link and the units in `ids` (Link's sprite freezes on its impact pose); with `punch` px the camera of
+## Link's player (and a little, a hit player's) is kicked along `dir` instead of shaken.
+static func _hitstop(ch: Champion, ids: Array, dur: float, dir := Vector2.ZERO, punch := 0.0) -> void:
+	var d := {"v": ids, "d": dur, "p": ch.global_position, "s": ch.net_id}
+	if punch > 0.0 and dir != Vector2.ZERO:
+		d.merge({"a": dir.angle(), "pu": punch})
+	ch.world.fx("hitstop", d)
 
 
 static func spawn_shot(ch: Champion, kind: String, from: Vector2, dir: Vector2, distance: float, speed: float, amount: float,
@@ -229,7 +245,8 @@ static func spawn_shot(ch: Champion, kind: String, from: Vector2, dir: Vector2, 
 
 
 static func _send_state(ch: Champion, st: Dictionary) -> void:
-	var d := {"v": ch.net_id, "b": st.beam, "s": st.shield_to, "p": st.parry_to, "pe": int(st.perch) != 0, "a": float(st.arc)}
+	var d := {"v": ch.net_id, "b": st.beam, "s": st.shield_to, "p": st.parry_to, "pe": int(st.perch) != 0, "a": float(st.arc),
+		"c": has(ch, COUNTER), "ar": air_shot(ch)}
 	var key := str(d)
 	if key != st.sent:
 		st.sent = key
@@ -309,17 +326,18 @@ static func tick(ch: Champion, delta: float) -> void:
 			ch.remove_status_id(AIR, ch)
 			st.plunge = {}
 			st.zip = {}
-	_tick_hover(ch, st, delta)
+	_tick_focus(ch, st, delta)
 	_tick_perch(ch, st, delta)
 	_tick_rings(ch, st, delta)
 	_tick_stasis(ch, st, delta)
 	_tick_flights(ch, st)
-	# A Great Spin at full charge: the "ting".
+	# A charge at full: the Great Spin's "pling" and a sparkle on the blade (it goes off on its own a moment later);
+	# the bow's chime and the Triforce.
 	if ch.charge_slot == "q":
 		if ch.charge_amount >= 0.999 and not bool(st.full_sent):
 			st.full_sent = true
 			sfx(ch, "spin_full")
-			w.fx("link_vfx", {"k": "bow_full", "v": ch.net_id, "p": ch.global_position})
+			w.fx("link_vfx", {"k": "glint", "v": ch.net_id, "p": ch.global_position})
 	elif ch.charge_slot == "r":
 		if ch.charge_amount >= 0.999 and not bool(st.full_sent):
 			st.full_sent = true
@@ -347,18 +365,31 @@ static func _tick_step(ch: Champion, st: Dictionary, delta: float) -> void:
 
 # ------------------------------------------------------------------ hooks ---
 
-## Bomb selected while his bomb is out: E detonates it.
+## Bomb selected while his bomb is out: E detonates it. In mid-leap (or while drawing that shot) R shoots down at
+## the ground ("air").
 static func ability_variant(ch: Champion, slot: String) -> String:
 	if slot == "e" and str(ch.selected.get("e", "")) == "bomb" and not bombs_of(ch).is_empty():
 		return "detonate"
+	if slot == "r" and air_shot(ch):
+		return "air"
 	return ""
+
+
+## Whether Link's R is his mid-air shot right now: in one of his leaps, or drawing that shot (also after landing).
+## Clients go by the host's word (link_state "ar"), so their aiming circle matches.
+static func air_shot(ch: Champion) -> bool:
+	if ch.world != null and ch.world.is_server:
+		if ch.charging != null and str(ch.charging.slot) == "r":
+			return str(ch.charging.ab.get("targeting", "")) == "point"
+		return has(ch, AIR)
+	return bool(vis.get(ch.net_id, {}).get("ar", false))
 
 
 static func charge_rate(ch: Champion, slot: String) -> float:
 	if slot != "r":
 		return 1.0
 	var st = _s.get(ch.net_id)
-	if st != null and not (st.hover as Dictionary).is_empty():
+	if st != null and str((st.focus as Dictionary).get("phase", "")) in ["in", "hold"]:
 		return num(ch, "aerial", "charge_rate", 2.5)
 	if st != null and int(st.perch) != 0:
 		return num(ch, "vantage", "charge_rate", 1.5)
@@ -377,18 +408,130 @@ static func charge_start(ch: Champion, slot: String, _ctx: Dictionary) -> void:
 		sfx(ch, "spin_charge")
 	elif slot == "r":
 		sfx(ch, "bow_draw")
-		# Aerial Focus: drawing the bow during his own leap holds him in the air.
+		# Aerial Focus: drawing the bow during his own leap slows it down to bullet time.
 		if has(ch, AIR) and ch.forced != null and ch.forced.dash:
-			st.hover = {"left": num(ch, "aerial", "hover", 1.0), "vel": ch.forced.vel}
-			ch.forced.vel = Vector2.ZERO
-			ch.play_clip("idle@airbow", 0.0)
-			ch.world.fx("lift", {"v": ch.net_id, "hold": true})
-			sfx(ch, "hover")
+			_start_focus(ch, st)
 
 
 static func charge_cancel(ch: Champion, slot: String) -> void:
 	if slot == "r":
-		_end_hover(ch, state(ch))
+		_end_focus(ch, state(ch), false)
+
+
+## The clip a cast plays (Champion "cast_clip" hook): the Light Arrow released in mid-air recoils in the air.
+static func cast_clip(ch: Champion, ab: Dictionary, clip: String) -> String:
+	if str(ab.get("slot", "")) == "r" and clip.begins_with("bow_fire") and has(ch, AIR) and ch.sprite_info != null \
+			and ch.sprite_info.clips.has("bow_fire_air"):
+		return "bow_fire_air"
+	return clip
+
+
+## Blade trail color (Unit "trail_color" hook, every peer): gold for a Counter strike, Master Sword cyan while
+## beams are ready, else white.
+static func trail_color(u: Unit, _clip: String) -> Color:
+	var v: Dictionary = vis.get(u.net_id, {})
+	if v.get("c", false):
+		return Color(1.0, 0.84, 0.38, 0.95)
+	if v.get("b", false):
+		return Color(0.55, 0.92, 1.0, 0.9)
+	return Color(0.95, 0.97, 1.0, 0.8)
+
+
+# ---------------------------------------------------------- Aerial Focus ---
+
+## Aerial Focus (bullet time): drawing the bow during one of his own leaps slows the leap to rules.link.aerial
+## "min_speed" over "ease_in" s; he hangs there, drifting, for up to "hold" s while he aims; the arrow flies (or fires
+## by itself when the hold runs out) and "linger" s later the leap speeds back up over "ease_out" s. The slow-down is
+## Unit.time_warp (the "warp" fx): every peer eases the jump arc with it, and the host scales the leap's speed and clock
+## by it. A leap with too little time left is stretched (same landing spot) so the slow-motion fits.
+static func _start_focus(ch: Champion, st: Dictionary) -> bool:
+	var f = ch.forced
+	if f == null or not f.dash:
+		return false
+	var rem := float(f.time)
+	if rem < 0.1:
+		return false
+	var need := num(ch, "aerial", "leap_time", 0.75)
+	var w := ch.world
+	if rem < need:
+		f.vel = Vector2(f.vel) * (rem / need)
+		f.time = need
+		# His jump arc keeps going (rising or falling, slowed with the leap), just stretched to match.
+		w.fx("link_arc", {"v": ch.net_id, "k": need / rem})
+		rem = need
+	# The leap may now last far longer than its own "in the air" status was set for.
+	var air := ch.find_status(AIR)
+	if not air.is_empty():
+		air.time = maxf(float(air.time), 10.0)
+	st.focus = {"phase": "in", "t": 0.0, "vel": Vector2(f.vel)}
+	st.focused = true
+	w.fx("warp", {"v": ch.net_id, "to": num(ch, "aerial", "min_speed", 0.05), "dur": num(ch, "aerial", "ease_in", 0.35)})
+	ch.add_status({"type": "buff", "id": AIRBOW, "time": 8.0, "add": {}, "mult": {}, "hidden": true, "anim_set": "airbow"}, ch, AIRBOW)
+	# The leap's own clip gives way to the draw (as an action: a running action would swallow the set's enter one-shot).
+	if ch.sprite_info != null:
+		for k in ["enter@airbow", "idle@airbow"]:
+			if ch.sprite_info.clips.has(k):
+				ch.play_clip(k, 0.0, k.begins_with("enter"))
+				break
+	sfx(ch, "focus_in")
+	return true
+
+
+static func _arc_fx(w: World, d: Dictionary) -> void:
+	var u = w.entities.get(int(d.get("v", 0)))
+	if u is Unit:
+		u.stretch_arc(float(d.get("k", 1.0)))
+
+
+static func _tick_focus(ch: Champion, st: Dictionary, delta: float) -> void:
+	var fo: Dictionary = st.focus
+	if fo.is_empty():
+		return
+	var f = ch.forced
+	if f == null or not f.dash or ch.dead:
+		_end_focus(ch, st, true)
+		return
+	var k := clampf(ch.time_warp, 0.0, 1.0)
+	f.vel = Vector2(fo.vel) * k
+	f.time = float(f.time) + delta * (1.0 - k)     # the leap's clock runs at time_warp too
+	# No run cycle in mid-air (slow-motion movement would read as walking): the airbow set, the shot, then "fall".
+	# A cast's own lock (the release) is left alone so its clip isn't cut.
+	if ch.anim_lock <= 0.0 or ch.anim_lock_kind != Unit.ANIM_CAST:
+		ch.set_anim_lock(Unit.ANIM_IDLE, 0.1)
+	fo.t = float(fo.t) + delta
+	match str(fo.phase):
+		"in", "hold":
+			if ch.charging == null:
+				fo.phase = "linger"
+				fo.t = 0.0
+				ch.remove_status_id(AIRBOW, ch)
+			elif str(fo.phase) == "in" and float(fo.t) >= num(ch, "aerial", "ease_in", 0.35):
+				fo.phase = "hold"
+				fo.t = 0.0
+			elif str(fo.phase) == "hold" and float(fo.t) >= num(ch, "aerial", "hold", 2.0):
+				ch.release_charge(ch.aim_point)    # the hold ran out: the arrow fires itself
+		"linger":
+			if float(fo.t) >= num(ch, "aerial", "linger", 0.15):
+				fo.phase = "out"
+				fo.t = 0.0
+				ch.world.fx("warp", {"v": ch.net_id, "to": 1.0, "dur": num(ch, "aerial", "ease_out", 0.5)})
+				sfx(ch, "focus_out")
+		"out":
+			if float(fo.t) >= num(ch, "aerial", "ease_out", 0.5) + 0.05:
+				st.focus = {}
+
+
+## The focus ends early (landed, knocked out of the leap, the draw cancelled): time speeds back up.
+static func _end_focus(ch: Champion, st: Dictionary, quick: bool) -> void:
+	if (st.focus as Dictionary).is_empty():
+		return
+	var was_out := str(st.focus.get("phase", "")) == "out"
+	st.focus = {}
+	ch.remove_status_id(AIRBOW, ch)
+	if not was_out or quick:
+		ch.world.fx("warp", {"v": ch.net_id, "to": 1.0, "dur": 0.15 if quick else num(ch, "aerial", "ease_out", 0.5)})
+		if not quick:
+			sfx(ch, "focus_out")
 
 
 static func tip_extra(ch: Champion, slot: String, _expanded: bool) -> String:
@@ -450,7 +593,8 @@ static func reset(ch: Champion) -> void:
 	if ch == null:
 		return
 	var st := state(ch)
-	st.hover = {}
+	_end_focus(ch, st, true)
+	st.focused = false
 	st.plunge = {}
 	st.zip = {}
 	st.step = {}
@@ -480,14 +624,13 @@ static func bash_effect(e: Dictionary, ctx: Dictionary) -> void:
 		{"type": "slow", "amount": Effects.num(e.get("slow"), ctx, 0.3), "duration": Effects.num(e.get("slow_time"), ctx, 1.0)}]
 	var hit := []
 	for u in _cone(ch, ch.global_position, dir, r, Effects.num(e.get("angle"), ctx, 120.0)):
-		_damage(u, amt, adaptive(ch), c, "spark", extra)
+		_damage(u, amt, "physical", c, "none", extra, {"impact": "contact_big"})
 		hit.append(u.net_id)
 	lower_shield(ch)
-	ch.world.fx("link_vfx", {"k": "bash", "p": ch.global_position, "a": dir.angle(), "r": r, "v": ch.net_id})
 	sfx(ch, "bash")
 	if not hit.is_empty():
 		hit.append(ch.net_id)
-		ch.world.fx("hitstop", {"v": hit, "d": 0.06, "p": ch.global_position})
+		_hitstop(ch, hit, 0.08, dir, 5.0)
 
 
 ## Where a hit on Link comes from: the ability's origin, else the attacker (INF: no direction).
@@ -620,19 +763,57 @@ static func _take_counter(ch: Champion) -> bool:
 
 
 ## A strike's step forward ("start_effects" of Q1 / Q2): slides him `distance` over `time` (the windup), so the
-## sword lands from the new spot. Not while rooted, pinned, airborne or on a pillar.
+## sword lands from the new spot. Not while rooted, pinned, airborne or on a pillar. With "lean" {clip, radius,
+## angle, max, max_vertical, bite} his sprite also leans in toward the nearest enemy in the strike's cone, as far
+## as the blade (the clip's "sword_tip" socket in its hit frame) needs to bite into its body (cosmetic).
 static func step_effect(e: Dictionary, ctx: Dictionary) -> void:
 	var ch := _champ(ctx)
 	if ch == null:
 		return
 	var st := state(ch)
 	var dist := Effects.num(e.get("distance"), ctx, 60.0)
+	var time := maxf(Effects.num(e.get("time"), ctx, 0.12), 0.03)
+	var dir := Vector2(ctx.get("dir", Vector2.RIGHT))
 	if dist <= 0.0 or int(st.perch) != 0 or ch.forced != null or ch.has_status("pin") or ch.has_status("root"):
+		dist = 0.0
+	else:
+		st.step = {"dir": dir, "left": dist, "speed": dist / time}
+	# Jump Strikes and instant Counter strikes don't lean.
+	if e.get("lean") is Dictionary and int(st.perch) == 0 and not has(ch, AIR) and not has(ch, COUNTER):
+		_strike_lean(ch, dir, dist, time, e.lean, ctx)
+
+
+static func _strike_lean(ch: Champion, dir: Vector2, step: float, time: float, spec: Dictionary, ctx: Dictionary) -> void:
+	if ch.sprite_info == null:
 		return
-	st.step = {"dir": Vector2(ctx.get("dir", Vector2.RIGHT)), "left": dist, "speed": dist / maxf(Effects.num(e.get("time"), ctx, 0.12), 0.03)}
+	var list = ch.sprite_info.clips.get(str(spec.get("clip", "")))
+	if not (list is Array) or list.is_empty():
+		return
+	var clip: Dictionary = list[0]
+	var at := ch.global_position + dir * step
+	var r := Effects.num(spec.get("radius"), ctx, 150.0)
+	var half := deg_to_rad(Effects.num(spec.get("angle"), ctx, 130.0)) * 0.5
+	var best: Unit = null
+	var bd := INF
+	for u in ch.world.query(at, r, ch.team):
+		var to: Vector2 = u.global_position - at
+		if to.length() > u.radius and absf(dir.angle_to(to)) > half:
+			continue
+		var d := to.length() - (10000.0 if u.is_champion else 0.0)   # champions first
+		if d < bd:
+			bd = d
+			best = u
+	if best == null:
+		return
+	var raw := ch.lean_needed(best, dir, clip, maxi(int(clip.hit), 0), {"max": 100000.0, "bite": float(spec.get("bite", 12.0))})
+	var mx := lerpf(float(spec.get("max", 45.0)), float(spec.get("max_vertical", spec.get("max", 45.0))), absf(dir.y))
+	var need := clampf(raw - step, 0.0, mx)
+	if need >= 1.0:
+		ch.world.fx("lunge", {"v": ch.net_id, "x": dir.x * need, "y": dir.y * need, "at": time, "r": minf(time, 0.1),
+			"h": 0.1, "b": 0.24, "q": (ch.anim_seq + 1) % 32768})
 
 
-## Q1 / Q2: a sword cone in front, a small step, a beam while at high health.
+## Q1 / Q2: a sword cone in front (sized to the blade plus the lean-in), a beam while at high health.
 static func strike_effect(e: Dictionary, ctx: Dictionary) -> void:
 	var ch := _champ(ctx)
 	if ch == null:
@@ -646,31 +827,33 @@ static func strike_effect(e: Dictionary, ctx: Dictionary) -> void:
 		amt *= 1.0 + num(ch, "shield", "counter_bonus", 0.4)
 	if _jump_strike(ch, st, ctx, amt):
 		return
-	var r := Effects.num(e.get("radius"), ctx, 310.0)
+	var r := Effects.num(e.get("radius"), ctx, 150.0)
 	var extra := []
 	if e.has("slow"):
 		extra.append({"type": "slow", "amount": Effects.num(e.slow, ctx, 0.25), "duration": Effects.num(e.get("slow_time"), ctx, 0.75)})
 	var c := Effects.sub(ctx, {"origin": ch.global_position, "aoe": true})
+	var feel := {"knock": Effects.num(e.get("knock"), ctx, 10.0), "impact": "contact_big" if counter else str(e.get("impact", "contact"))}
 	var hit := [ch.net_id]
 	for u in _cone(ch, ch.global_position, dir, r, Effects.num(e.get("angle"), ctx, 130.0)):
-		_damage(u, amt, adaptive(ch), c, "slash%d_c5" % (1 + stage % 3), extra)
+		_damage(u, amt, "physical", c, "none", extra, feel)
 		hit.append(u.net_id)
 	if hit.size() > 1:
-		ch.world.fx("hitstop", {"v": hit, "d": Effects.num(e.get("hitstop"), ctx, 0.04) * (1.5 if counter else 1.0), "p": ch.global_position})
+		var k := 1.5 if counter else 1.0
+		_hitstop(ch, hit, Effects.num(e.get("hitstop"), ctx, 0.07) * k, dir, Effects.num(e.get("punch"), ctx, 4.0) * k)
+		sfx(ch, "slash_hit")
 	# The sword bats his bomb along the swing.
 	for b in bombs_of(ch):
 		var to: Vector2 = b.global_position - ch.global_position
-		if to.length() <= r and (to.length() < 40.0 or absf(dir.angle_to(to)) <= deg_to_rad(80.0)):
+		if to.length() <= r + 40.0 and (to.length() < 40.0 or absf(dir.angle_to(to)) <= deg_to_rad(80.0)):
 			b.bat(to.normalized() if to.length() > 1.0 else dir, num(ch, "bomb", "bat", 400.0))
 			sfx(ch, "bat", b.global_position)
 	if bool(st.beam):
 		fire_beam(ch, dir)
-	ch.world.fx("link_vfx", {"k": "swing", "p": ch.global_position, "a": dir.angle(), "r": r, "an": Effects.num(e.get("angle"), ctx, 130.0),
-		"st": stage, "c": counter, "v": ch.net_id})
 	sfx(ch, "swing%d" % clampi(stage, 1, 2))
 
 
-## Q3: the Spin Attack (tapped) or Great Spin (held: bigger, stronger, knocks back at full charge).
+## Q3: the Spin Attack (tapped) or Great Spin (held: the area grows with the charge, knocks back at full charge).
+## Each enemy is hit when the blade sweeps past it (the spin clip's blade samples), not all at once.
 static func spin_effect(e: Dictionary, ctx: Dictionary) -> void:
 	var ch := _champ(ctx)
 	if ch == null:
@@ -684,20 +867,28 @@ static func spin_effect(e: Dictionary, ctx: Dictionary) -> void:
 		amt *= 1.0 + num(ch, "shield", "counter_bonus", 0.4)
 	if _jump_strike(ch, st, ctx, amt / Effects.num(e.get("mult"), ctx, 1.4)):
 		return
-	var r := Effects.num(e.get("radius"), ctx, 340.0)
+	var r := Effects.num(e.get("radius"), ctx, 120.0)
 	var extra := [{"type": "slow", "amount": Effects.num(e.get("slow"), ctx, 0.25), "duration": Effects.num(e.get("slow_time"), ctx, 1.0)}]
 	if full and e.has("knockback"):
 		extra.append({"type": "knockback", "distance": Effects.num(e.knockback, ctx, 120.0), "duration": 0.2, "from": "origin", "arc": 30})
-	var c := Effects.sub(ctx, {"origin": ch.global_position, "aoe": true})
-	var hit := [ch.net_id]
-	for u in ch.world.query(ch.global_position, r, ch.team):
-		_damage(u, amt, adaptive(ch), c, "slash2_c5", extra)
-		hit.append(u.net_id)
-	if hit.size() > 1:
-		ch.world.fx("hitstop", {"v": hit, "d": Effects.num(e.get("hitstop"), ctx, 0.07), "p": ch.global_position})
+	var spin := {"amt": amt, "r": r, "extra": extra, "ctx": Effects.sub(ctx, {"origin": ch.global_position, "aoe": true}),
+		"feel": {"knock": Effects.num(e.get("knock"), ctx, 12.0), "impact": "contact_big" if full or counter else "contact"},
+		"stop": Effects.num(e.get("hitstop"), ctx, 0.07), "big": false}
+	var clip = _spin_clip(ch, full)
+	var row := ch.sprite_row(ch.face_angle)
+	var w := ch.world
+	var cid := ch.net_id
+	for u in w.query(ch.global_position, r, ch.team):
+		var delay := _blade_pass(ch, clip, row, (u.global_position - ch.global_position).angle())
+		if delay <= 0.02:
+			_spin_hit(ch, u, spin)
+		else:
+			# By net id: the enemy (a minion...) may be gone by then.
+			var uid: int = u.net_id
+			w.schedule(delay, func() -> void: _spin_hit(w.entities.get(cid), w.entities.get(uid), spin))
 	for b in bombs_of(ch):
 		var to: Vector2 = b.global_position - ch.global_position
-		if to.length() <= r:
+		if to.length() <= r + 40.0:
 			b.bat(to.normalized() if to.length() > 1.0 else Vector2.from_angle(ch.face_angle), num(ch, "bomb", "bat", 400.0))
 	if bool(st.beam):
 		# The Spin releases a ring of light instead of a beam.
@@ -706,8 +897,64 @@ static func spin_effect(e: Dictionary, ctx: Dictionary) -> void:
 			"amount": beam_amount(ch) * num(ch, "beam", "ring_mult", 1.25), "ctx": _ctx(ch, "q", "Master Sword")})
 		ch.world.fx("link_vfx", {"k": "beam_ring", "p": ch.global_position, "r": ring_r, "v": ch.net_id})
 		sfx(ch, "beam")
-	ch.world.fx("link_vfx", {"k": "spin", "p": ch.global_position, "r": r, "full": full, "v": ch.net_id})
 	sfx(ch, "great_spin" if full else "spin")
+
+
+## One enemy meets the spinning blade: it is hurt (unless it got away meanwhile) and freezes for a moment; Link's
+## own pose freezes only on the first champion or large monster, so the spin keeps flowing.
+static func _spin_hit(ch: Champion, u: Unit, spin: Dictionary) -> void:
+	if not is_instance_valid(ch) or ch.dead or not is_instance_valid(u) or u.dead \
+			or u.global_position.distance_to(ch.global_position) > float(spin.r) + u.radius + 40.0:
+		return
+	_damage(u, float(spin.amt), "physical", spin.ctx, "none", spin.extra, spin.feel)
+	var ids := [u.net_id]
+	if not bool(spin.big) and (u.is_champion or (u is Monster and (u.large or u.epic))):
+		spin.big = true
+		ids.append(ch.net_id)
+	ch.world.fx("hitstop", {"v": ids, "d": float(spin.stop), "p": u.global_position, "s": ch.net_id})
+	sfx(ch, "slash_hit", u.global_position)
+
+
+static func _spin_clip(ch: Champion, full: bool):
+	if ch.sprite_info == null:
+		return null
+	for k in (["spin_full", "spin"] if full else ["spin"]):
+		var list = ch.sprite_info.clips.get(k)
+		if list is Array and not list.is_empty():
+			return list[0]
+	return null
+
+
+## Seconds after a spin clip starts until its blade tip sweeps past world direction `ang` (0 without blade
+## samples). The tip ring is drawn as an ellipse (the camera looks down at an angle); normalizing it by its extents
+## turns screen angles back into ground directions. The first pass counts.
+static func _blade_pass(ch: Champion, clip, row: int, ang: float) -> float:
+	if not (clip is Dictionary):
+		return 0.0
+	var hit := maxf(float(clip.hit), 0.0)
+	var end := float(clip.land) if int(clip.land) > int(clip.hit) else float(clip.frames) - 1.0
+	var samples: Array = ch.blade_path(clip, row, hit, end)
+	if samples.size() < 4:
+		return 0.0
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for s in samples:
+		var tip: Vector3 = s[1]
+		lo = lo.min(Vector2(tip.x, tip.y))
+		hi = hi.max(Vector2(tip.x, tip.y))
+	var cen := (lo + hi) * 0.5
+	var ext := ((hi - lo) * 0.5).max(Vector2(1.0, 1.0))
+	var best := hit
+	var bd := INF
+	for s in samples:
+		var tip: Vector3 = s[1]
+		var d := absf(angle_difference(((Vector2(tip.x, tip.y) - cen) / ext).angle(), ang))
+		if d <= 0.3:
+			return float(s[0]) / float(clip.fps)
+		if d < bd:
+			bd = d
+			best = float(s[0])
+	return best / float(clip.fps)
 
 
 ## A strike cast in the air (his own leap) or from a pillar becomes a Jump Strike: he plunges down where he
@@ -731,7 +978,9 @@ static func beam_amount(ch: Champion) -> float:
 	return num(ch, "beam", "amount", 40.0, "q")
 
 
-## The Master Sword beam: a crescent of light that flies on and stops at the first enemy.
+## The Master Sword beam: a crescent of light that flies on and stops at the first enemy. It is drawn leaving the
+## blade tip (LinkShot eases from there); its path starts close in front of him, so a target right in front of
+## the blade (after the strikes' steps) is still hit.
 static func fire_beam(ch: Champion, dir: Vector2) -> void:
 	var ctx := _ctx(ch, "q", "Master Sword")
 	ctx.dir = dir
@@ -785,7 +1034,12 @@ static func land_effect(_e: Dictionary, ctx: Dictionary) -> void:
 		return
 	var st := state(ch)
 	ch.remove_status_id(AIR, ch)
-	_end_hover(ch, st)
+	_end_focus(ch, st, true)
+	# Coming down from bullet time: a proper landing (knees bend, the bow comes down).
+	var focused := bool(st.focused)
+	st.focused = false
+	if focused and not ch.dead and ch.sprite_info != null and ch.sprite_info.clips.has("land"):
+		ch.play_clip("land", 0.0, true)
 	var zip: Dictionary = st.zip
 	st.zip = {}
 	if not zip.is_empty():
@@ -817,10 +1071,10 @@ static func _plunge(ch: Champion, st: Dictionary) -> void:
 	var extra := [{"type": "slow", "amount": num(ch, "plunge", "slow", 0.3), "duration": num(ch, "plunge", "slow_time", 1.0)}]
 	var hit := [ch.net_id]
 	for u in ch.world.query(ch.global_position, r, ch.team):
-		_damage(u, float(p.amount), adaptive(ch), c, "slash3_c5", extra)
+		_damage(u, float(p.amount), "physical", c, "none", extra, {"knock": 10.0, "impact": "contact_big"})
 		hit.append(u.net_id)
 	if hit.size() > 1:
-		ch.world.fx("hitstop", {"v": hit, "d": 0.08, "p": ch.global_position})
+		_hitstop(ch, hit, 0.09, Vector2.DOWN, 6.0)
 	for b in bombs_of(ch):
 		if b.global_position.distance_to(ch.global_position) <= r:
 			b.bat((b.global_position - ch.global_position).normalized(), num(ch, "bomb", "bat", 400.0))
@@ -830,33 +1084,6 @@ static func _plunge(ch: Champion, st: Dictionary) -> void:
 		ch.world.fx("link_vfx", {"k": "beam_ring", "p": ch.global_position, "r": num(ch, "beam", "ring_radius", 600.0), "v": ch.net_id})
 	ch.world.fx("link_vfx", {"k": "plunge", "p": ch.global_position, "r": r, "v": ch.net_id})
 	sfx(ch, "plunge")
-
-
-## Aerial Focus: while he draws the bow in mid-leap the leap holds still (up to rules.link.aerial.hover s).
-static func _tick_hover(ch: Champion, st: Dictionary, delta: float) -> void:
-	var h: Dictionary = st.hover
-	if h.is_empty():
-		return
-	if ch.forced == null or not ch.forced.dash or ch.dead:
-		_end_hover(ch, st)
-		return
-	ch.forced.time = float(ch.forced.time) + delta   # the leap's clock waits
-	h.left = float(h.left) - delta
-	if float(h.left) <= 0.0 or ch.charging == null:
-		_end_hover(ch, st)
-
-
-static func _end_hover(ch: Champion, st: Dictionary) -> void:
-	var h: Dictionary = st.hover
-	if h.is_empty():
-		return
-	st.hover = {}
-	var left := 0.3
-	if ch.forced != null and ch.forced.dash:
-		ch.forced.vel = h.vel
-		left = maxf(float(ch.forced.time), 0.1)
-	ch.world.fx("lift", {"v": ch.net_id, "h": 0.0})
-	ch.world.fx("arc", {"v": ch.net_id, "d": left, "h": 30.0, "from_current": true})
 
 
 # ----------------------------------------------------------------- Vantage ---
@@ -947,11 +1174,27 @@ static func bomb_effect(e: Dictionary, ctx: Dictionary) -> void:
 	for old in bombs_of(ch):
 		old.explode()
 	var to: Vector2 = ch.world.map.clamp_inside(ctx.get("pos", ch.global_position))
-	var b: LinkBomb = ch.world.spawn("link_bomb", {"pos": ch.global_position, "to": to, "team": ch.team, "owner": ch.net_id,
-		"char": ch.char_id})
+	var dir := (to - ch.global_position).normalized() if to.distance_to(ch.global_position) > 1.0 else Vector2.from_angle(ch.face_angle)
+	# It leaves his hand: the lob starts under the hand, at the hand's height (the bomb drawn centered on it).
+	var hand := clip_socket(ch, "bomb_throw", "hand_item", dir, Vector2(dir.x * 24.0, -36.0))
+	var b: LinkBomb = ch.world.spawn("link_bomb", {"pos": ch.global_position + Vector2(hand.x, 0.0), "to": to,
+		"h0": -hand.y - LinkBomb.RADIUS * 0.6, "team": ch.team, "owner": ch.net_id, "char": ch.char_id})
 	b.init_server(e, ctx)
 	b.fuse = Effects.num(e.get("fuse"), ctx, 8.0)
 	sfx(ch, "bomb_throw")
+
+
+## Where socket `sock` is, relative to Link's position, in the hit frame of `clip_name` drawn facing `dir`: the spot
+## a gadget leaves his hand. `fallback` without sockets.
+static func clip_socket(ch: Champion, clip_name: String, sock: String, dir: Vector2, fallback: Vector2) -> Vector2:
+	if ch.sprite_info == null:
+		return fallback
+	var list = ch.sprite_info.clips.get(clip_name)
+	if not (list is Array) or list.is_empty():
+		return fallback
+	var clip: Dictionary = list[0]
+	var o := ch.socket_offset(clip, maxi(int(clip.hit), 0), ch.sprite_row(dir.angle()), sock)
+	return Vector2(o.x, o.y) if o != Vector3.INF else fallback
 
 
 static func detonate_effect(ctx: Dictionary) -> void:
@@ -977,7 +1220,7 @@ static func bomb_blast(ch: Champion, pos: Vector2, e: Dictionary, ctx: Dictionar
 	var amt := Effects.num(e.get("amount"), ctx, 70.0)
 	var hit := []
 	for u in w.query(pos, r, ch.team):
-		_damage(u, amt, adaptive(ch), c, "burst", extra)
+		_damage(u, amt, "magic", c, "burst", extra)
 		hit.append(u.net_id)
 	if not hit.is_empty():
 		w.fx("hitstop", {"v": hit, "d": 0.06, "p": pos})
@@ -1072,6 +1315,7 @@ static func cryonis_effect(e: Dictionary, ctx: Dictionary) -> void:
 	var p: LinkPillar = w.spawn("link_pillar", {"pos": pos, "team": ch.team, "owner": ch.net_id, "char": ch.char_id, "river": river,
 		"half": size, "color": LinkVisuals.COL_ICE})
 	p.init_pillar(ch, e, ctx, dur)
+	w.fx("link_vfx", {"k": "slate_ray", "p": ch.global_position, "to": pos, "v": ch.net_id})
 	sfx(ch, "cryonis", pos)
 
 
@@ -1130,8 +1374,10 @@ static func stasis_effect(e: Dictionary, ctx: Dictionary) -> void:
 		return
 	if best is LinkPillar:
 		best.frozen_until = w.time + obj
-		w.fx("link_stasis", {"t": best.net_id, "u": w.time + obj, "x": 0.0, "y": 0.0, "n": 0.0})
-		w.schedule(obj, func(): if is_instance_valid(best): w.fx("link_stasis", {"t": best.net_id, "e": true}))
+		var pid: int = best.net_id
+		w.fx("link_stasis", {"t": pid, "u": w.time + obj, "x": 0.0, "y": 0.0, "n": 0.0})
+		# By id: the pillar may be gone by then (a lambda holding a freed object makes Godot complain).
+		w.schedule(obj, func(): if w.entities.has(pid): w.fx("link_stasis", {"t": pid, "e": true}))
 		return
 	var u: Unit = best
 	var dur := Effects.num(e.get("duration"), ctx, 1.25)
@@ -1256,24 +1502,94 @@ static func fairy_effect(ctx: Dictionary) -> void:
 
 # -------------------------------------------------------------- Light Arrow ---
 
-static func arrow_effect(e: Dictionary, ctx: Dictionary) -> void:
-	var ch := _champ(ctx)
-	if ch == null:
-		return
-	var dir: Vector2 = ctx.get("dir", Vector2.RIGHT)
+## The Light Arrow's damage for this draw: `min_mult` at the minimum charge up to the full amount.
+static func _arrow_amount(ch: Champion, e: Dictionary, ctx: Dictionary) -> float:
 	var charge := float(ctx.get("charge", 1.0))
 	var spec = ch.def.abilities.r.get("charge", {})
 	var min_frac := 0.0
 	if spec is Dictionary:
 		min_frac = clampf(float(spec.get("min", 0.4)) / maxf(float(spec.get("max", 1.5)), 0.05), 0.0, 0.99)
 	var k := clampf((charge - min_frac) / (1.0 - min_frac), 0.0, 1.0)
-	var amt := Effects.num(e.get("amount"), ctx, 200.0) * lerpf(Effects.num(e.get("min_mult"), ctx, 0.6), 1.0, k)
+	return Effects.num(e.get("amount"), ctx, 200.0) * lerpf(Effects.num(e.get("min_mult"), ctx, 0.6), 1.0, k)
+
+
+## The health fraction below which a fully drawn arrow executes a champion (0 if not fully drawn).
+static func _arrow_execute(e: Dictionary, ctx: Dictionary) -> float:
+	return Effects.num(e.get("execute"), ctx, 0.0) if float(ctx.get("charge", 0.0)) >= 0.999 else 0.0
+
+
+## A fully drawn Light Arrow: a champion it left below `frac` of its health dies.
+static func try_execute(ch: Champion, u: Unit, frac: float, ctx: Dictionary) -> void:
+	if frac <= 0.0 or not is_instance_valid(u) or u.dead or not u.is_champion or u.hp > u.stats.max_hp * frac:
+		return
+	u.take_damage(u.hp + 1.0, ch, "true", {"raw": true, "ability": "r", "vfx": "none"})
+	ch.world.fx("link_vfx", {"k": "execute", "p": u.global_position, "v": ch.net_id})
+	ch.world.fx("hitstop", {"v": [u.net_id, ch.net_id], "d": 0.16, "p": u.global_position, "s": ch.net_id})
+	sfx(ch, "arrow_hit", u.global_position)
+
+
+static func arrow_effect(e: Dictionary, ctx: Dictionary) -> void:
+	var ch := _champ(ctx)
+	if ch == null:
+		return
+	var dir: Vector2 = ctx.get("dir", Vector2.RIGHT)
+	var k := clampf(float(ctx.get("charge", 1.0)), 0.0, 1.0)
+	var amt := _arrow_amount(ch, e, ctx)
 	var rng := float(ctx.get("range", 1500.0))
-	var a := spawn_shot(ch, "arrow", ch.global_position + dir * 50.0, dir, rng, Effects.num(e.get("speed"), ctx, 3000.0), amt, adaptive(ch), ctx)
+	var a := spawn_shot(ch, "arrow", ch.global_position + dir * 50.0, dir, rng, Effects.num(e.get("speed"), ctx, 3000.0), amt, str(e.get("damage_type", "physical")), ctx)
 	a.minion_mult = Effects.num(e.get("minion_mult"), ctx, 0.4)
 	a.slow = Effects.num(e.get("slow"), ctx, 0.4)
 	a.slow_time = Effects.num(e.get("slow_time"), ctx, 1.25)
 	a.reveal_time = Effects.num(e.get("reveal"), ctx, 3.0)
+	a.execute = _arrow_execute(e, ctx)
 	ch.world.fx("link_vfx", {"k": "arrow_fire", "p": ch.global_position, "a": dir.angle(), "v": ch.net_id})
 	ch.world.fx("screen_flash", {"v": ch.net_id, "color": Color(1.0, 0.98, 0.85, 0.3 + 0.25 * k), "d": 0.15})
 	sfx(ch, "arrow_fire")
+
+
+## The Light Arrow from mid-air (Aerial Focus): shot down at a spot on the ground, where it explodes like an
+## Ancient Arrow. Nobody but Link's player sees where it will land (his aiming circle) until it strikes.
+static func air_arrow_effect(e: Dictionary, ctx: Dictionary) -> void:
+	var ch := _champ(ctx)
+	if ch == null:
+		return
+	var w := ch.world
+	var to: Vector2 = ctx.get("pos", ch.global_position)
+	var k := clampf(float(ctx.get("charge", 1.0)), 0.0, 1.0)
+	var h := ch.lift + 60.0
+	var delay := clampf(sqrt(ch.global_position.distance_squared_to(to) + h * h) / Effects.num(e.get("speed"), ctx, 2600.0), 0.12, 0.6)
+	var blast := {"amt": _arrow_amount(ch, e, ctx), "dt": str(e.get("damage_type", "physical")), "r": Effects.num(e.get("radius"), ctx, 175.0),
+		"center": Effects.num(e.get("center"), ctx, 65.0), "mm": Effects.num(e.get("minion_mult"), ctx, 0.4),
+		"slow": Effects.num(e.get("slow"), ctx, 0.4), "slow_time": Effects.num(e.get("slow_time"), ctx, 1.25),
+		"reveal": Effects.num(e.get("reveal"), ctx, 3.0), "ex": _arrow_execute(e, ctx)}
+	w.fx("link_vfx", {"k": "air_arrow", "p": to, "v": ch.net_id, "d": delay, "a": (to - ch.global_position).angle()})
+	w.fx("screen_flash", {"v": ch.net_id, "color": Color(1.0, 0.98, 0.85, 0.3 + 0.25 * k), "d": 0.15})
+	sfx(ch, "arrow_fire")
+	var cid := ch.net_id
+	w.schedule(delay, func() -> void: _air_blast(w.entities.get(cid), to, blast, ctx))
+
+
+static func _air_blast(ch, at: Vector2, b: Dictionary, ctx: Dictionary) -> void:
+	if not (ch is Champion):
+		return
+	var w: World = ch.world
+	var champs := []
+	for u in w.query(at, float(b.r), ch.team):
+		var extra := []
+		if float(b.slow) > 0.0:
+			extra.append({"type": "slow", "amount": b.slow, "duration": b.slow_time})
+		if float(b.reveal) > 0.0 and u.is_champion:
+			extra.append({"type": "reveal", "duration": b.reveal})
+		_damage(u, float(b.amt) * (1.0 if (u.is_champion or u is Monster) else float(b.mm)), str(b.dt), ctx, "spark", extra)
+		if u.is_champion:
+			champs.append(u.net_id)
+			# Only the very middle of the blast executes.
+			if u.global_position.distance_to(at) <= float(b.center):
+				try_execute(ch, u, float(b.ex), ctx)
+	for bomb in bombs_of(ch):
+		if bomb.global_position.distance_to(at) <= float(b.r) + LinkBomb.RADIUS:
+			bomb.light_touch((bomb.global_position - at).normalized())
+	w.fx("link_vfx", {"k": "air_blast", "p": at, "v": ch.net_id, "r": float(b.r), "full": float(b.ex) > 0.0})
+	if not champs.is_empty():
+		w.fx("hitstop", {"v": champs, "d": 0.1, "p": at})
+	sfx(ch, "arrow_hit", at)

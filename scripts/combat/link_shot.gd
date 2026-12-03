@@ -7,7 +7,7 @@ extends Projectile
 
 const SPECS := {
 	# visual radius, hit half-width, hit vfx, prop name
-	"beam": [13.0, 35.0, "slash1_c5", "beam"],
+	"beam": [13.0, 35.0, "spark", "beam"],
 	"arrow": [16.0, 45.0, "spark", "light_arrow"],
 	"shard": [7.0, 18.0, "spark", "shard"],
 }
@@ -21,9 +21,13 @@ var dtype := "magic"
 var slow := 0.0
 var slow_time := 0.0
 var reveal_time := 0.0
+var execute := 0.0           # a fully drawn Light Arrow: champions it leaves below this health fraction die
 var group := {}              # shards of one shatter share this: target net id -> shards that already hit it
 var age := 0.0
 var _touched := {}           # bombs and pillars this shot already touched
+var _vis_off := Vector2.ZERO # where it left the blade / the bow on screen, relative to its start (eases away)
+
+const VIS_EASE := 0.12
 
 
 func setup(d: Dictionary) -> void:
@@ -76,9 +80,11 @@ func _hit_unit(u: Unit) -> bool:
 		world.fx("hitstop", {"v": [u.net_id], "d": 0.1, "p": u.global_position})
 		world.fx("link_vfx", {"k": "arrow_hit", "p": u.global_position, "v": ch.net_id})
 		LinkKit.sfx(ch, "arrow_hit", u.global_position)
+		LinkKit.try_execute(ch, u, execute, ctx)
 	elif shot == "beam":
 		LinkKit.sfx(ch, "beam_hit", u.global_position)
-	return shot != "arrow"
+	# The arrow passes through minions and monsters and stops at the first champion.
+	return shot != "arrow" or u.is_champion
 
 
 func _swept_step(delta: float) -> void:
@@ -112,6 +118,7 @@ func _prism(ch: Champion, p) -> void:
 		n.slow = slow
 		n.slow_time = slow_time
 		n.reveal_time = reveal_time
+		n.execute = execute
 		n._touched = _touched.duplicate()
 		n.hit_ids = hit_ids.duplicate()
 	world.fx("link_vfx", {"k": "prism", "p": p.global_position, "v": ch.net_id})
@@ -125,6 +132,13 @@ func _ready() -> void:
 			trail.width = 26.0
 		"beam":
 			trail.width = 18.0
+	# Every peer: a beam leaves the blade tip, the arrow the bow, as Link's sprite shows them right now; the
+	# drawing eases from there onto the shot's real line.
+	var ch = world.entities.get(owner_id) if world != null else null
+	if ch is Unit and shot != "shard":
+		var p: Vector2 = ch.weapon_tip() if shot == "beam" else ch.socket("bow")
+		if p.is_finite() and p.distance_to(global_position) < 180.0:
+			_vis_off = p - global_position
 
 
 func _process(delta: float) -> void:
@@ -134,9 +148,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var off := Vector2.ZERO
+	if _vis_off != Vector2.ZERO and age < VIS_EASE:
+		var k := age / VIS_EASE
+		off = (_vis_off * (1.0 - k * k * (3.0 - 2.0 * k))).rotated(-rotation)
 	var spec: Array = SPECS.get(shot, SPECS.beam)
-	if LinkVisuals.draw_prop(self, char_id, str(spec[3]), Vector2.ZERO, age, 0.0, 1.0):
+	if LinkVisuals.draw_prop(self, char_id, str(spec[3]), off, age, 0.0, 1.0):
 		return
+	draw_set_transform(off)
 	match shot:
 		"beam":
 			# A crescent of light, convex side forward.
