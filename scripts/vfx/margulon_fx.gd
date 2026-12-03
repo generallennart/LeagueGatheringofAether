@@ -540,6 +540,7 @@ class MgLayer extends Node2D:
 	var _cigar_t := {}           # unit id -> time of the next cigar puff
 	var _w_t := {}               # caster id -> W bookkeeping
 	var _steam := {}             # caster id -> steam time left (W recast end animation)
+	var _steam_dur := {}         # caster id -> its total (the punish window), for the fading barrel glow
 	var _t := 0.0
 
 	func _ready() -> void:
@@ -699,6 +700,7 @@ class MgLayer extends Node2D:
 				_w_off(d)
 			"w_end":
 				_steam[int(d.get("c", -1))] = float(d.get("dur", 1.0))
+				_steam_dur[int(d.get("c", -1))] = float(d.get("dur", 1.0))
 			"e_aim":
 				_e_aim(d)
 			"e_lock":
@@ -870,6 +872,7 @@ class MgLayer extends Node2D:
 		var c := int(d.get("c", -1))
 		if bool(d.get("recast", false)):
 			_steam[c] = 1.0
+			_steam_dur[c] = 1.0
 		var st: Dictionary = states.get(c, {})
 		var t := MargulonFx.unit(st.get("w", d.get("t", -1)))
 		if t != null:
@@ -1086,10 +1089,18 @@ class MgLayer extends Node2D:
 			var left: float = _steam[id] - delta
 			if left <= 0.0:
 				_steam.erase(id)
+				_steam_dur.erase(id)
 				continue
 			_steam[id] = left
 			var u := MargulonFx.unit(id)
-			if u != null and randf() < 0.6:
+			var k: float = left / maxf(float(_steam_dur.get(id, 1.0)), 0.01)   # 1 -> 0 over the punish window
+			if u != null:
+				# heat shimmer off the barrels, cooling with the window
+				var hm := u.global_position + MargulonFx.socket(u, "muzzle")
+				spawn({"p": hm + Vector2(randf_range(-16.0, 16.0), randf_range(-8.0, 8.0)), "v": Vector2(0, -90.0),
+					"life": 0.45, "tex": Vfx.glow(), "s0": 26.0 * k + 8.0, "s1": 6.0,
+					"c0": Color(ORANGE.lerp(HOT, k), 0.5 * k), "c1": Color(EMBER, 0.0), "layer": 2})
+			if u != null and randf() < 0.75:
 				var m := u.global_position + MargulonFx.socket(u, "muzzle")
 				spawn({"p": m + Vector2(randf_range(-10.0, 10.0), 0), "v": Vector2(randf_range(-30.0, 30.0), -110.0),
 					"drag": 0.8, "acc": Vector2(0, -30), "life": 1.1, "tex": MargulonFx.tex("smoke"), "frames": 8,
@@ -1431,6 +1442,16 @@ class MgCanvas extends Node2D:
 				# barrel heat glow at the muzzle (orange, grows with the ramp)
 				draw_texture_rect(Vfx.glow(), Rect2(m - Vector2.ONE * (24.0 + 30.0 * ramp), Vector2.ONE * (48.0 + 60.0 * ramp)), false,
 					Color(ORANGE.lerp(HOT, ramp), 0.35 + 0.45 * ramp))
+		# W end (punish window): the barrels glow orange and cool to nothing over exactly its duration
+		for sid in lay._steam.keys():
+			var su := MargulonFx.unit(sid)
+			if su == null:
+				continue
+			var k: float = float(lay._steam[sid]) / maxf(float(lay._steam_dur.get(sid, 1.0)), 0.01)
+			var sm := su.global_position + MargulonFx.socket(su, "muzzle")
+			var gs := 40.0 + 50.0 * k
+			draw_texture_rect(Vfx.glow(), Rect2(sm - Vector2.ONE * gs, Vector2.ONE * gs * 2.0), false, Color(ORANGE.lerp(HOT, k * 0.6), 0.75 * k))
+			draw_texture_rect(Vfx.glow(), Rect2(sm - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(HOT, 0.9 * k))
 		# cigar ember glow on every Margulon
 		for c in w.champions.values():
 			if not is_instance_valid(c) or c.dead or not c.visible or str(c.char_id) != MargulonFx.CHAR:
