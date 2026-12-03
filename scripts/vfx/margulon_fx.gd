@@ -30,6 +30,9 @@ const WHITE_HOT := Color(1.0, 0.97, 0.88)
 const BRASS := Color(0.851, 0.643, 0.255)     # #D9A441
 const VIOLET := Color(0.608, 0.361, 1.0)      # #9B5CFF
 const VIOLET_HOT := Color(0.84, 0.72, 1.0)
+const OLD_GLORY_RED := Color(0.92, 0.2, 0.26)
+const OLD_GLORY_BLUE := Color(0.32, 0.46, 1.0)
+const STAR_COLS: Array[Color] = [Color(1, 1, 1), Color(0.92, 0.2, 0.26), Color(0.32, 0.46, 1.0)]
 const SMOKE := Color(0.42, 0.4, 0.4)
 const SMOKE_DK := Color(0.2, 0.19, 0.19)
 const STEAM := Color(0.92, 0.93, 0.95)
@@ -278,9 +281,11 @@ static func draw_preview(n: CanvasItem, kind: String, from: Vector2, at: Vector2
 		"w":
 			var lock := float(opts.get("lock", 700.0))
 			var brk := float(opts.get("break", 900.0))
-			n.draw_circle(from, lock, Color(col, 0.06))
-			n.draw_arc(from, lock, 0, TAU, 96, Color(col, 0.9), 2.5, true)
-			_dashed_circle(n, from, brk, Color(LOCK, 0.55), 2.0, 64, tm * 0.15)
+			n.draw_circle(from, lock, Color(col, 0.08))
+			n.draw_arc(from, lock, 0, TAU, 96, Color(0, 0, 0, 0.35), 7.0, true)
+			n.draw_arc(from, lock, 0, TAU, 96, Color(col, 0.95), 3.5, true)
+			_dashed_circle(n, from, brk, Color(0, 0, 0, 0.3), 6.0, 64, tm * 0.15)
+			_dashed_circle(n, from, brk, Color(LOCK, 0.8), 3.0, 64, tm * 0.15)
 			var tgt = opts.get("target")
 			if tgt is Unit and is_instance_valid(tgt):
 				_reticle(n, tgt.global_position, tgt.radius + 18.0, 1.0, tm, Color(LOCK, 0.9), 0.5)
@@ -341,6 +346,32 @@ static func _reticle(n: CanvasItem, c: Vector2, r: float, tight: float, tm: floa
 		for i in 6:
 			var a := -rot * 0.5 + i * TAU / 6.0
 			n.draw_circle(c + Vector2.from_angle(a) * r * 0.85, 2.5, Color(VIOLET_HOT, 0.8 * arcane * col.a))
+
+
+## A five-pointed star (outline points, closed): the "spell" shape of a man who learned magic from a flag.
+static func star_pts(c: Vector2, r: float, inner := 0.45, rot := -PI * 0.5, sq := 1.0) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := rot + i * PI / 5.0
+		var rr := r if i % 2 == 0 else r * inner
+		pts.append(c + Vector2(cos(a) * rr, sin(a) * rr * sq))
+	return pts
+
+
+## The star-in-a-circle "spell circle": a pentagram-ish star drawn as one line (the 5 points joined skipping one),
+## a ring, and little stars at the tips. Used for the E reticle and the heli's ground circle.
+static func spell_star(n: CanvasItem, c: Vector2, r: float, rot: float, col: Color, width: float, sq := 1.0, tips := true) -> void:
+	var pts := PackedVector2Array()
+	for i in 6:
+		var a := rot + (i * 2 % 5) * TAU / 5.0
+		pts.append(c + Vector2(cos(a) * r, sin(a) * r * sq))
+	n.draw_polyline(pts, Color(0, 0, 0, col.a * 0.35), width + 3.0, true)
+	n.draw_polyline(pts, col, width, true)
+	if tips:
+		for i in 5:
+			var a := rot + i * TAU / 5.0
+			var tp := c + Vector2(cos(a) * r, sin(a) * r * sq)
+			n.draw_colored_polygon(star_pts(tp, 7.0, 0.45, -PI * 0.5, 1.0), Color(STAR_COLS[i % 3], col.a))
 
 
 # ============================================================ one-shot emitters ===
@@ -489,6 +520,8 @@ static func explosion(w: World, p: Vector2, r: float, big: bool) -> void:
 		"radius": r * 0.55, "dir": Vector2.UP, "spread": 30.0, "v": [30.0, 90.0], "scale": [0.08, 0.16],
 		"angle": true, "spin": 90.0,
 		"cols": [Color(VIOLET_HOT, 0.0), Color(VIOLET_HOT, 0.9), Color(VIOLET, 0.0)], "offs": [0.0, 0.25, 1.0], "z": 3})
+	if lay != null:
+		lay.stars(p + Vector2(0, -20), 7 if big else 5, r * 1.1, 0.9, 14.0)
 	w.shake_at(p, 9.0 if big else 6.5)
 
 
@@ -615,6 +648,47 @@ class MgLayer extends Node2D:
 			"q_bounce":
 				var o := MargulonFx.ord(d.get("o"))
 				_bounce(p - Vector2(0, OrdLook.grenade_z(o) if o != null else 0.0))
+			"q_hit":   # the grenade bonks a champion in flight: clang, then cartoon stun stars for the 0.75 s stun
+				var hu := MargulonFx.unit(d.get("u"))
+				var hp: Vector2 = p if hu == null else hu.global_position + Vector2(0, -hu.radius * 0.6)
+				spawn({"p": hp, "life": 0.14, "tex": MargulonFx.tex("flare"), "s0": 90.0, "s1": 30.0, "rot": PI / 4.0,
+					"c0": Color(1, 1, 1, 1), "c1": Color(GOLD, 0.0), "layer": 2})
+				spawn({"p": hp, "life": 0.3, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 110.0,
+					"c0": Color(1, 1, 1, 0.9), "c1": Color(GOLD, 0.0), "layer": 2})
+				stars(hp, 6, 260.0, 0.6, 14.0)
+				if hu != null:
+					spawn({"p": hp, "kind": "orbit", "u": hu.net_id, "life": 0.75, "c0": Color(1, 1, 1, 1),
+						"c1": Color(1, 1, 1, 0.6), "layer": 1})
+				world.shake_at(hp, 4.0)
+			"q_land":   # it lands and hops: a dirt puff, and the marker's fuse restarts with the real fuse time
+				_bounce(p)
+				var fuse := float(d.get("fuse", 0.6))
+				for q in parts:
+					if str(q.get("kind", "")) == "q_mark":
+						q.p = p
+						q.f0 = q.t
+						q.dur = fuse
+						q.life = q.t + fuse + 0.3
+			"e_ignite":   # the kicked-out rocket hangs a beat, then the jet lights
+				var ro := MargulonFx.ord(d.get("o"))
+				var ip: Vector2 = p
+				var idir := Vector2.RIGHT
+				if ro != null:
+					ro.fx_state["lit"] = true
+					idir = Vector2.from_angle(ro.ang)
+					ip = ro.global_position + Vector2(0, -OrdLook.ROCKET_Z) - idir * 40.0
+				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 0.95), 90.0, 0.16)
+				spawn({"p": ip, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+					"s0": 170.0, "s1": 130.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
+					"pivot_x": 30.0 / 128.0, "layer": 2})
+				spawn({"p": ip, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 130.0, "squash": 0.5,
+					"rot": idir.angle(), "c0": Color(VIOLET_HOT, 0.9), "c1": Color(VIOLET, 0.0), "layer": 2})
+				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
+					"life": 1.0, "explo": 1.0, "dir": -idir, "spread": 40.0, "v": [150.0, 350.0], "damp": [300.0, 500.0],
+					"scale": [0.35, 0.7], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0, "anim_offset": true,
+					"cols": [Color(0.85, 0.83, 0.8, 0.0), Color(0.85, 0.83, 0.8, 0.6), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.1, 1.0]})
+				stars(ip, 3, 200.0, 0.5, 10.0)
+				world.shake_at(ip, 3.0)
 			"q_boom":
 				_clear_marks()
 				MargulonFx.explosion(world, p, float(d.get("r", 300.0)), false)
@@ -687,6 +761,18 @@ class MgLayer extends Node2D:
 			"g": GRAV, "bounce": 0.38, "drag": 1.2, "life": randf_range(1.3, 1.8), "tex": MargulonFx.tex("casing"),
 			"frames": 4, "fps": 22.0, "s0": 28.0, "s1": 28.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "fade": 0.75,
 			"rot": randf() * TAU, "av": randf_range(-14.0, 14.0), "layer": 1, "shadow": true, "tink": true})
+		# "mana-charged" brass: a violet glow that rides the casing (same physics, so it follows exactly)
+		var cas: Dictionary = parts[parts.size() - 1]
+		var mg: Dictionary = cas.duplicate()
+		mg.erase("frames"); mg.erase("shadow"); mg.erase("tink")
+		mg.tex = Vfx.glow()
+		mg.s0 = 30.0
+		mg.s1 = 18.0
+		mg.c0 = Color(VIOLET_HOT, 0.7)
+		mg.c1 = Color(VIOLET, 0.0)
+		mg.layer = 2
+		mg.erase("fade")
+		parts.append(mg)
 		# a thin wisp of barrel smoke
 		if i == 3 or randf() < 0.35:
 			spawn({"p": from + dir * 6.0, "v": dir * 50.0 + Vector2(0, -35.0), "drag": 1.5, "acc": Vector2(0, -30.0),
@@ -731,6 +817,8 @@ class MgLayer extends Node2D:
 			# a bullet that hit something in the way: a sharp white ricochet star so the block reads
 			spawn({"p": p, "life": 0.14, "tex": MargulonFx.tex("flare"), "s0": 44.0, "s1": 14.0, "rot": PI / 4.0,
 				"c0": Color(1, 1, 1, 1.0), "c1": Color(HOT, 0.0), "layer": 2})
+		if crit or randf() < 0.3:
+			stars(p, 2 if not crit else 5, 220.0, 0.45, 10.0)
 		if crit:
 			spawn({"p": p, "life": 0.22, "tex": MargulonFx.tex("flare"), "s0": 30.0, "s1": 95.0,
 				"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "rot": PI / 4.0, "layer": 2})
@@ -755,6 +843,8 @@ class MgLayer extends Node2D:
 			"c0": Color(BRASS, 1.0), "c1": Color(BRASS, 0.0), "fade": 0.7, "layer": 1, "shadow": true})
 		spawn({"p": p, "life": 0.35, "tex": MargulonFx.tex("sigil"), "s0": 20.0, "s1": 64.0,
 			"c0": Color(VIOLET, 0.9), "c1": Color(VIOLET, 0.0), "av": 4.0, "layer": 2})
+		rune_ring(p, 20.0, 95.0, 0.55, VIOLET_HOT, 8)
+		stars(p, 4, 160.0, 0.55, 10.0)
 		spawn({"p": p, "life": 0.14, "tex": MargulonFx.tex("flare"), "s0": 40.0, "s1": 12.0,
 			"c0": Color(GOLD, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
 
@@ -928,6 +1018,24 @@ class MgLayer extends Node2D:
 			"c0": Color(col, 0.0), "c1": Color(col, 0.0), "cm": Color(col, strength), "rot": randf() * TAU, "av": spin * 0.8,
 			"squash": 1.0, "layer": 2, "ground": true})
 
+	## Star-spangled sparkles: little red/white/blue stars popping out and drifting down.
+	func stars(p: Vector2, n: int, speed: float, life := 0.7, size := 12.0) -> void:
+		for j in n:
+			spawn({"p": p, "kind": "star", "v": Vector2.from_angle(randf() * TAU) * randf_range(speed * 0.4, speed),
+				"drag": 3.0, "acc": Vector2(0, 160.0), "life": life * randf_range(0.7, 1.1), "s0": size * 1.7, "s1": size * 0.6,
+				"rot": randf() * TAU, "c0": Color(MargulonFx.STAR_COLS[j % 3], 1.0), "c1": Color(MargulonFx.STAR_COLS[j % 3], 0.0),
+				"layer": 1})
+
+	## A ring of stencilled runes (the gun alphabet) flying outward and fading: "a spell was cast".
+	func rune_ring(p: Vector2, r0: float, r1: float, life: float, col: Color, n := 8) -> void:
+		var rn := MargulonFx.tex("runes")
+		var a0 := randf() * TAU
+		for i in n:
+			var a := a0 + i * TAU / n
+			spawn({"p": p + Vector2.from_angle(a) * r0, "v": Vector2.from_angle(a) * (r1 - r0) / life, "life": life,
+				"tex": rn, "reg": MargulonFx.region(rn, (i * 3) % 8, 8), "s0": 28.0, "s1": 34.0,
+				"c0": Color(col, 1.0), "c1": Color(col, 0.0), "rot": a + PI * 0.5, "layer": 2})
+
 	func decal(p: Vector2, r: float, life: float) -> void:
 		spawn({"p": p, "life": life, "tex": MargulonFx.tex("scorch"), "s0": r * 2.2, "s1": r * 2.2,
 			"c0": Color(1, 1, 1, 0.9), "c1": Color(1, 1, 1, 0.0), "fade": 0.6, "rot": randf() * TAU, "layer": 0,
@@ -1052,6 +1160,24 @@ class MgCanvas extends Node2D:
 			draw_line(tail, head, Color(GOLD, col.a * 0.45), float(q.s0) * 2.6, true)
 			draw_line(tail, head, col, float(q.s0), true)
 			return
+		if kind == "star":
+			var sz0: float = lerpf(float(q.s0), float(q.get("s1", q.s0)), f)
+			var sp: Vector2 = q.p - Vector2(0, q.get("z", 0.0))
+			draw_colored_polygon(MargulonFx.star_pts(sp, sz0 * 0.5, 0.45, float(q.get("rot", 0.0)) - PI * 0.5), col)
+			return
+		if kind == "orbit":   # cartoon stun stars circling over a head
+			var ou := MargulonFx.unit(q.get("u"))
+			if ou == null:
+				return
+			var hc := ou.global_position + Vector2(0, -ou.radius * 1.5 - 30.0)
+			for i in 3:
+				var an: float = float(q.t) * 7.0 + i * TAU / 3.0
+				var op := hc + Vector2(cos(an) * 42.0, sin(an) * 14.0)
+				var spts := MargulonFx.star_pts(op, 17.0, 0.45, float(q.t) * 4.0)
+				spts.append(spts[0])
+				draw_polyline(spts, Color(0, 0, 0, 0.6 * col.a), 4.0, true)
+				draw_colored_polygon(MargulonFx.star_pts(op, 17.0, 0.45, float(q.t) * 4.0), Color(MargulonFx.STAR_COLS[i], col.a))
+			return
 		if kind == "streak":
 			draw_line(q.p, q.to, Color(GOLD, col.a * 0.5), float(q.s0) * 2.5, true)
 			draw_line(q.p, q.to, col, float(q.s0), true)
@@ -1164,7 +1290,7 @@ class MgCanvas extends Node2D:
 	func _q_mark(q: Dictionary) -> void:
 		var tm := Time.get_ticks_msec() / 1000.0
 		var r: float = q.r
-		var prog := clampf(q.t / maxf(float(q.dur), 0.05), 0.0, 1.0)
+		var prog := clampf((q.t - float(q.get("f0", 0.0))) / maxf(float(q.dur), 0.05), 0.0, 1.0)
 		var a := minf(q.t / 0.15, 1.0)
 		var c: Vector2 = q.p
 		draw_circle(c, r, Color(ORANGE, 0.05 * a))
@@ -1231,8 +1357,22 @@ class MgCanvas extends Node2D:
 			# W break range: the locked enemy (and Margulon) see how far they must get: a dashed 900 ring
 			if tgt != null and u != null and (w.local_champion == tgt or w.local_champion == u):
 				var brk: float = float(st.get("wb", 900.0))
-				MargulonFx._dashed_circle(self, u.global_position, brk, Color(0, 0, 0, 0.35), 6.0, 72, tm * 0.15)
-				MargulonFx._dashed_circle(self, u.global_position, brk, Color(LOCK, 0.85), 3.0, 72, tm * 0.15)
+				var mc := u.global_position
+				draw_arc(mc, brk, 0, TAU, 128, Color(LOCK, 0.12), 26.0, true)   # a soft band so the edge reads at a glance
+				MargulonFx._dashed_circle(self, mc, brk, Color(0, 0, 0, 0.4), 8.0, 72, tm * 0.15)
+				MargulonFx._dashed_circle(self, mc, brk, Color(LOCK.lerp(HOT, 0.3), 1.0), 4.5, 72, tm * 0.15)
+				if w.local_champion == tgt:
+					# the locked enemy: where the ring is in their direction, and how far is left to run
+					var away := tgt.global_position - mc
+					var dd := away.length()
+					var an := away / maxf(dd, 1.0)
+					var ep := mc + an * brk
+					draw_line(ep - an * 22.0, ep + an * 22.0, Color(0, 0, 0, 0.5), 10.0, true)
+					draw_line(ep - an * 22.0, ep + an * 22.0, Color(1, 1, 1, 0.95), 5.0, true)
+					var txt := "BREAK %d" % int(maxf(brk - dd, 0.0))
+					var tp := tgt.global_position + Vector2(-44, 48)
+					draw_string_outline(ThemeDB.fallback_font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.85))
+					draw_string(ThemeDB.fallback_font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 0.85, 0.7, 1.0))
 			# E lock fill (the enemy's 0.75 s warning): a bright arc above the units, in the reticle colour
 			if bool(st.get("ea", false)):
 				var ft := MargulonFx.unit(st.get("et", -1))
@@ -1255,13 +1395,21 @@ class MgCanvas extends Node2D:
 						var y := hp.y + bob + j * 12.0
 						draw_polyline(PackedVector2Array([Vector2(hp.x - 16, y), Vector2(hp.x, y + 12), Vector2(hp.x + 16, y)]), Color(0, 0, 0, 0.5), 7.0, true)
 						draw_polyline(PackedVector2Array([Vector2(hp.x - 16, y), Vector2(hp.x, y + 12), Vector2(hp.x + 16, y)]), Color(LOCK, 0.95), 4.0, true)
-					MargulonFx._reticle(self, t.global_position + Vector2(0, -t.radius * 0.4), t.radius + 12.0, 1.0, tm, Color(LOCK, 1.0), 1.0)
+					var tc := t.global_position + Vector2(0, -t.radius * 0.4)
+					MargulonFx.spell_star(self, tc, t.radius + 30.0, tm * 1.2, Color(LOCK, 0.9), 3.0, 1.0, true)
+					MargulonFx._reticle(self, tc, t.radius + 12.0, 1.0, tm, Color(LOCK, 1.0), 0.0)
 			# steered rocket: the camera follows the rocket, so the caster gets a screen-edge pointer back to himself + HP
 			if u != null and u == w.local_champion and str(st.get("e", "")) == "fly":
 				_home_pointer(u, tm)
 			# E aim cursor (only on the caster's own screen)
 			if bool(st.get("ea", false)) and u != null and u == w.local_champion:
-				_draw_cross(w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world"), tm)
+				var ap: Vector2 = w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world")
+				var er := float(st.get("er", 0.0))
+				if er > 0.0:   # the auto-lock tolerance: anyone inside this circle around the cursor gets locked
+					draw_circle(ap, er, Color(LOCK, 0.07))
+					MargulonFx._dashed_circle(self, ap, er, Color(0, 0, 0, 0.3), 5.0, 36, -tm * 0.4)
+					MargulonFx._dashed_circle(self, ap, er, Color(LOCK, 0.8), 2.5, 36, -tm * 0.4)
+				_draw_cross(ap, tm)
 
 	func _draw_states_glow(tm: float) -> void:
 		var w := lay.world
@@ -1465,8 +1613,14 @@ class OrdLook extends RefCounted:
 			o.draw_texture_rect(Vfx.glow(), Rect2(Vector2(-20, -52), Vector2(40, 40)), false, Color(LOCK, 0.8 * fl))
 
 	# ----------------------------------------------------------------- rocket --
+	static func lit(o: MargulonOrd) -> bool:
+		# e_ignite lights it (~0.35 s after the kick); 0.6 s is a fallback in case that event is missed
+		return bool(o.fx_state.get("lit", false)) or o.life > 0.6
+
 	static func tick_rocket(o: MargulonOrd, lay: MgLayer, delta: float) -> void:
 		var st := o.fx_state
+		if not lit(o):
+			return
 		var dir := Vector2.from_angle(o.ang)
 		var tail := o.global_position + Vector2(0, -ROCKET_Z) - dir * 36.0
 		var sm = st.get("smoke")
@@ -1481,7 +1635,7 @@ class OrdLook extends RefCounted:
 				"offs": [0.0, 0.06, 1.0], "z": -1})
 			st["smoke"] = sm
 			o.tree_exiting.connect(func() -> void:
-				if is_instance_valid(sm):
+				if is_instance_valid(sm) and sm.is_inside_tree():
 					sm.emitting = false
 					sm.get_tree().create_timer(1.6, false).timeout.connect(sm.queue_free))
 		sm.global_position = tail
@@ -1505,6 +1659,13 @@ class OrdLook extends RefCounted:
 		o.draw_set_transform(Vector2.ZERO, o.ang, Vector2(1.0, 0.45))
 		o.draw_rect(Rect2(-sz.x * 0.45, -9.0, sz.x * 0.9, 18.0), Color(0, 0, 0, 0.22))
 		o.draw_set_transform(Vector2.ZERO)
+		if not lit(o):   # coasting after the kick: just the body, a wobble, no jet
+			var wob := sin(tm * 30.0) * 0.06
+			var flip0 := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
+			o.draw_set_transform(up, o.ang + wob, Vector2(1, -1) if flip0 else Vector2.ONE)
+			o.draw_texture_rect(MargulonFx.tex("rocket"), Rect2(-sz * 0.5, sz), false)
+			o.draw_set_transform(Vector2.ZERO)
+			return
 		# exhaust light + flame
 		var fl := 0.85 + 0.15 * sin(tm * 70.0) + randf_range(-0.08, 0.08)
 		var base := up - dir * sz.x * 0.44
@@ -1531,7 +1692,7 @@ class OrdLook extends RefCounted:
 			d = Heli.make_dust(lay)
 			st["dust"] = d
 			o.tree_exiting.connect(func() -> void:
-				if is_instance_valid(d):
+				if is_instance_valid(d) and d.is_inside_tree():
 					d.emitting = false
 					d.get_tree().create_timer(1.2, false).timeout.connect(d.queue_free))
 			# the area ring: drawn as a ground ring under everything, for as long as the gunship is there
@@ -1554,7 +1715,14 @@ class OrdLook extends RefCounted:
 		var r := o.radius
 		if r > 0.0:
 			o.draw_set_transform(Vector2.ZERO)
-			o.draw_circle(c, r, Color(LOCK, 0.06))
+			# vision: the whole area is lit (a pale searchlight wash plus one slow sweeping beam) so it reads as "seen"
+			o.draw_circle(c, r, Color(1.0, 0.96, 0.82, 0.09))
+			var sw := tm * 0.7
+			var beam := PackedVector2Array([c])
+			for k in 13:
+				beam.append(c + Vector2.from_angle(sw - 0.22 + 0.44 * k / 12.0) * r)
+			o.draw_colored_polygon(beam, Color(1.0, 0.97, 0.85, 0.07))
+			o.draw_circle(c, r, Color(LOCK, 0.03))
 			o.draw_arc(c, r, 0, TAU, 160, Color(0, 0, 0, 0.35), 10.0, true)
 			o.draw_arc(c, r, 0, TAU, 160, Color(LOCK, 0.9), 5.0, true)
 			o.draw_arc(c, r - 14.0, 0, TAU, 160, Color(LOCK, 0.25), 12.0, true)
@@ -1562,6 +1730,14 @@ class OrdLook extends RefCounted:
 				var an := tm * 0.12 + i * TAU / 72.0
 				var l := 20.0 if i % 6 == 0 else 9.0
 				o.draw_line(c + Vector2.from_angle(an) * (r - 6.0), c + Vector2.from_angle(an) * (r - 6.0 - l), Color(VIOLET, 0.55), 2.0)
+		# the gunship's "summoning circle", dragged along on the ground under it like a cheap decal
+		var sp := 0.5 + 0.5 * minf(o.life / 0.4, 1.0)
+		o.draw_arc(Vector2.ZERO, 120.0 * sp, 0, TAU, 48, Color(VIOLET, 0.0), 1.0)
+		o.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.62))
+		o.draw_arc(Vector2.ZERO, 125.0 * sp, 0, TAU, 64, Color(VIOLET, 0.45), 3.0, true)
+		o.draw_arc(Vector2.ZERO, 112.0 * sp, 0, TAU, 64, Color(VIOLET_HOT, 0.25), 1.5, true)
+		o.draw_set_transform(Vector2.ZERO)
+		MargulonFx.spell_star(o, Vector2.ZERO, 108.0 * sp, -tm * 0.6, Color(VIOLET_HOT, 0.5), 2.0, 0.62, true)
 		MargulonFx._exit_chevrons(o, c, r)
 		Heli.draw_heli(o, Vector2.ZERO, o.ang, o.z, o.life, minf(o.life / 0.5, 1.0), float(st.get("kick", 0.0)),
 			float(st.get("see", 1.0)))

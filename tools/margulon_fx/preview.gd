@@ -43,6 +43,7 @@ func _ready() -> void:
 			"e2": await _e_steer()
 			"r": await _r()
 			"rv": await _r_enemy_view()
+			"qh": await _q_hit_synthetic()
 			"hover": await _hover()
 	print("[mgcap] done ", frame)
 	get_tree().quit()
@@ -237,3 +238,15 @@ func _r_enemy_view() -> void:
 	await _sec(2.0)
 	w.local_champion = me
 	_mark("rv", f0)
+
+
+## The v2 Q in-flight champion hit, played from synthetic events (until the kit sends q_hit / q_land).
+func _q_hit_synthetic() -> void:
+	_reset()
+	var f0 := frame
+	var t: Unit = foes[0]
+	MargulonFx.play(w, {"k": "q_hit", "p": t.global_position, "u": t.net_id})
+	await _sec(0.1)
+	MargulonFx.play(w, {"k": "q_boom", "p": t.global_position, "r": 300.0})
+	await _sec(1.4)
+	_mark("qh", f0)

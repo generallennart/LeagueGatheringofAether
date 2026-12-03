@@ -15,7 +15,9 @@ extends RefCounted
 ##       a grenade thrown toward the cast point (distance = cursor distance, at least min_range): fast at first,
 ##       slowing down, bouncing off walls, passing over every unit; explodes when it has travelled the whole
 ##       distance. `on_explode` runs at the blast (ctx.pos) - put the damage `area` there.
-##   lock_on {duration (0 = no limit), break_range, as_start, as_step, as_max, slow_start, slow_step, slow_max,
+##       Optional: hit_width (thin in-flight hitbox, enemy champions only: pops at once, `stun` seconds on that
+##       champion, fx q_hit), fuse (on landing it hops forward and pops `fuse` s later, fx q_land).
+##   lock_on {duration (0 = no limit), break_range, as_start, as_step, [as_max], slow_start, slow_step, [slow_max],
 ##            end_time, end_slow}: on a `unit` ability. Locks onto the target and fires bursts at it automatically,
 ##       ignoring attack range while it stays within break_range; ramps bonus attack speed and a slow on the caster.
 ##       Other abilities can be cast meanwhile. Recasting the slot ends it with an `end_time` lockout (slowed by
@@ -46,7 +48,7 @@ const BRASS := Color(1.0, 0.8, 0.35)
 static var _sent := {}
 static var _inner := false
 static var _seen := {}       # every peer: champion net id -> E mode from the last "mg_state" ("idle" / "aim" / "fly")
-static var _recover := {}    # every peer: champion net id -> world time until which the steered recovery clip plays   # true while the kit itself replays a buffered cast
+static var _recover := {}    # every peer: champion net id -> world time until which the steered recovery clip plays
 static var _world_id := 0
 
 
@@ -145,7 +147,7 @@ static func _seen_fx(w: World, d: Dictionary) -> void:
 		_sent = {}
 		_seen = {}
 		_recover = {}
-	if str(d.get("k", "")) == "e_recover":
+	if str(d.get("k", "")) in ["e_recover", "e_cancel"]:
 		_recover[int(d.get("c", 0))] = float(w.time) + float(d.get("dur", 1.0))
 
 
@@ -419,17 +421,86 @@ static func _grenade_step(st: Dictionary) -> void:
 	if float(st.sight_t) <= 0.0:
 		st.sight_t = 0.25
 		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 350.0), "duration": 0.35}], Effects.sub(ctx, {"pos": p}))
+	# Impact: a thin hitbox in flight that only enemy champions trigger. The grenade pops at once and stuns.
+	var hw := Effects.num(e.get("hit_width"), ctx, 0.0)
+	if hw > 0.0 and f < 1.0 and f > 0.0:
+		var hit := _grenade_impact(w, g, prev, p, hw)
+		if hit != null:
+			_fx(w, {"k": "q_hit", "p": p, "u": hit.net_id, "o": g.net_id})
+			if Game.debug_log:
+				print("[kit] t=%.2f the grenade hits %s in flight" % [w.time, hit.display_name])
+			var sd := Effects.num(e.get("stun"), ctx, 0.0)
+			if sd > 0.0:
+				Effects.run([{"type": "stun", "duration": sd}], Effects.sub(ctx, {"target": hit, "pos": p}))
+			_grenade_boom(st, p)
+			return
 	if f >= 1.0:
-		var r := Effects.num(e.get("radius"), ctx, 300.0)
-		w.despawn(g)
-		_fx(w, {"k": "q_boom", "p": p, "r": r})
-		w.shake_at(p, 10.0)
-		Effects.run([{"type": "sight", "at": "pos", "radius": r + 100.0, "duration": Effects.num(e.get("sight_after"), ctx, 2.0)}], Effects.sub(ctx, {"pos": p}))
+		var fuse := Effects.num(e.get("fuse"), ctx, 0.0)
+		if fuse <= 0.0:
+			_grenade_boom(st, p)
+			return
+		# Landed: one short hop forward along the throw, then it pops.
+		var dir: Vector2 = Vector2.from_angle(float(g.ang))
+		var hop := 45.0
+		var hop_to := p + dir * hop
+		if w.map.wall_distance(p, dir, hop + 10.0) != INF:
+			hop_to = p
+		_fx(w, {"k": "q_land", "p": p, "to": hop_to, "fuse": fuse, "o": g.net_id})
 		if Game.debug_log:
-			print("[kit] t=%.2f the grenade explodes at %s (radius %.0f)" % [w.time, str(p.round()), r])
-		Effects.run(e.get("on_explode"), Effects.sub(ctx, {"pos": p, "origin": p, "aoe": true}))
+			print("[kit] t=%.2f the grenade lands, fuse %.2fs" % [w.time, fuse])
+		st.land_t = float(w.time)
+		st.land_p = p
+		st.hop_to = hop_to
+		st.fuse = fuse
+		w.schedule(0.0, func() -> void: _grenade_fuse(st))
 		return
 	w.schedule(0.0, func() -> void: _grenade_step(st))
+
+
+static func _grenade_impact(w: World, g: MargulonOrd, a: Vector2, b: Vector2, hw: float) -> Unit:
+	var best: Unit = null
+	var bd := INF
+	for u in w.units:
+		if u.dead or u.team == g.team or not u.is_champion or not u.targetable():
+			continue
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(u.global_position, a, b)
+		var d: float = q.distance_to(u.global_position)
+		if d <= hw + u.radius and d < bd:
+			bd = d
+			best = u
+	return best
+
+
+static func _grenade_fuse(st: Dictionary) -> void:
+	var w: World = Game.world
+	var g: MargulonOrd = st.g
+	if w == null or not is_instance_valid(g):
+		return
+	var k := clampf((float(w.time) - float(st.land_t)) / maxf(float(st.fuse), 0.01), 0.0, 1.0)
+	var p: Vector2 = Vector2(st.land_p).lerp(Vector2(st.hop_to), 1.0 - (1.0 - k) * (1.0 - k))
+	g.global_position = p
+	g.u = 1.0
+	g.z = 18.0 * sin(PI * minf(k * 1.4, 1.0))
+	if k >= 1.0:
+		_grenade_boom(st, p)
+		return
+	w.schedule(0.0, func() -> void: _grenade_fuse(st))
+
+
+static func _grenade_boom(st: Dictionary, p: Vector2) -> void:
+	var w: World = Game.world
+	var g: MargulonOrd = st.g
+	var e: Dictionary = st.e
+	var ctx: Dictionary = st.ctx
+	var r := Effects.num(e.get("radius"), ctx, 300.0)
+	if is_instance_valid(g):
+		w.despawn(g)
+	_fx(w, {"k": "q_boom", "p": p, "r": r})
+	w.shake_at(p, 10.0)
+	Effects.run([{"type": "sight", "at": "pos", "radius": r + 100.0, "duration": Effects.num(e.get("sight_after"), ctx, 2.0)}], Effects.sub(ctx, {"pos": p}))
+	if Game.debug_log:
+		print("[kit] t=%.2f the grenade explodes at %s (radius %.0f)" % [w.time, str(p.round()), r])
+	Effects.run(e.get("on_explode"), Effects.sub(ctx, {"pos": p, "origin": p, "aoe": true}))
 
 
 # -------------------------------------------------------------- W: lock on ---
@@ -465,7 +536,7 @@ static func _lock_on(e: Dictionary, ctx: Dictionary) -> void:
 	ch.cooldowns[slot] = 0.0
 	ch.slot_marks[slot] = Color(1.0, 0.55, 0.15)
 	_add_self(ch, "disarm", "mg_w_d", 9999.0)
-	_add_self(ch, "buff", "mg_w_as", 9999.0, {"add": {"bonus_attack_speed": 0.0}, "mult": {}, "hidden": true, "anim_set": "w"})
+	_add_self(ch, "buff", "mg_w_as", 9999.0, {"add": {"bonus_attack_speed": 0.0, "attack_speed_cap": Effects.num(e.get("lift_as_cap"), ctx, 97.5)}, "mult": {}, "hidden": true, "anim_set": "w"})
 	_add_self(ch, "slow", "mg_w_slow", 9999.0, {"amount": 0.0})
 	ch.cancel_attack_windup(true)
 	ch.attack_target = null
@@ -480,8 +551,14 @@ static func _update_w_ramps(ch: Champion, st: Dictionary) -> void:
 	var e: Dictionary = st.e
 	var ctx: Dictionary = st.ctx
 	var el := float(ch.world.time) - float(st.start)
-	var bas := minf(Effects.num(e.get("as_start"), ctx, 0.2) + Effects.num(e.get("as_step"), ctx, 0.15) * floorf(el), Effects.num(e.get("as_max"), ctx, 0.6))
-	var slw := minf(Effects.num(e.get("slow_start"), ctx, 0.1) + Effects.num(e.get("slow_step"), ctx, 0.05) * floorf(el), Effects.num(e.get("slow_max"), ctx, 0.3))
+	# as_max / slow_max are optional caps: without them both ramps keep growing (the slow tops out at the engine's 99%).
+	var bas := Effects.num(e.get("as_start"), ctx, 0.2) + Effects.num(e.get("as_step"), ctx, 0.15) * floorf(el)
+	if e.has("as_max"):
+		bas = minf(bas, Effects.num(e.as_max, ctx, 0.6))
+	var slw := Effects.num(e.get("slow_start"), ctx, 0.1) + Effects.num(e.get("slow_step"), ctx, 0.05) * floorf(el)
+	if e.has("slow_max"):
+		slw = minf(slw, Effects.num(e.slow_max, ctx, 0.3))
+	slw = minf(slw, 0.95)
 	st.bonus_as = bas
 	st.slow = slw
 	var b := ch.find_status("mg_w_as")
@@ -538,6 +615,10 @@ static func _tick_w(ch: Champion) -> void:
 	if ch.dead:
 		end_lock(ch, "death")
 		return
+	# A stun only pauses the shooting (can_fire); a silence breaks the lock.
+	if ch.has_status("silence"):
+		end_lock(ch, "silence")
+		return
 	var t = st.get("t")
 	if not is_instance_valid(t) or t.dead:
 		end_lock(ch, "dead")
@@ -591,6 +672,8 @@ static func _rocket(e: Dictionary, ctx: Dictionary) -> void:
 	st.fill = 0.0
 	st.lock = 0
 	st.rocket = null
+	st.release = false
+	st.armed_at = float(w.time) + Effects.num(e.get("arm_time"), ctx, 0.0) * as_factor(ch)
 	ch.cooldowns[slot] = 0.0
 	ch.slot_marks[slot] = Color(0.75, 0.45, 1.0)
 	ch.cancel_attack_windup(true)
@@ -618,6 +701,32 @@ static func _cursor(ch: Champion) -> Vector2:
 	return ch.global_position + Vector2(ch.facing, 0) * 600.0
 
 
+## Bonus attack speed shortens E's arm time and end lag: 1 / (1 + bonus AS), at least half.
+static func as_factor(ch: Unit) -> float:
+	return maxf(1.0 / maxf(1.0 + float(ch.stats.get("bonus_attack_speed", 0.0)), 0.01), 0.5)
+
+
+## The lock tolerance around the cursor: lock_range + lock_range_grow x (Margulon to cursor).
+static func lock_tolerance(ch: Champion, e: Dictionary, ctx: Dictionary, cur: Vector2) -> float:
+	return Effects.num(e.get("lock_range"), ctx, 160.0) + Effects.num(e.get("lock_range_grow"), ctx, 0.0) * ch.global_position.distance_to(cur)
+
+
+## Can't pull the trigger right now (hard CC): the aim and lock stay, a requested shot waits.
+static func _held(ch: Champion) -> bool:
+	return ch.has_status("stun") or ch.has_status("stasis") or ch.has_status("sleep") or ch.has_status("suppress") or ch.forced != null
+
+
+## Release / recast / click while aiming: fires once the launcher is armed (an early request waits for it).
+static func request_fire(ch: Champion) -> void:
+	var st := _e(ch)
+	if str(st.get("mode", "")) != "aim":
+		return
+	if float(ch.world.time) >= float(st.get("armed_at", 0.0)) and not _held(ch):
+		fire_rocket(ch)
+	else:
+		st.release = true
+
+
 static func _tick_e(ch: Champion, delta: float) -> void:
 	var st := _e(ch)
 	var mode := str(st.get("mode", "idle"))
@@ -631,8 +740,13 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 		if ch.dead or ch.find_status("mg_e_a").is_empty():
 			_e_reset(ch)
 			return
+		# A silence puts the launcher away; a stun only holds the trigger (the aim and lock stay).
+		if ch.has_status("silence"):
+			abort_aim(ch, "silence")
+			return
 		var cur := _cursor(ch)
-		var lr := Effects.num(e.get("lock_range"), ctx, 160.0)
+		var lr := lock_tolerance(ch, e, ctx, cur)
+		st.tol = lr
 		var best: Unit = null
 		var bd := INF
 		var reach := Effects.num(e.get("lock_range_max"), ctx, 1300.0)
@@ -659,11 +773,16 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 		var lk = w.entities.get(int(st.lock))
 		if int(st.lock) != 0 and (not (lk is Unit) or lk.dead or not lk.visible_to(ch.team)):
 			st.lock = 0
+		var ready := float(w.time) >= float(st.get("armed_at", 0.0)) and not _held(ch)
 		# Bots fire once locked (or after a moment without a target in reach).
-		if ch.is_bot and (int(st.lock) != 0 or float(w.time) - float(st.start) > 2.5):
+		if ready and bool(st.get("release", false)):
 			fire_rocket(ch)
-		elif float(w.time) - float(st.start) > Effects.num(e.get("max_aim"), ctx, 8.0):
+		elif ready and ch.is_bot and (int(st.lock) != 0 or float(w.time) - float(st.start) > 2.5):
 			fire_rocket(ch)
+		elif ready and float(w.time) - float(st.start) > Effects.num(e.get("max_aim"), ctx, 8.0):
+			fire_rocket(ch)
+		if str(st.get("mode", "")) != "aim":
+			return
 		_sync(ch, false)
 	elif mode == "fly":
 		_fly(ch, st, delta)
@@ -678,6 +797,13 @@ static func fire_rocket(ch: Champion) -> void:
 	var w: World = ch.world
 	var e: Dictionary = st.e
 	var ctx: Dictionary = st.ctx
+	# Firing costs extra mana on top of the activation; without it the launcher goes away.
+	var fc := Effects.num(e.get("fire_cost"), ctx, 0.0)
+	if fc > 0.0 and ch.stats.max_mana > 0.0:
+		if ch.mana < fc - 0.001:
+			abort_aim(ch, "mana")
+			return
+		ch.mana -= fc
 	var lk = w.entities.get(int(st.lock))
 	# A lock only counts while the target is within lock_range of Margulon (centre to centre), at lock and at fire.
 	var homing: bool = lk is Unit and not lk.dead and ch.global_position.distance_to(lk.global_position) <= Effects.num(e.get("lock_range_max"), ctx, 1300.0)
@@ -696,7 +822,11 @@ static func fire_rocket(ch: Champion) -> void:
 	st.homing = homing
 	st.target = lk if homing else null
 	st.last = lk.global_position if homing else cur
-	st.vel = dir * Effects.num((hc if homing else sc).get("speed"), ctx, 300.0 if homing else 500.0)
+	var lc: Dictionary = e.get("launch", {}) if e.get("launch") is Dictionary else {}
+	st.drift = Effects.num(lc.get("drift"), ctx, 0.0)
+	st.lit = float(st.drift) <= 0.0
+	st.dir = dir
+	st.vel = dir * (Effects.num(lc.get("speed"), ctx, 700.0) if not bool(st.lit) else Effects.num((hc if homing else sc).get("speed"), ctx, 300.0 if homing else 500.0))
 	st.fly_start = float(w.time)
 	st.sight_t = 0.0
 	st.cam_t = 0.0
@@ -705,7 +835,7 @@ static func fire_rocket(ch: Champion) -> void:
 	_fx(w, {"k": "e_fire", "c": ch.net_id, "o": r.net_id, "from": from, "dir": dir, "homing": homing, "t": lk.net_id if homing else -1})
 	if homing:
 		# Homing: the end lag starts now; he is free again after it while the rocket flies on.
-		var lag := Effects.num(e.get("end_lag"), ctx, 1.0)
+		var lag := Effects.num(e.get("end_lag"), ctx, 1.0) * as_factor(ch)
 		_add_self(ch, "busy", "mg_e_lag", lag)
 		ch.remove_status_id("mg_e_d")
 	if Game.debug_log:
@@ -729,7 +859,23 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 	var homing := bool(st.homing)
 	var p: Vector2 = r.global_position
 	var v: Vector2 = st.vel
-	if homing:
+	var hc0: Dictionary = e.get("homing", {}) if e.get("homing") is Dictionary else {}
+	var sc0: Dictionary = e.get("steer", {}) if e.get("steer") is Dictionary else {}
+	var since := float(w.time) - float(st.fly_start)
+	if not bool(st.get("lit", true)):
+		# Kicked out of the tube: it coasts forward, nearly stops, then the motor ignites.
+		var lc: Dictionary = e.get("launch", {}) if e.get("launch") is Dictionary else {}
+		var k := clampf(since / maxf(float(st.drift), 0.01), 0.0, 1.0)
+		var v0 := Effects.num(lc.get("speed"), ctx, 700.0)
+		var v1 := Effects.num(lc.get("min_speed"), ctx, 60.0)
+		v = Vector2(st.dir) * lerpf(v0, v1, 1.0 - (1.0 - k) * (1.0 - k))
+		if k >= 1.0:
+			st.lit = true
+			v = Vector2(st.dir) * Effects.num((hc0 if homing else sc0).get("speed"), ctx, 300.0 if homing else 500.0)
+			_fx(w, {"k": "e_ignite", "o": r.net_id, "p": p})
+			if Game.debug_log:
+				print("[kit] t=%.2f the rocket ignites" % w.time)
+	elif homing:
 		var hc: Dictionary = e.get("homing", {}) if e.get("homing") is Dictionary else {}
 		var t = st.get("target")
 		if is_instance_valid(t) and not t.dead:
@@ -742,13 +888,23 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 			explode_rocket(ch, "spot")
 			return
 	else:
-		var sc: Dictionary = e.get("steer", {}) if e.get("steer") is Dictionary else {}
+		var sc: Dictionary = sc0
 		var goal := _cursor(ch)
 		var to := goal - p
-		if to.length() > 6.0:
-			v += to.normalized() * Effects.num(sc.get("accel"), ctx, 1700.0) * delta
-		v *= maxf(1.0 - Effects.num(sc.get("drag"), ctx, 0.9) * delta, 0.0)
-		v = v.limit_length(Effects.num(sc.get("max_speed"), ctx, 1300.0))
+		if sc.has("turn"):
+			# Heading-based: it turns at most `turn` degrees a second and never stops, so it can't pivot on the spot.
+			var h := v.angle() if v.length() > 1.0 else Vector2(st.dir).angle()
+			if to.length() > 6.0:
+				var diff := wrapf(to.angle() - h, -PI, PI)
+				var mx := deg_to_rad(Effects.num(sc.get("turn"), ctx, 80.0)) * delta
+				h += clampf(diff, -mx, mx)
+			var spd := minf(v.length() + Effects.num(sc.get("accel"), ctx, 1500.0) * delta, Effects.num(sc.get("max_speed"), ctx, 1300.0))
+			v = Vector2.from_angle(h) * spd
+		else:
+			if to.length() > 6.0:
+				v += to.normalized() * Effects.num(sc.get("accel"), ctx, 1700.0) * delta
+			v *= maxf(1.0 - Effects.num(sc.get("drag"), ctx, 0.9) * delta, 0.0)
+			v = v.limit_length(Effects.num(sc.get("max_speed"), ctx, 1300.0))
 		# The camera follows the steered rocket (re-sent while it flies).
 		st.cam_t = float(st.cam_t) - delta
 		if float(st.cam_t) <= 0.0:
@@ -759,7 +915,7 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 	var limit := Effects.num(e.get("max_time"), ctx, 20.0)
 	if homing:
 		var hm: Dictionary = e.get("homing", {}) if e.get("homing") is Dictionary else {}
-		limit = minf(limit, Effects.num(hm.get("max_time"), ctx, 4.0))
+		limit = minf(limit, Effects.num(hm.get("max_time"), ctx, 4.0) + float(st.get("drift", 0.0)))
 	if flown >= limit:
 		explode_rocket(ch, "time")
 		return
@@ -770,10 +926,12 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 		r.ang = v.angle()
 	st.vel = v
 	# Vision around the rocket.
+	# Vision around the rocket, a little ahead of it, refreshed often so it moves smoothly.
 	st.sight_t = float(st.sight_t) - delta
 	if float(st.sight_t) <= 0.0:
-		st.sight_t = 0.25
-		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 450.0), "duration": 0.4}], Effects.sub(ctx, {"pos": np}))
+		st.sight_t = 0.1
+		var ahead := v.normalized() * Effects.num(e.get("sight_ahead"), ctx, 0.0) if v.length() > 1.0 else Vector2.ZERO
+		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 450.0), "duration": 0.25}], Effects.sub(ctx, {"pos": np + ahead}))
 	# Collisions along the step.
 	var t2 = st.get("target")
 	var minion_target: bool = homing and is_instance_valid(t2) and t2 is Minion
@@ -812,7 +970,7 @@ static func explode_rocket(ch: Champion, why: String) -> void:
 	Effects.run(e.get("on_explode"), Effects.sub(ctx, {"pos": p, "origin": p, "aoe": true}))
 	if not homing and not ch.dead:
 		# Steered: the end lag starts at the explosion.
-		var lag := Effects.num(e.get("end_lag"), ctx, 1.0)
+		var lag := Effects.num(e.get("end_lag"), ctx, 1.0) * as_factor(ch)
 		_add_self(ch, "busy", "mg_e_lag", lag)
 		ch.play_action("cast_e", 0.0)
 		w.fx("camera", {"v": ch.net_id, "t": ch.net_id, "dur": 0.05})
@@ -891,6 +1049,8 @@ static func _gunship_step(st: Dictionary) -> void:
 		st.sight_t = 0.5
 		if w.fog != null:
 			w.fog.add_sight(team, pos, 600.0, 0.6)
+			# The whole area is revealed while the helicopter is up.
+			w.fog.add_sight(team, center, Effects.num(e.get("sight"), ctx, rad), 0.6)
 	var caster = ctx.get("caster")
 	if not is_instance_valid(caster) or int(st.shots) <= 0 or now >= float(st.until):
 		_fx(w, {"k": "r_end", "c": int(h.owner_id), "o": h.net_id, "p": pos, "ang": float(h.ang), "z": float(h.z)})
@@ -948,7 +1108,7 @@ static func _cast_slot(ch: Champion, slot: String, _aim: Vector2, _tid: int) -> 
 	var m := str(st.get("mode", "idle"))
 	if m != "idle" and str(st.get("slot", "")) == slot:
 		if m == "aim":
-			fire_rocket(ch)
+			request_fire(ch)
 			return 1
 		if m == "fly" and not bool(st.get("homing", true)):
 			explode_rocket(ch, "recast")
@@ -996,34 +1156,52 @@ static func _tick_buffer(ch: Champion) -> void:
 		print("[kit] t=%.2f %s casts buffered %s -> %s" % [ch.world.time, ch.display_name, str(b.slot).to_upper(), ok])
 
 
-static func _command(ch: Champion, cmd: String, _args: Array) -> bool:
-	# Right-click (move / attack / attack-move) or Stop cancels the aim; left click and E fire (hook "click_cast").
+static func _command(ch: Champion, cmd: String, args: Array) -> bool:
+	# Releasing the E key fires (a "press_cast" ability); left click fires too (hook "click_cast").
+	if cmd == "slot_release" and args.size() >= 1:
+		var st := _e(ch)
+		if str(st.get("mode", "")) == "aim" and str(args[0]) == str(st.get("slot", "e")):
+			request_fire(ch)
+			return true
+		return false
+	# Walking, attacking or Stop while aiming puts the launcher away (the order then goes through).
 	if e_mode(ch) == "aim" and cmd in ["stop", "move", "attack", "amove"]:
-		cancel_aim(ch)
-		return true
+		abort_aim(ch, cmd)
 	return false
 
 
-## Stop (S) while aiming: puts the launcher away without firing. The mana comes back and E has a short cooldown.
-static func cancel_aim(ch: Champion) -> void:
+## Puts the launcher away without firing: E goes on `abort_cooldown` (5 s), the activation mana stays spent and the
+## put-away animation plays (`away_time`, he can't act meanwhile). why: "move" / "attack" / "amove" / "stop" /
+## "silence" / "mana" (a silence or missing fire mana uses `cancel_cooldown`, 1 s).
+static func abort_aim(ch: Champion, why: String) -> void:
 	var st := _e(ch)
 	if str(st.get("mode", "")) != "aim":
 		return
 	var e: Dictionary = st.e
 	var ctx: Dictionary = st.ctx
 	var slot := str(st.get("slot", "e"))
-	ch.mana = minf(ch.mana + float(ctx.get("cost_paid", 0.0)), ch.stats.max_mana)
 	st.mode = "idle"
+	st.release = false
 	for id in ["mg_e_d", "mg_e_a"]:
 		ch.remove_status_id(id)
 	ch.slot_marks.erase(slot)
-	var cd := Effects.num(e.get("cancel_cooldown"), ctx, 1.0)
+	var forced := why == "silence" or why == "mana"
+	var cd := Effects.num(e.get("cancel_cooldown"), ctx, 1.0) if forced else Effects.num(e.get("abort_cooldown"), ctx, 5.0)
 	ch.cooldowns[slot] = cd
 	ch.cd_total[slot] = maxf(cd, 0.01)
-	_fx(ch.world, {"k": "e_cancel", "c": ch.net_id})
+	var away := Effects.num(e.get("away_time"), ctx, 0.35)
+	if not ch.dead and away > 0.0:
+		_add_self(ch, "busy", "mg_e_away", away)
+		ch.play_action("cast_e", 0.0)
+	_fx(ch.world, {"k": "e_cancel", "c": ch.net_id, "why": why, "dur": away})
 	if Game.debug_log:
-		print("[kit] t=%.2f %s puts the launcher away (cancelled, %.0f mana back)" % [ch.world.time, ch.display_name, float(ctx.get("cost_paid", 0.0))])
+		print("[kit] t=%.2f %s puts the launcher away (%s), cooldown %.1f" % [ch.world.time, ch.display_name, why, cd])
 	_sync(ch, true)
+
+
+## Old name, kept for callers: Stop while aiming.
+static func cancel_aim(ch: Champion) -> void:
+	abort_aim(ch, "stop")
 
 
 static func _tick(ch: Champion, delta: float) -> void:
@@ -1055,7 +1233,7 @@ static func _sync(ch: Champion, force: bool) -> void:
 		var t = ws.get("t")
 		d.w = t.net_id if is_instance_valid(t) else -1
 		d.wb = Effects.num(ws.e.get("break_range"), ws.ctx, 900.0)
-		d.wr = snappedf(float(ws.get("bonus_as", 0.0)) / maxf(Effects.num(ws.e.get("as_max"), ws.ctx, 0.6), 0.01), 0.05)
+		d.wr = snappedf(clampf(float(ws.get("bonus_as", 0.0)) / 1.5, 0.0, 1.0), 0.05)  # VFX intensity only; the ramp itself has no cap
 	if d.e == "aim":
 		var lk := int(es.get("lock", 0))
 		var hv := int(es.get("hover", 0))
@@ -1063,6 +1241,9 @@ static func _sync(ch: Champion, force: bool) -> void:
 		d.el = lk > 0
 		d.et = lk if lk > 0 else (hv if hv > 0 else -1)
 		d.ef = 1.0 if lk > 0 else snappedf(float(es.get("fill", 0.0)), 0.05)
+		d.er = snappedf(float(es.get("tol", 0.0)), 10.0)   # lock tolerance around the cursor (grows with distance)
+		d.erm = Effects.num(es.e.get("lock_range_max"), es.ctx, 1300.0)
+		d.eh = bool(es.get("release", false))       # fire requested, waiting for the arm time / the stun
 	var key := str(d)
 	var last: Array = _sent.get(ch.net_id, ["", 0.0])
 	if key != last[0] or float(w.time) - float(last[1]) > 1.0:
