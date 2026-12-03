@@ -971,10 +971,35 @@ static func _tick_buffer(ch: Champion) -> void:
 
 
 static func _command(ch: Champion, cmd: String, _args: Array) -> bool:
+	if e_mode(ch) == "aim" and cmd == "stop":
+		cancel_aim(ch)
+		return true
 	if e_mode(ch) == "aim" and cmd in ["move", "attack", "amove"]:
 		fire_rocket(ch)
 		return true
 	return false
+
+
+## Stop (S) while aiming: puts the launcher away without firing. The mana comes back and E has a short cooldown.
+static func cancel_aim(ch: Champion) -> void:
+	var st := _e(ch)
+	if str(st.get("mode", "")) != "aim":
+		return
+	var e: Dictionary = st.e
+	var ctx: Dictionary = st.ctx
+	var slot := str(st.get("slot", "e"))
+	ch.mana = minf(ch.mana + float(ctx.get("cost_paid", 0.0)), ch.stats.max_mana)
+	st.mode = "idle"
+	for id in ["mg_e_d", "mg_e_a"]:
+		ch.remove_status_id(id)
+	ch.slot_marks.erase(slot)
+	var cd := Effects.num(e.get("cancel_cooldown"), ctx, 1.0)
+	ch.cooldowns[slot] = cd
+	ch.cd_total[slot] = maxf(cd, 0.01)
+	_fx(ch.world, {"k": "e_cancel", "c": ch.net_id})
+	if Game.debug_log:
+		print("[kit] t=%.2f %s puts the launcher away (cancelled, %.0f mana back)" % [ch.world.time, ch.display_name, float(ctx.get("cost_paid", 0.0))])
+	_sync(ch, true)
 
 
 static func _tick(ch: Champion, delta: float) -> void:

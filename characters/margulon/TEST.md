@@ -35,6 +35,7 @@ Homing: `--steps=far:900,ecursor:0/0,cast_now:e,wait:1,try:e,wait:2.5,astat`
   explodes `(hit Sir Bonk)` about 0.8 s later for 373 magic. Cooldown starts at the explosion (~14.6 left 1.8 s later).
 Steered: `--steps=far:900,cursor:1500/300,cast_now:e,wait:0.3,try:e,wait:1.5,try:e`
 - `fires a steered rocket`, second `try:e` -> `explodes (recast)`, then 1 s end lag.
+Cancel: `--steps=far:900,cast_now:e,wait:0.5,cmd:stop,astat` -> `puts the launcher away (cancelled, 100 mana back)`, E cooldown 0.8 s left.
 Lock range: an enemy farther than 1300 from Margulon can't be locked (the shot goes out steered).
 Homing rockets explode in place after 4 s.
 

@@ -76,7 +76,8 @@
  "attack": {
   "ranged": true,
   "projectile_speed": 2600,
-  "projectile_color": "#ffd36a"
+  "projectile_color": "#ffd36a",
+  "windup_ratio": 0.15
  },
  "passive": {
   "name": "Prodigy of the Wizard World",
