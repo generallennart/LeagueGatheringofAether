@@ -933,3 +933,33 @@ unstoppable_above} and `stat_sums` {all_counter, bonus_counter, plain [stats], p
 leg_kit.gd). Effect types: `aura_hit`, `drag_dash`, `fading_buff`, `sky_jump` + `sky_drop` (a recast with
 `"status": "sky_jump"`), `spend_tier`, `execute`, `turning_beam`, `leg_vfx`. Itemtest steps: `hits:N` (the enemy hits A N
 times at once) and `mhits:N` (a minion does).
+## Hackan's kit (parts any character can use)
+
+Hackan the Slasher (HackanKit, `scripts/combat/hackan_kit.gd`; drawn particle effects `scripts/vfx/hackan_fx.gd`;
+sprites rendered by `tools/hackan_sprites/` (hackan_blender.py, pack.py)). Generic parts he added:
+- Effect `basic_attack` {count, interval}: the caster hits the target with `count` full basic attacks, `interval`
+  seconds apart. Each is a real basic attack (attack damage or the attack's own `damage`, crit, on-hit effects, lifesteal,
+  `attack` triggers, runes) and lands at once. His Q uses it on the outer half of its sweep:
+  `{"type": "area", "inner_radius": 140, ..., "effects": [{"type": "basic_attack", "count": [1, 1, 2, 2, 3], "interval": 0.12}]}`.
+- Area key `"aim": "facing"`: the area (and `hackan_vfx`) points where the caster looks when it goes off, not where the
+  cast was aimed. Useful inside a `delay` (Q sweeps 1s after the cast, wherever he turned meanwhile).
+- Beam key `"show": false`: no default beam look (a kit draws its own).
+- Stat `stun_tenacity` (0.5 = stuns 50% shorter): like `tenacity`, but only for stuns, on top of it (his R).
+- `"cost_type": "health"` with an expression cost, e.g. `"cost": "0 if has('hackan_r') else 0.05 * hp"` (5% of current
+  health, free during R). This already existed; Hackan is the first to use it with an expression.
+- `"rules": {"bloodshed": {...}}` (his passive, read by HackanKit): `lifesteal` and `hp_to_ad` as [level 1, level 18]
+  pairs (grow evenly, stay at the level 18 value after), `hp_base` (HP that isn't bonus HP, default the level 1 max_hp),
+  `missing_regen` (healed every `interval` s per missing HP; 0.01 = 1 per 100), `boost` (an expression: everything is
+  multiplied by 1 + boost while it is above 0) and `visuals` {w, r} (status ids whose auras HackanFx draws). The
+  lifesteal and AD come through the `item_stats` hook, so they count as bonus stats. Counters `hk_lifesteal`, `hk_hp_ad`,
+  `hk_regen`, `hk_boost` show the current values (itemtest `stats`).
+- `hackan_vfx` {fx, at, aim, r, inner, dur, len, w, n}: one of his drawn particle effects: `leech` (lifesteal: blood spray
+  and red motes flying into him), `regen`, `q_charge`, `q_sweep`, `x_hit`, `w`, `w_pulse`, `e_charge`, `e_slash`, `e_hit`, `r`.
+  While he has W or R, auras are drawn too (W: a translucent red shell, embers, speed streaks; R: a blood pool, orbiting
+  blood, a blood-vapor trail, afterimages); his blade always drips blood, faster at low health, and below 35% health red
+  vapor breathes out of his helm. E leaves a glowing crack that seeps red mist for 3s. The passive trigger sends
+  `w_pulse` only while W is on cooldown (`"if": "cd('w') > 0"`). Blood droplets fly with a height, fall and leave splats on the
+  ground. The look lives only in `hackan_fx.gd` and the sprite sheets, so it can be swapped without touching gameplay.
+- His R switches the sprite to the `@rage` animation set (`idle@rage`, `run@rage`, `attack@rage`: the blade alight, glowing eyes
+  and cracks in the breastplate, embers) with the buff key `"anim_set": "rage"`.
+- Scripted tests: `characters/hackan/TEST.md`. Itemtest step added for him: `aface:DEG` (A turns toward DEG degrees).

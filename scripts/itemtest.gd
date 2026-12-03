@@ -63,6 +63,9 @@ extends Node
 ##   ehit:X         the enemy takes X magic damage from A (an ability hit: it wakes a sleeping enemy)
 ##   hits:N         the enemy hits A N times at once (1 damage each)   mhits:N   a fresh enemy minion hits A N times at once
 
+## Steps added for Hackan (any character can use them):
+##   aface:DEG      A turns to look toward DEG degrees (0 = right, 180 = left), e.g. away from the enemy
+
 var world: World
 var a: Champion
 var b: Champion
@@ -423,6 +426,9 @@ func _ready() -> void:
 			"eface":
 				b.face(b.global_position + Vector2.from_angle(deg_to_rad(v)) * 100.0)
 				print("[itemtest] enemy faces %d degrees" % int(v))
+			"aface":
+				a.face(a.global_position + Vector2.from_angle(deg_to_rad(v)) * 100.0)
+				print("[itemtest] A faces %d degrees" % int(v))
 			"eshield":
 				Effects.run([{"type": "shield", "amount": v, "duration": 3}], {"caster": b, "team": b.team, "target": b, "src_slot": "q", "ability": "test"})
 				await _wait(0.05)

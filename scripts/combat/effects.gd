@@ -970,6 +970,10 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				radius = num(e.get("arm_length"), ctx, 300.0)
 			var delay := num(e.get("delay"), ctx, 0.0)
 			var col := _color(e, ctx)
+			# "aim": "facing": aimed where the caster looks right now, not where the cast was aimed (Hackan's Q,
+			# which goes off 1s after the cast while he walks around).
+			if str(e.get("aim", "")) == "facing" and _caster(ctx):
+				ctx = sub(ctx, {"dir": Vector2.from_angle(_caster(ctx).face_angle)})
 			if delay > 0.0:
 				w.fx("telegraph", {"pos": center, "radius": radius, "color": col, "dur": delay, "team": int(ctx.get("team", 0))})
 				var c2 := sub(ctx)
@@ -1156,6 +1160,9 @@ static func _cc_time(u: Unit, e: Dictionary, ctx: Dictionary, def: float) -> flo
 	var d := num(e.get("duration"), ctx, def)
 	if u.team != int(ctx.get("team", -99)) and not bool(e.get("ignore_tenacity", false)):
 		d *= 1.0 - clampf(u.stats.get("tenacity", 0.0), 0.0, 0.9)
+		# Stat "stun_tenacity": shortens only stuns, on top of tenacity (Hackan's R).
+		if str(e.get("type", "")) == "stun":
+			d *= 1.0 - clampf(u.stats.get("stun_tenacity", 0.0), 0.0, 0.9)
 	return d
 
 
@@ -1355,7 +1362,8 @@ static func _beam_now(e: Dictionary, ctx: Dictionary, start: Vector2, end: Vecto
 	var w = Game.world
 	if w == null:
 		return
-	w.fx("beam", {"from": start, "to": end, "width": width, "color": col, "vfx": str(e.get("vfx", "")), "team": int(ctx.get("team", 0))})
+	if bool(e.get("show", true)):   # "show": false hides the default beam look (a kit draws its own)
+		w.fx("beam", {"from": start, "to": end, "width": width, "color": col, "vfx": str(e.get("vfx", "")), "team": int(ctx.get("team", 0))})
 	for u in w.query_line(start, end, width * 0.5, int(ctx.get("team", 0)), str(e.get("affects", "enemies")), bool(e.get("hits_structures", false)),
 			bool(e.get("wards", false))):
 		run(e.get("effects"), sub(ctx, {"target": u, "pos": u.global_position, "origin": start, "aoe": true}))
