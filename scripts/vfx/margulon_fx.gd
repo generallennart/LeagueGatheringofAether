@@ -663,9 +663,10 @@ class MgLayer extends Node2D:
 			"q_land":   # it lands and hops: a dirt puff, and the marker's fuse restarts with the real fuse time
 				_bounce(p)
 				var fuse := float(d.get("fuse", 0.6))
+				var hop_to: Vector2 = d.get("to", p)
 				for q in parts:
 					if str(q.get("kind", "")) == "q_mark":
-						q.p = p
+						q.p = hop_to
 						q.f0 = q.t
 						q.dur = fuse
 						q.life = q.t + fuse + 0.3
@@ -1404,12 +1405,19 @@ class MgCanvas extends Node2D:
 			# E aim cursor (only on the caster's own screen)
 			if bool(st.get("ea", false)) and u != null and u == w.local_champion:
 				var ap: Vector2 = w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world")
+				var erm := float(st.get("erm", 0.0))
+				if erm > 0.0:   # the lock reach from Margulon: targets beyond it can't be locked
+					MargulonFx._dashed_circle(self, u.global_position, erm, Color(0, 0, 0, 0.25), 5.0, 96, tm * 0.05)
+					MargulonFx._dashed_circle(self, u.global_position, erm, Color(LOCK, 0.5), 2.5, 96, tm * 0.05)
 				var er := float(st.get("er", 0.0))
 				if er > 0.0:   # the auto-lock tolerance: anyone inside this circle around the cursor gets locked
 					draw_circle(ap, er, Color(LOCK, 0.07))
 					MargulonFx._dashed_circle(self, ap, er, Color(0, 0, 0, 0.3), 5.0, 36, -tm * 0.4)
 					MargulonFx._dashed_circle(self, ap, er, Color(LOCK, 0.8), 2.5, 36, -tm * 0.4)
 				_draw_cross(ap, tm)
+				if bool(st.get("eh", false)):   # fire requested, waiting for the arm time / a stun: the cross pulses hot
+					var pl := 0.5 + 0.5 * sin(tm * 18.0)
+					draw_arc(ap, 34.0 + 6.0 * pl, 0, TAU, 32, Color(HOT, 0.6 + 0.4 * pl), 3.0, true)
 
 	func _draw_states_glow(tm: float) -> void:
 		var w := lay.world
@@ -1552,6 +1560,11 @@ class OrdLook extends RefCounted:
 	# ---------------------------------------------------------------- grenade --
 	## Height: one big lob, then two small hops, then a roll (o.u = flight progress 0..1).
 	static func grenade_z(o: MargulonOrd) -> float:
+		# v2 kits drive the height themselves (lob, then the landing hop): use it once it has been seen
+		if o.z > 0.001:
+			o.fx_state["kit_z"] = true
+		if bool(o.fx_state.get("kit_z", false)):
+			return maxf(o.z, 0.0)
 		var u := clampf(o.u, 0.0, 1.0)
 		if u < 0.62:
 			var k := u / 0.62
