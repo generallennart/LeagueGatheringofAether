@@ -1175,6 +1175,8 @@ func _draw_bar(c: Control) -> void:
 	if ch.can_shop():
 		c.draw_string(font, Vector2(gx, 60), "can shop", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 1, 0.6, 0.8))
 	_draw_jungle_pills(c, ch)
+	if ch.hooks.has("hud"):
+		ch.hooks.hud.call(ch, c)
 
 
 const PILLS := [["Blue", Color(0.3, 0.55, 1.0)], ["Red", Color(1.0, 0.4, 0.25)], ["Baron", Color(0.7, 0.4, 1.0)], ["Elder", Color(0.8, 0.75, 1.0)]]

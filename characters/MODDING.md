@@ -251,7 +251,7 @@ and math functions, but cannot access object properties or call arbitrary engine
 | `busy` | `duration` 1: can't move, attack or cast (not crowd control - for an ability that plays itself out, e.g. Clorinde's R) |
 | `spellshield` | blocks the next enemy ability hit; `duration` (default: until popped) |
 | `grievous` | healing reduction: `amount` 0.4, `duration` 3 |
-| `slow` | `amount` 0.3 (0-1), `duration` 2, `decay` (fades out over the duration), `additive` (adds on top of the strongest other slow instead of only the strongest counting) |
+| `slow` | `amount` 0.3 (0-1), `duration` 2, `decay` (fades toward `decay_to`, default 0, over the duration), `additive` (adds on top of the strongest other slow instead of only the strongest counting) |
 | `dot` / `hot` | `amount` per second 20, `duration` 3, `interval` 0.5, `damage_type`, `raw`, `vamp` (as on `damage`) |
 | `buff` | `duration` 4, `add` {stat: value}, `multiply` {stat: factor}; stacking: `max_stacks` 5 (+`stacks` per application, `refresh` true) - each stack adds the values again; `hidden` (no buff icon/particles); `attack` {...}: replaces basic-attack keys while it lasts (same keys as the character's `attack`, e.g. `{"ranged": true, "damage": "...", "damage_type": "magic", "on_hit": [...]}` - add `attack_range` with `add`) |
 | `mark` | invisible stackable marker for bookkeeping: `id` (required), `duration` 5, `stacks` 1, `max_stacks` |
@@ -488,6 +488,8 @@ More hooks any kit can install (all optional, champions without them pay nothing
 - `attack_override`(ch, target) -> Dictionary: attack keys for this one attack, e.g. `{"ranged": false,
   "damage_mult": 1.2, "hit_vfx": "slash"}` (Sniff's dagger in melee range). `damage_mult` works in any `attack`.
   `"finisher_anim": true` plays the sprite's `attack_finisher` clip for that attack (Sniff's dagger stab).
+  Optional `windup_min` and `recovery_min` impose minimum attack startup/recovery times in seconds.
+- `hud`(ch, control): draw live kit feedback above the stats/ability panel without rebuilding choice buttons.
 - `tip_extra`(ch, slot, expanded) -> String: extra live lines under a tooltip (`"p"` = passive).
 - `bar_mark`(local_champion, unit) -> float: an HP value marked on other units' health bars, drawn only for that
   player (Sniff's Assassinate kill line; 0 = none). The itemtest step `bar_mark` prints it for the enemy.

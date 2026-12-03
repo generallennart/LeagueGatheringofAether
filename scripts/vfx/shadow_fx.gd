@@ -53,6 +53,11 @@ static func state(w: World, d: Dictionary) -> void:
 	overlay(w).states[int(d.get("c", 0))] = d
 
 
+static func feedback(w: World, id: int) -> Dictionary:
+	var o = _overlays.get(w.get_instance_id())
+	return o.states.get(id, {}) if is_instance_valid(o) else {}
+
+
 static func overlay(w: World) -> Overlay:
 	var id := w.get_instance_id()
 	var o = _overlays.get(id)
@@ -205,9 +210,8 @@ func _sound(w: World) -> void:
 	var global := false
 	match k:
 		"howl":
-			file = "sounds/howl.wav"
-			vol = -4.0
-			global = true      # the howl is heard across the whole map
+			w._sfx("ssk_howl", null, -18.0)
+			return
 		"heart", "reform":
 			file = "sounds/heart.wav"
 			vol = -3.0
@@ -847,7 +851,7 @@ func _draw_r_hit(f: float, add: bool) -> void:
 			draw_set_transform(e, 0.0, Vector2(0.35, 1.0))
 			draw_circle(Vector2.ZERO, eh * 0.95, Color(0, 0, 0, open))
 			draw_set_transform(Vector2.ZERO)
-	# Three red slashes for the triple damage.
+	# Crossed red slashes for the empowered stab.
 	for i in 3:
 		var st := 0.12 + 0.07 * i
 		var g := clampf((t - st) / 0.12, 0.0, 1.0)
@@ -1135,8 +1139,8 @@ class Overlay extends Node2D:
 			var ch := ShadowFx.unit(c)
 			if not ShadowFx.shown(ch):
 				continue
-			# 9 takedowns: a wolf shadow on the ground far too big for him.
-			if int(s.get("td", 0)) >= 9:
+			# 6 takedowns: a wolf shadow on the ground far too big for him.
+			if int(s.get("td", 0)) >= 6:
 				var moving: bool = ch.global_position.distance_to(_last.get(c, ch.global_position)) > 0.5
 				var flip: bool = ch.facing < 0
 				var fr := int(now * 14.0) % 10 if moving else 0
@@ -1184,6 +1188,18 @@ class Overlay extends Node2D:
 				var beat := pow(maxf(sin(now * 7.5), 0.0), 6.0)
 				var hp2 := ShadowFx.heart_poly(ShadowFx.chest(ch), 7.0 + 3.0 * beat)
 				draw_colored_polygon(hp2, Color(ShadowFx.RED, 0.5 + 0.5 * beat))
+		for c in states:
+			var source := ShadowFx.unit(c)
+			var status: Dictionary = states[c]
+			if source == null or source.dead or float(status.get("e_end", 0.0)) <= w.time:
+				continue
+			for id in status.get("warn", []):
+				var target := ShadowFx.unit(id)
+				if not ShadowFx.shown(target):
+					continue
+				var at := target.global_position + Vector2(0, target.bar_top() - 65.0)
+				draw_string_outline(ThemeDB.fallback_font, at - Vector2(55, 0), "HUNT INCOMING", HORIZONTAL_ALIGNMENT_CENTER, 110, 13, 4, Color.BLACK)
+				draw_string(ThemeDB.fallback_font, at - Vector2(55, 0), "HUNT INCOMING", HORIZONTAL_ALIGNMENT_CENTER, 110, 13, ShadowFx.RED)
 		# Hunted champions: a red wolf eye above the head; everyone sees it.
 		for pair in _states_of("h"):
 			var u := ShadowFx.unit(pair[0])
@@ -1202,10 +1218,10 @@ class Overlay extends Node2D:
 			draw_set_transform(e, 0.0, Vector2(0.3, 1.0))
 			draw_circle(Vector2.ZERO, 8.0 * pulse, Color(0, 0, 0, 1))
 			draw_set_transform(Vector2.ZERO)
-		# 15 takedowns: Blood Tanto burns with black flames.
+		# 10 takedowns: Blood Tanto burns with black flames.
 		for c in states:
 			var ch2 := ShadowFx.unit(c)
-			if not ShadowFx.shown(ch2) or int(states[c].get("td", 0)) < 15:
+			if not ShadowFx.shown(ch2) or int(states[c].get("td", 0)) < 10:
 				continue
 			var hand := ch2.global_position + Vector2(28.0 * ch2.facing, ch2.bar_top() * 0.4)
 			for i in 7:
@@ -1252,7 +1268,7 @@ class Overlay extends Node2D:
 				_skull(glow, u2.global_position + Vector2(0, u2.bar_top() - 52.0), bool(pair[1].get("tb", false)), 1.7)
 		for dp in drops:
 			if dp.black and dp.v != Vector2.ZERO and randf() < 0.3:
-				# 15 takedowns: crimson lightning in the black blood.
+				# 10 takedowns: crimson lightning in the black blood.
 				var p0: Vector2 = dp.p
 				glow.draw_polyline(PackedVector2Array([p0, p0 + Vector2(randf_range(-8, 8), -8), p0 + Vector2(randf_range(-8, 8), -16)]),
 					Color(ShadowFx.RED, 0.9), 1.5, true)
@@ -1261,7 +1277,7 @@ class Overlay extends Node2D:
 			var ch := ShadowFx.unit(c)
 			if not ShadowFx.shown(ch):
 				continue
-			if int(s.get("td", 0)) >= 9:
+			if int(s.get("td", 0)) >= 6:
 				# ...and a small blood moon behind his head.
 				var m := ShadowFx.head(ch) + Vector2(16.0 * -ch.facing, -26.0)
 				ShadowFx.soft(glow, m, 36.0, ShadowFx.CRIMSON, 0.9)
@@ -1271,7 +1287,7 @@ class Overlay extends Node2D:
 				glow.draw_circle(hd + Vector2(-6, 0), 3.0, Color(ShadowFx.RED, 1.0))
 				glow.draw_circle(hd + Vector2(6, 0), 3.0, Color(ShadowFx.RED, 1.0))
 				ShadowFx.soft(glow, hd, 22.0, ShadowFx.RED, 0.8)
-			if int(s.get("td", 0)) >= 15:
+			if int(s.get("td", 0)) >= 10:
 				var hand := ch.global_position + Vector2(28.0 * ch.facing, ch.bar_top() * 0.4)
 				ShadowFx.soft(glow, hand + Vector2(0, -16), 30.0, ShadowFx.CRIMSON, 0.7 + 0.3 * sin(now * 11.0))
 

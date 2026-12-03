@@ -26,6 +26,9 @@ static func allow(sound: String, gap_ms := 60) -> bool:
 static func _make(sound: String) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	match sound:
+		"ssk_howl":
+			s = _sweep(180.0, 130.0, 0.65, 2.0, false)
+			_mix(s, _sweep(270.0, 195.0, 0.65, 3.0, false), 0.15)
 		"null_charge":
 			s = _sweep(160.0, 360.0, 0.3, 1.5, false)
 		"null_burst":

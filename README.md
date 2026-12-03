@@ -43,6 +43,37 @@ The *Training Arena* map has dummies that show your DPS.
 Focused checks: `--selftest=playtest_fixes`, `godot --headless --path . res://tests/darkrai_feedback.tscn`
 and `godot --headless --path . res://tests/jungle_knowledge.tscn`.
 
+### Shadowsniper rework
+- Upgrades unlock at **2 / 4 / 6 / 8 / 10** champion takedowns.
+- **Q:** cost **20/35/50/65/80**; dash damage **50/75/100/125/150 +75% bonus AD**
+  (about 17% lower). At 2 takedowns, also hold one **5-second** leaping basic attack with
+  **+25 range** and **double damage, including on-hit damage**; it can crit.
+  R's attack takes priority without combining multipliers or consuming Q. Q's timer still
+  ticks down, and a live timer above the hotbar shows the remaining time.
+- **W:** cooldown **17/16/15/14/13s**. Both hits always break shields, reduce healing by 40%
+  and slow by 25% for 3s. The crescent gains **60% AP**, the recast **100% AP**.
+  At 4 takedowns, initial cast range doubles **500 -> 1000** (same crescent size);
+  its sweep also silences for **0.7s** and slows **90% -> 25% over 1s**, then 25% for 2s.
+  The backward movement plays a full backflip.
+- **E:** cooldown **45/41/37/33/29s**, usable in combat. A **2-second invisible channel**
+  allows movement at **70% speed**. Eligible enemies are listed above the hotbar before casting,
+  without granting map vision. Pressing E warns eligible enemies immediately; only warned
+  enemies still eligible at completion receive the hunt. Recast E, attack, another cast,
+  Stop, recall, hard interruption or loss of channel stealth cancels without a cooldown refund.
+  The howl is softer and quieter; its caster-position visual is allied-only while invisible.
+- **R:** stealth begins after **0.4s**. The leaping attack has **400 range**, is **200% total AD**, can crit,
+  and has at least **0.25s startup and recovery**. Recast: **0.2s startup**, **360-unit dash**,
+  **480-wide path/landing hitbox**, **300-deep landing hitbox**, **0.2s recovery**.
+  Damage is **(150/275/400 +75% bonus AD) x (1 + 0.75 x target missing-health fraction)**.
+- **Passive:** **10-30 by level +25% total AD +60% AP over 2s**, up to **3x at 10% HP**.
+  Minion/monster damage is reduced by **50% at level 1 -> 0% at level 18**.
+  Bleed ticks execute eligible non-champions/non-epics below the higher of **5% max HP**
+  or **10-250 HP at levels 1-21 (+12 per level)**. Structures and wards are excluded.
+  At 10 takedowns, bleed still doubles and becomes true damage.
+- Sprite hair is shorter with correctly tapered bangs, and the eye uses a less washed-out red.
+
+Regression checks: `godot --headless --path . res://tests/shadowsniper_rework.tscn`.
+
 ## Share with other devices
 Double-click **Share.bat**. It creates two files in `export/`:
 - **CusOba-portable.zip** - the whole game with all characters *and* Godot. Unzip it anywhere

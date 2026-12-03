@@ -12,7 +12,7 @@ same totals:
   leg            4,267,035     lilly            105,570
   maul           7,664,673     mender             4,747
   null           3,968,641     prism_gauge        2,402
-  shadowsniper   6,143,078     sion               5,604
+  shadowsniper   6,282,547     sion               5,604
   sir_bonk       3,034,222     sniff         10,995,676
   wynn              12,413     zeri               4,044
 
@@ -32,9 +32,10 @@ To reproduce from the ORIGINAL full-resolution sheets and original sprite
 metadata, run `python tools\optimize_character_sprites.py` with Pillow installed,
 then halve the sprite clip frame_width and frame_height, double sprite scale and
 halve top (and any explicit anchors); do not change offsets or timings. The tool
-preflights original dimensions and does not edit JSON. Existing Blender packers
-produce the larger originals, so rerunning them requires this optimization and
-metadata adjustment again. Keep the original sources; do not optimize already
+preflights original dimensions and does not edit JSON. The original Blender
+packers (except the updated ones below) produce larger originals, so rerunning
+them requires this optimization and metadata adjustment again.
+Keep the original sources; do not optimize already
 optimized sheets. Regenerate Darkrai with
 `python tools\darkrai_sprites\make_sprites.py`.
 Hackan's packer applies the same compression to new renders. Maul's packer
@@ -42,6 +43,16 @@ reads the existing sprite metadata and does not rewrite character.json. Render
 all Maul animations plus the portrait with `tools\maul_sprites\maul_blender.py`,
 then run `python tools\maul_sprites\pack.py <render-directory>`. The checked-in
 Maul sprites were rendered with MAUL_SAMPLES=4; the portrait used 8 samples.
+Shadowsniper's updated packer also preserves the existing metadata, crops the
+original 320px renders to the existing cell geometry and downsamples each frame.
+W uses a 320x384 canvas (160x192 packed), keeping its world scale and origin
+unchanged while adding room for the backflip and weapon.
+Render all base animations and the portrait using
+`tools\shadow_sprites\shadow_blender.py`, then run
+`python tools\shadow_sprites\pack.py <render-directory> <render-directory>\fx`.
+Omitting wolf renders preserves the checked-in wolf strips. The current base
+sprites and portrait used SHADOW_SAMPLES=4. His W now rotates around the hips
+instead of the feet, keeping the backflip on-screen without shrinking the model.
 
 The following is the original pre-optimization investigation:
 

@@ -127,7 +127,7 @@ def build_shadow():
     streak = mat("k_streak", (0.7, 0.02, 0.05), 0.0, 0.4, emit=(0.9, 0.02, 0.06), strength=0.8)
     scarf = mat("k_scarf", (0.55, 0.01, 0.03), 0.0, 0.6)
     scarf_dk = mat("k_scarf_dk", (0.22, 0.004, 0.012), 0.0, 0.7)
-    eye = mat("k_eye", (1.0, 0.05, 0.08), 0.0, 0.3, emit=(1.0, 0.04, 0.08), strength=14.0)
+    eye = mat("k_eye", (0.8, 0.0, 0.0), 0.0, 0.3, emit=(1.0, 0.0, 0.0), strength=3.0)
     blood = mat("k_blood", (0.32, 0.0, 0.02), 0.0, 0.1, emit=(0.55, 0.0, 0.03), strength=1.6, coat=1.0)
     blade = mat("k_blade", (0.75, 0.74, 0.78), 1.0, 0.12)
     blade_edge = mat("k_blade_edge", (1.0, 0.1, 0.12), 0.0, 0.2, emit=(1.0, 0.05, 0.08), strength=2.5)
@@ -220,7 +220,7 @@ def build_shadow():
     # One glowing red eye, wide open and burning; the bangs hide the other.
     FX["eye"] = part("sphere", "eye_R", (0.06, 0.026, 0.03), (-0.05, -0.1, 0.128), head, eye, verts=12)
     FX["eye_glow"] = part("sphere", "eye_glow", (0.13, 0.05, 0.08), (-0.05, -0.105, 0.128), head,
-                          mat("k_eye_glow", (0.7, 0.0, 0.03), 0, 0.5, emit=(1.0, 0.0, 0.04), strength=7.0, alpha=0.6), verts=12)
+                          mat("k_eye_glow", (0.7, 0.0, 0.0), 0, 0.5, emit=(1.0, 0.0, 0.0), strength=1.5, alpha=0.4), verts=12)
     part("cube", "brow_R", (0.07, 0.02, 0.014), (-0.05, -0.104, 0.162), head, coat_dk, rot=(0, -22, 0))
     FX["tear"] = part("sphere", "tear", (0.02, 0.02, 0.03), (-0.06, -0.1, 0.1), head, blood, verts=10)
     # Spiky white hair: spikes all over the back and top, a big swept fringe over his left eye with a red streak.
@@ -228,7 +228,7 @@ def build_shadow():
     for k in range(18):
         a = TAU * k / 18.0 + rr.uniform(-0.15, 0.15)
         tilt = rr.uniform(30, 75)
-        ln = rr.uniform(0.17, 0.3)
+        ln = rr.uniform(0.12, 0.18)
         d = Vector((math.cos(a) * math.sin(R(tilt)), math.sin(a) * math.sin(R(tilt)) * 0.9 + 0.35, math.cos(R(tilt)) * 0.8 + 0.2))
         d.normalize()
         if d.y < -0.25:
@@ -241,8 +241,8 @@ def build_shadow():
     # The fringe sweeps down over his left eye only (screen right when he faces the camera), red streak included.
     for k, (x, z, ln, tilt) in enumerate(((0.03, 0.24, 0.2, 8), (0.065, 0.24, 0.22, 16), (0.1, 0.22, 0.2, 26), (0.13, 0.19, 0.16, 38))):
         e = empty("bang%d" % k, (x, -0.11, z), head, rot=(-14, -tilt, 0))
-        part("cone", "bang%d_m" % k, (0.075, 0.05, ln), (0, 0, -ln * 0.45), e, streak if k == 1 else hair, r2=0.0, verts=8)
-    part("cube", "bang_cover", (0.075, 0.03, 0.07), (0.07, -0.122, 0.135), head, hair, rot=(0, 12, 0), subd=1)
+        part("cone", "bang%d_m" % k, (0.055, 0.04, ln), (0, 0, -ln * 0.45), e, streak if k == 1 else hair,
+             rot=(180, 0, 0), r2=0.0, verts=8)
 
     for side, sx in (("L", 1.0), ("R", -1.0)):
         sh = J["shoulder_" + side] = empty("shoulder_" + side, (0.2 * sx, 0, 0.17), chest)
@@ -414,6 +414,10 @@ def apply_k(p, yaw_):
     root.rotation_euler = (R(p["root_x"]), R(p["root_y"]), y)
     fwd = Vector((math.sin(y), -math.cos(y), 0.0)) * p["root_fy"]
     root.location = (fwd.x, fwd.y, p["root_z"])
+    if abs(p["root_x"]) > 1e-3:
+        # Somersault around the hips, not the feet (which drove the body through the ground).
+        pivot = Vector((0, 0, 0.98))
+        root.location += pivot - root.rotation_euler.to_matrix() @ pivot
     J["hips"].location = (0, p["hips_y"], 0.98 + p["hips_z"])
     for k, v in p.items():
         if k in J and isinstance(v, tuple):
@@ -569,12 +573,12 @@ def a_cast_w(t):
     sweep0.update(shoulder_R=(-80.0, 80.0, 0), elbow_R=(-10.0, 0, 0), chest=(0, 0, 50.0), glow=1.0)
     sweep1 = P(**STANCE)
     sweep1.update(shoulder_R=(-80.0, -75.0, 0), elbow_R=(-10.0, 0, 0), chest=(0, 0, -55.0), hips_y=-0.08, glow=1.0)
-    flip0 = dict(P(), root_z=0.35, root_fy=-0.25, root_x=-160.0, thigh_L=(-90.0, -8.0, 0), knee_L=(120.0, 0, 0),
+    flip0 = dict(P(), root_z=0.35, root_fy=0.0, root_x=-160.0, thigh_L=(-90.0, -8.0, 0), knee_L=(120.0, 0, 0),
                  thigh_R=(-90.0, 8.0, 0), knee_R=(120.0, 0, 0), shoulder_R=(-150.0, 30.0, 0), shoulder_L=(-150.0, -30.0, 0), burst=0.4)
-    flip1 = dict(flip0, root_z=0.2, root_fy=-0.5, root_x=-300.0, burst=0.8)
+    flip1 = dict(flip0, root_z=0.2, root_fy=0.0, root_x=-300.0, burst=0.8)
     land = P(thigh_L=(-85.0, -12.0, 0), knee_L=(100.0, 0, 0), thigh_R=(10.0, 12.0, 0), knee_R=(115.0, 0, 0), ankle_R=(40.0, 0, 0),
              hips_z=-0.42, spine=(40.0, 0, 0), head=(36.0, 0, 0), shoulder_L=(-50.0, -20.0, 0), elbow_L=(-4.0, 0, 0),
-             shoulder_R=(30.0, 50.0, 0), elbow_R=(-30.0, 0, 0), root_fy=-0.6, burst=1.0, root_x=-360.0)
+             shoulder_R=(30.0, 50.0, 0), elbow_R=(-30.0, 0, 0), root_fy=0.0, burst=1.0, root_x=-360.0)
     p = keyed(t, [(0.0, P()), (0.22, raise_), (0.36, sweep0), (0.46, sweep1), (0.56, flip0), (0.68, flip1),
                   (0.78, land), (0.9, land), (1.0, dict(P(), root_x=-360.0))])
     if p["root_x"] <= -359.0:
@@ -708,7 +712,7 @@ def kmain():
     s = reset_scene("ava")      # "ava" adds the shadow catcher
     s.camera.data.ortho_scale = ORTHO["shadow"]
     s.render.resolution_x = s.render.resolution_y = RES
-    s.cycles.samples = 28
+    s.cycles.samples = int(os.environ.get("SHADOW_SAMPLES", "8"))
     crimson_rim(s)
     build_shadow()
     if WHAT.startswith("preview"):
@@ -749,6 +753,11 @@ def kmain():
     for name, (n, fn, loop) in K_ANIMS.items():
         if ONLY and name not in ONLY:
             continue
+        # Give the somersault extra canvas without changing pixels per world unit.
+        width, height = (RES, 384) if name == "cast_w" else (RES, RES)
+        s.render.resolution_x, s.render.resolution_y = width, height
+        s.camera.data.sensor_fit = "HORIZONTAL"
+        s.camera.data.ortho_scale = ORTHO["shadow"] * width / RES
         d_out = os.path.join(base, name)
         os.makedirs(d_out, exist_ok=True)
         for d in range(DIRS):

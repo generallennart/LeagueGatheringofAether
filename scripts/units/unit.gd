@@ -306,7 +306,7 @@ func _act(delta: float) -> void:
 			if windup_left <= 0.00001:
 				var elapsed := windup_duration
 				cancel_attack_windup(true)
-				_begin_attack_recovery(elapsed)
+				_begin_attack_recovery(elapsed, t)
 				if in_reach:
 					perform_attack(t, elapsed)
 			return
@@ -321,14 +321,18 @@ func _act(delta: float) -> void:
 				winding_attack = attack_target
 				var period := 1.0 / maxf(stats.attack_speed, 0.05)
 				var duration := minf(0.45, period * attack_windup_ratio())
-				begin_windup(ANIM_ATTACK, duration, global_position.direction_to(attack_target.global_position))
+				var recovery_min := 0.0
 				var variant := _attack_variant()
 				# An attack_override with "finisher_anim" (Sniff's dagger) plays the "attack_finisher" clip.
 				if hooks.has("attack_override"):
 					var ov = hooks.attack_override.call(self, attack_target)
-					if ov is Dictionary and bool(ov.get("finisher_anim", false)):
-						variant = ACT_FINISHER
-				start_action(ANIM_ATTACK, variant, duration, minf(0.3, (period - duration) * 0.8))
+					if ov is Dictionary:
+						if bool(ov.get("finisher_anim", false)):
+							variant = ACT_FINISHER
+						duration = maxf(duration, float(ov.get("windup_min", 0.0)))
+						recovery_min = float(ov.get("recovery_min", 0.0))
+				begin_windup(ANIM_ATTACK, duration, global_position.direction_to(attack_target.global_position))
+				start_action(ANIM_ATTACK, variant, duration, maxf(recovery_min, minf(0.3, maxf(period - duration, 0.0) * 0.8)))
 			return
 		if can_move():
 			_move_toward(attack_target.global_position, delta, true)
@@ -560,11 +564,15 @@ func cancel_attack_windup(interrupt := false) -> void:
 	clear_windup()
 
 
-func _begin_attack_recovery(elapsed_windup: float) -> void:
+func _begin_attack_recovery(elapsed_windup: float, target = null) -> void:
 	attack_cd = maxf(0.0, 1.0 / maxf(stats.attack_speed, 0.05) - elapsed_windup)
 	var recovery := minf(0.3, attack_cd * 0.8)
 	recovery_lock = recovery * 0.45
-	set_anim_lock(ANIM_ATTACK, recovery)
+	if hooks.has("attack_override"):
+		var ov = hooks.attack_override.call(self, target)
+		if ov is Dictionary:
+			recovery_lock = maxf(recovery_lock, float(ov.get("recovery_min", 0.0)))
+	set_anim_lock(ANIM_ATTACK, maxf(recovery, recovery_lock))
 	kick = windup_dir * 15.0
 
 
@@ -1073,7 +1081,7 @@ func _update_statuses(delta: float) -> void:
 		if s.type == "shield" and s.has("decay"):
 			s.amount = maxf(s.amount - s.decay * delta, 0.0)
 		elif s.type == "slow" and s.has("decay_from"):
-			s.amount = s.decay_from * clampf(s.time / s.total, 0.0, 1.0)
+			s.amount = lerpf(float(s.get("decay_to", 0.0)), float(s.decay_from), clampf(s.time / s.total, 0.0, 1.0))
 			stats_dirty = true
 		elif s.type == "drowsy":
 			stats_dirty = true   # its slow grows every frame
