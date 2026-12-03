@@ -184,6 +184,9 @@ static func _attack(ch: Champion, t: Unit) -> bool:
 	# The burst can't be cancelled: the attack recovery lasts the whole burst.
 	ch.recovery_lock = maxf(ch.recovery_lock, d)
 	ch.set_anim_lock(Unit.ANIM_ATTACK, d)
+	# The clip's shot frames (hit .. land) stretch over the burst, so the four muzzle kicks match the bullets at any
+	# attack speed; the settle frames after "land" play at the clip's fps and walking cuts them.
+	ch.anim_span = d
 	return true
 
 
@@ -552,9 +555,11 @@ static func _tick_w(ch: Champion) -> void:
 	# Fire bursts on the attack timer, ignoring attack range. Can't shoot what it can't see or target.
 	if now >= float(st.next_shot) and can_fire(ch) and t.targetable() and t.visible_to(ch.team):
 		var period := 1.0 / maxf(float(ch.stats.attack_speed), 0.05)
-		fire_burst(ch, t)
+		var d := fire_burst(ch, t)
 		st.next_shot = now + period
 		ch.play_action("attack", 0.0)
+		ch.anim_windup = 0.001   # W's bursts start at once: skip the clip's wind-up frames
+		ch.anim_span = d
 
 
 # ------------------------------------------------------------- E: rocket ---
