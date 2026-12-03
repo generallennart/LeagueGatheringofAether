@@ -81,7 +81,8 @@
  "passive": {
   "name": "Prodigy of the Wizard World",
   "short_description": "Margulon gains HP, armor and MR from AP. His attacks are bursts of four bullets that hit the first enemy in their way.",
-  "description": "For every 100 bonus AP, Margulon gains 150 max HP, 8 armor and 8 MR.\nHis basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 33% AD physical damage and 5% AP magic damage and applies on-hit effects at 25% strength. Bullets hit the first enemy in their way."
+  "description": "For every 100 bonus AP, Margulon gains 150 max HP, 8 armor and 8 MR.\nHis basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 33% AD physical damage and 5% AP magic damage and applies on-hit effects at 25% strength. Bullets hit the first enemy in their way.",
+  "icon": "icons/passive.png"
  },
  "abilities": {
   "q": {
@@ -140,7 +141,8 @@
       }
      ]
     }
-   ]
+   ],
+   "icon": "icons/q.png"
   },
   "w": {
    "name": "Channeled Will",
@@ -187,7 +189,8 @@
      "end_time": 1.0,
      "end_slow": 0.3
     }
-   ]
+   ],
+   "icon": "icons/w.png"
   },
   "e": {
    "name": "Magic Missile",
@@ -245,7 +248,8 @@
       "drag": 0.9
      }
     }
-   ]
+   ],
+   "icon": "icons/e.png"
   },
   "r": {
    "name": "Summon Familiar",
@@ -294,7 +298,8 @@
       }
      ]
     }
-   ]
+   ],
+   "icon": "icons/r.png"
   }
  }
 }
