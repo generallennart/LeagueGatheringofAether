@@ -366,21 +366,41 @@ static func _bounce_path(w: World, from: Vector2, dir: Vector2, dist: float) -> 
 			break
 		var step := maxf(hit - 6.0, 0.0)
 		var at := p + d * step
-		# Wall normal from which axis is blocked one step further on.
-		var probe := 10.0
-		var bx: bool = w.map.is_wall(at + Vector2(d.x * probe, 0.0))
-		var by: bool = w.map.is_wall(at + Vector2(0.0, d.y * probe))
-		if bx and not by:
-			d = Vector2(-d.x, d.y)
-		elif by and not bx:
-			d = Vector2(d.x, -d.y)
-		else:
-			d = -d
+		d = _glance(w, at, d)
 		used += step
 		left -= maxf(step, 4.0)
 		p = at
 		out.append([p, used])
 	return out
+
+
+## A wall hit: the grenade glances off at an angle (mirror about the wall's surface), never straight back.
+## The surface normal comes from sampling the walls around the hit point, so diagonal and curved walls work too.
+static func _glance(w: World, at: Vector2, d: Vector2) -> Vector2:
+	var n := Vector2.ZERO
+	for i in 24:
+		var o := Vector2.from_angle(TAU * float(i) / 24.0)
+		for r in [14.0, 28.0]:
+			if w.map.is_wall(at + o * r):
+				n -= o
+	if n.length() < 0.01:
+		n = -d
+	n = n.normalized()
+	if d.dot(n) > 0.0:
+		n = -n
+	var out := d - 2.0 * d.dot(n) * n
+	# Head-on: still deflect to one side (at least 40 degrees off the way it came) so it never bounces straight back.
+	var off := out.angle_to(-d)
+	var min_off := deg_to_rad(40.0)
+	if absf(off) < min_off:
+		var side := 1.0 if off <= 0.0 else -1.0
+		if absf(off) < 0.001:
+			side = 1.0 if d.orthogonal().dot(n) >= 0.0 else -1.0
+		out = (-d).rotated(side * min_off)
+		# Keep it out of the wall.
+		if out.dot(n) < 0.15:
+			out = (out - n * out.dot(n) + n * 0.15).normalized()
+	return out.normalized()
 
 
 static func _path_point(path: Array, s: float) -> Vector2:
