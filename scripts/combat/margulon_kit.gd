@@ -926,6 +926,14 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 		var lk = w.entities.get(int(st.lock))
 		if int(st.lock) != 0 and (not (lk is Unit) or lk.dead or not lk.visible_to(ch.team)):
 			st.lock = 0
+		# He keeps the launcher on what he's aiming at: the lock, else the enemy being locked, else the cursor.
+		if not _held(ch):
+			var look: Vector2 = cur
+			if int(st.lock) != 0 and lk is Unit:
+				look = lk.global_position
+			elif best != null:
+				look = best.global_position
+			ch.face(look)
 		var ready := float(w.time) >= float(st.get("armed_at", 0.0)) and not _held(ch)
 		# Bots fire once locked (or after a moment without a target in reach).
 		if ready and bool(st.get("release", false)):
@@ -939,6 +947,16 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 		_sync(ch, false)
 	elif mode == "fly":
 		_fly(ch, st, delta)
+		# While it flies he keeps facing it: the homing target, or the steered rocket itself.
+		if str(st.get("mode", "")) == "fly" and not ch.dead and not _held(ch):
+			var ft = st.get("target")
+			var fr = st.get("rocket")
+			if bool(st.get("homing", false)):
+				# a homing rocket lets him walk again: only while he stands still does he watch its target
+				if is_instance_valid(ft) and not ft.dead and ch.velocity.length() < 5.0 and ch.attack_target == null:
+					ch.face(ft.global_position)
+			elif is_instance_valid(fr):
+				ch.face(fr.global_position)
 		_sync(ch, false)
 
 
@@ -1131,7 +1149,7 @@ static func explode_rocket(ch: Champion, why: String) -> void:
 	var homing := bool(st.homing)
 	if is_instance_valid(r):
 		w.despawn(r)
-	_fx(w, {"k": "e_boom", "p": p, "r": rad})
+	_fx(w, {"k": "e_boom", "p": p, "r": rad, "core": Effects.num(e.get("core"), ctx, 0.0)})
 	w.shake_at(p, 16.0)
 	if Game.debug_log:
 		print("[kit] t=%.2f the rocket explodes (%s) at %s after %.2fs" % [w.time, why, str(p.round()), float(w.time) - float(st.get("fly_start", w.time))])
