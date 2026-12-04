@@ -76,7 +76,11 @@ static func install(ch: Champion) -> void:
 	if r.get("burst_attack") is Dictionary:
 		# The engine runs the windup, attack_launch triggers and runes; "attack_delivery" hands the shot to the kit.
 		ch.hooks["attack_delivery"] = func(c: Champion, t: Unit, _dmg: float, _crit: bool, _a: Dictionary, _p: bool) -> bool:
-			return _attack(c, t)
+			return _attack(c, t, true)
+		# Engines with the older "perform_attack" hook (it replaces the whole launch, so the kit fires the launch
+		# triggers itself) and "attack_override" recovery_min.
+		ch.hooks["perform_attack"] = func(c: Champion, t: Unit, _el: float) -> bool: return _attack(c, t, false)
+		ch.hooks["attack_override"] = func(c: Champion, _t) -> Dictionary: return {"recovery_min": burst_time(c)}
 		any = true
 	# The ability states (W lock, E aim/flight) need the tick, move, cast_slot and command hooks whenever the
 	# character uses those effect types; they're cheap no-ops otherwise.
@@ -179,10 +183,10 @@ static func can_fire(ch: Unit) -> bool:
 
 # ------------------------------------------------------------ burst attack ---
 
-static func _attack(ch: Champion, t: Unit) -> bool:
+static func _attack(ch: Champion, t: Unit, launched := true) -> bool:
 	if not is_instance_valid(t):
 		return true
-	var d := fire_burst(ch, t, true)
+	var d := fire_burst(ch, t, launched)
 	# The burst can't be cancelled: the attack recovery lasts the whole burst.
 	ch.recovery_lock = maxf(ch.recovery_lock, d)
 	ch.set_anim_lock(Unit.ANIM_ATTACK, d)
