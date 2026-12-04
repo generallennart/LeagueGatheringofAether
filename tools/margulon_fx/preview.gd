@@ -301,9 +301,13 @@ func _runs() -> void:
 		if take == "runw":
 			c.cast("w", foes[0].global_position, foes[0].net_id)
 			await _sec(0.25)
-		for d in [Vector2(260, 0), Vector2(0, 200), Vector2(-260, 0), Vector2(0, -200)]:
+		# a square (E, S, W, N) plus two diagonals; run@w gets ~2 s of it
+		var legs := [Vector2(300, 0), Vector2(0, 230), Vector2(-300, 0), Vector2(0, -230), Vector2(230, 170), Vector2(-230, -170)]
+		if take == "runw":
+			legs = legs.slice(0, 3)
+		for d in legs:
 			c.command("move", [c.global_position + d])
-			await _sec(0.95)
+			await _sec(0.8)
 		c.command("stop", [])
 		await _sec(0.4)
 		_mark(take, f0)
