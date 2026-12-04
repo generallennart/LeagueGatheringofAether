@@ -22,6 +22,8 @@ Impact: `--level=1 --itemtest=rabadons_deathcap --steps=far:700,cast:q,wait:2`
 - `throws a grenade 700 units`, then `the grenade hits Sir Bonk in flight` (he stands on the path), `Sir Bonk gets stun 0.75s`,
   and the blast at once: `325.5 magic aoe ab:q` (max ranks: 230 + 1.0 x 193.2, after 30 MR).
 Landing fuse: `--steps=far:1200,cast:q,wait:3` (target out of range, the grenade lands short of him)
+Wall bounce: `--steps=etp:3000/1400,tp:1000/250,cast_at:q/0/-950,wait:4` -> `throws a grenade 1300 units (1 bounce(s))`
+(950 aimed + 350 for the first bounce; then +200 / 100 / 50 / 25). Contact: hit_width 12 + 25% of the champion radius.
 - `the grenade lands, fuse 0.35s`, explodes 0.35-0.37 s later after a short hop.
 Range: 850 at level 1 up to 1050 at level 18 (967 at level 11). Wall bounce: next to a wall shows `(1 bounce(s))`.
 
@@ -46,8 +48,8 @@ place 4 s after ignition.
 
 ## 6. R Summon Familiar
 `--level=1 --itemtest=rabadons_deathcap --steps=far:700,cast:r,wait:4`
-- (max ranks) `calls a gunship ... (radius 900, 60 shots, 12s)` 0.5 s after the cast, first shot 0.6 s later, then one
-  every 1 / (5 + 0.4 x AP / 100) s (0.17 s at 193 AP, at most 7 a second). Vision over the whole circle.
+- (max ranks) `calls a gunship ... (radius 900, 180 shots, 18.5s)` 0.5 s after the cast, first shot 0.6 s later, then
+  one every 1 / (10 + 0.8 x AP / 100) s (at most 14 a second). Vision over the whole circle.
 
 ## 7. Cast buffer
 `--steps=far:400,attack:0.5,try:q,wait:2`
