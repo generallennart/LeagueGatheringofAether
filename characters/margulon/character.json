@@ -7,10 +7,10 @@
  "pathing_radius": 45,
  "sprite": {
   "directions": 16,
-  "scale": 1.4973,
+  "scale": 1.12,
   "offset": [
    0,
-   0
+   58
   ],
   "filter": "linear",
   "blend": 0.12,
@@ -197,7 +197,7 @@
      153.0,
      178.5
     ],
-    "speed": 330
+    "speed": 247
    },
    "run@w": {
     "sheet": "sprites/run_w.webp",
@@ -209,7 +209,7 @@
      153.0,
      177.5
     ],
-    "speed": 264
+    "speed": 197
    },
    "run@wend": {
     "sheet": "sprites/run_wend.webp",
@@ -221,7 +221,7 @@
      153.0,
      182.5
     ],
-    "speed": 231,
+    "speed": 173,
     "loop_from": 3
    },
    "stun": {

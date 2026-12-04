@@ -209,6 +209,13 @@ static func clip_now(u: Unit) -> Dictionary:
 	return {"clip": clip, "frame": spr.frame, "events": by_clip.events}
 
 
+## Where the sprite's feet (its anchor) are drawn relative to the unit position: the character's sprite "offset".
+static func _feet(u: Unit) -> Vector2:
+	if u.sprite_info == null:
+		return Vector2.ZERO
+	return Vector2(u.sprite_info.offset) * float(u.stats.get("size", 1.0))
+
+
 static func socket(u: Unit, name: String) -> Vector2:
 	if u == null:
 		return Vector2.ZERO
@@ -233,22 +240,23 @@ static func socket(u: Unit, name: String) -> Vector2:
 				var fr = frames[clampi(spr.frame, 0, frames.size() - 1)]
 				if fr is Dictionary and fr.get(name) is Array:
 					var xy: Array = fr[name]
-					return Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y)
+					return _feet(u) + Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y)
 	var a := u.face_angle
 	var fd := Vector2.from_angle(a)
 	var s: float = clampf(u.radius / 80.0, 0.6, 1.6)
+	var f0 := _feet(u)
 	match name:
 		"muzzle":
-			return (fd * 95.0 + fd.orthogonal() * 18.0 + Vector2(0, -52.0)) * s
+			return f0 + (fd * 95.0 + fd.orthogonal() * 18.0 + Vector2(0, -52.0)) * s
 		"cigar":
-			return (fd * 34.0 + Vector2(0, -168.0)) * s
+			return f0 + (fd * 34.0 + Vector2(0, -168.0)) * s
 		"launcher":
-			return (fd * 90.0 + Vector2(0, -150.0)) * s
+			return f0 + (fd * 90.0 + Vector2(0, -150.0)) * s
 		"backblast":
-			return (-fd * 80.0 + Vector2(0, -140.0)) * s
+			return f0 + (-fd * 80.0 + Vector2(0, -140.0)) * s
 		"hand_L":
-			return (fd * 30.0 - fd.orthogonal() * 40.0 + Vector2(0, -95.0)) * s
-	return Vector2(0, -100.0) * s
+			return f0 + (fd * 30.0 - fd.orthogonal() * 40.0 + Vector2(0, -95.0)) * s
+	return f0 + Vector2(0, -100.0) * s
 
 
 # ============================================================ projectiles ===
