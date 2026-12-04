@@ -1518,6 +1518,7 @@ static func _projectile(e: Dictionary, ctx: Dictionary) -> void:
 			"pos": start, "dir": d, "radius": num(e.get("radius"), ctx, 12.0), "color": _color(e, ctx), "team": int(ctx.get("team", 0)),
 			"sprite": str(e.get("sprite", "")), "char": str(ctx.get("char", "")),
 			"sprite_size": num(e.get("sprite_size"), ctx, 0.0), "spin": num(e.get("spin"), ctx, 0.0),
+			"look": str(e.get("look", "")), "src": _caster(ctx).net_id if _caster(ctx) != null else 0,
 		})
 		p.init_ability(e, sub(ctx, {"aoe": false}), d, homing_target)
 
