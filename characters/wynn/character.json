@@ -4,6 +4,321 @@
   "description": "Ranged support with a short attack range. Low damage (even lower against minions and monsters) and good mana regeneration. She reaches allies fast, moves enemies around and keeps allies alive for as long as her mana lasts.",
   "color": "#8fe3c8",
   "gameplay_radius": 65,
+  "sprite": {
+    "directions": 16,
+    "scale": 1.12,
+    "offset": [
+      0,
+      48.75
+    ],
+    "filter": "linear",
+    "blend": 0.12,
+    "animations": {
+      "attack": [
+        {
+          "sheet": "sprites/attack.webp",
+          "frame_width": 338,
+          "frame_height": 277,
+          "frames": 12,
+          "fps": 20,
+          "anchor": [
+            168.8,
+            236.5
+          ],
+          "strike": 4,
+          "hit": 6
+        },
+        {
+          "sheet": "sprites/attack2.webp",
+          "frame_width": 180,
+          "frame_height": 224,
+          "frames": 12,
+          "fps": 20,
+          "anchor": [
+            89.8,
+            184.5
+          ],
+          "strike": 4,
+          "hit": 6
+        }
+      ],
+      "cast_e": {
+        "sheet": "sprites/cast_e.webp",
+        "frame_width": 180,
+        "frame_height": 220,
+        "frames": 10,
+        "fps": 20,
+        "anchor": [
+          89.8,
+          184.5
+        ],
+        "hit": -1
+      },
+      "cast_q": {
+        "sheet": "sprites/cast_q.webp",
+        "frame_width": 384,
+        "frame_height": 317,
+        "frames": 14,
+        "fps": 20,
+        "anchor": [
+          191.8,
+          276.5
+        ],
+        "hit": 1
+      },
+      "cast_r": {
+        "sheet": "sprites/cast_r.webp",
+        "frame_width": 282,
+        "frame_height": 244,
+        "frames": 8,
+        "fps": 20,
+        "anchor": [
+          140.8,
+          204.5
+        ],
+        "hit": 0
+      },
+      "cast_w": {
+        "sheet": "sprites/cast_w.webp",
+        "frame_width": 306,
+        "frame_height": 302,
+        "frames": 10,
+        "fps": 20,
+        "anchor": [
+          152.8,
+          242.5
+        ],
+        "hit": 0
+      },
+      "death": {
+        "sheet": "sprites/death.webp",
+        "frame_width": 452,
+        "frame_height": 394,
+        "frames": 18,
+        "fps": 12,
+        "anchor": [
+          225.8,
+          219.5
+        ]
+      },
+      "e_arrive": {
+        "sheet": "sprites/e_arrive.webp",
+        "frame_width": 218,
+        "frame_height": 226,
+        "frames": 12,
+        "fps": 20,
+        "anchor": [
+          108.8,
+          189.5
+        ]
+      },
+      "fidget": {
+        "sheet": "sprites/fidget.webp",
+        "frame_width": 185,
+        "frame_height": 220,
+        "frames": 16,
+        "fps": 12,
+        "anchor": [
+          92.8,
+          184.5
+        ]
+      },
+      "hurt": {
+        "sheet": "sprites/hurt.webp",
+        "frame_width": 176,
+        "frame_height": 224,
+        "frames": 6,
+        "fps": 20,
+        "anchor": [
+          87.8,
+          184.5
+        ]
+      },
+      "idle": {
+        "sheet": "sprites/idle.webp",
+        "frame_width": 186,
+        "frame_height": 222,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          92.8,
+          184.5
+        ]
+      },
+      "recall": {
+        "sheet": "sprites/recall.webp",
+        "frame_width": 200,
+        "frame_height": 246,
+        "frames": 12,
+        "fps": 8,
+        "anchor": [
+          99.8,
+          193.5
+        ]
+      },
+      "run": {
+        "sheet": "sprites/run.webp",
+        "frame_width": 212,
+        "frame_height": 255,
+        "frames": 16,
+        "fps": 18,
+        "anchor": [
+          105.8,
+          208.5
+        ],
+        "speed": 380
+      },
+      "stun": {
+        "sheet": "sprites/stun.webp",
+        "frame_width": 150,
+        "frame_height": 215,
+        "frames": 10,
+        "fps": 10,
+        "anchor": [
+          74.8,
+          169.5
+        ]
+      },
+      "taunt": {
+        "sheet": "sprites/taunt.webp",
+        "frame_width": 176,
+        "frame_height": 220,
+        "frames": 12,
+        "fps": 10,
+        "anchor": [
+          87.8,
+          184.5
+        ]
+      },
+      "idle@calm": {
+        "sheet": "sprites/w_loop.webp",
+        "frame_width": 246,
+        "frame_height": 220,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          122.8,
+          165.5
+        ]
+      },
+      "exit@calm": {
+        "sheet": "sprites/w_end.webp",
+        "frame_width": 238,
+        "frame_height": 296,
+        "frames": 8,
+        "fps": 20,
+        "anchor": [
+          118.8,
+          247.5
+        ]
+      },
+      "hurt@calm": {
+        "sheet": "sprites/w_hurt.webp",
+        "frame_width": 236,
+        "frame_height": 210,
+        "frames": 6,
+        "fps": 20,
+        "anchor": [
+          117.8,
+          159.5
+        ],
+        "loop": false
+      },
+      "fidget@calm": {
+        "sheet": "sprites/w_loop.webp",
+        "frame_width": 246,
+        "frame_height": 220,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          122.8,
+          165.5
+        ],
+        "loop": false
+      },
+      "idle@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ]
+      },
+      "fidget@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ],
+        "loop": false
+      },
+      "hurt@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ],
+        "loop": false
+      },
+      "stun@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ]
+      },
+      "idle@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ]
+      },
+      "fidget@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ],
+        "loop": false
+      },
+      "hurt@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ],
+        "loop": false
+      }
+    }
+  },
   "rules": {
     "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
     "bot_skip": ["e"],
