@@ -109,7 +109,7 @@ var pre_mult := {}          # stats before multipliers (only filled when some mu
 var hp := 100.0
 var mana := 0.0
 var shield := 0.0
-var shield_guard := 0.0   # shields that show the "guard" clip (host: all but "quiet" ones; clients: = shield)
+var shield_guard := 0.0   # shields that show the "guard" clip and the shield circle (all but "quiet" ones; synced)
 var bond := 0.0             # Bond of Life: healing pays this off first instead of restoring HP
 var flags := 0
 var dead := false
@@ -1639,7 +1639,9 @@ func net_state() -> PackedFloat32Array:
 			set_idx = sprite_info.get("sets", []).find(anim_set) + 1
 		if anim_clip != "":
 			clip_idx = sprite_info.get("names", []).find(anim_clip) + 1
-	return PackedFloat32Array([global_position.x, global_position.y, hp, stats.max_hp, shield, flags, facing, anim + 8 * set_idx, stats.size, bond,
+	# A shield made only of "quiet" shields goes out negative, so guests know not to draw the guard pose/circle.
+	var net_shield := -shield if shield > 0.0 and shield_guard <= 0.0 else shield
+	return PackedFloat32Array([global_position.x, global_position.y, hp, stats.max_hp, net_shield, flags, facing, anim + 8 * set_idx, stats.size, bond,
 		windup_left, windup_duration, windup_dir.x, windup_dir.y, windup_marker.x, windup_marker.y,
 		stats.attack_damage, stats.armor, stats.magic_resist, stats.move_speed, stats.attack_range,
 		face_angle, anim_act + 4 * anim_variant + 256 * anim_seq, anim_windup, anim_span, clip_idx])
@@ -1656,8 +1658,8 @@ func apply_net_state(s: PackedFloat32Array) -> void:
 		flash = 0.12
 	hp = s[2]
 	stats.max_hp = s[3]
-	shield = s[4]
-	shield_guard = shield
+	shield = absf(s[4])
+	shield_guard = shield if s[4] >= 0.0 else 0.0
 	flags = int(s[5])
 	facing = s[6]
 	anim = int(s[7]) % 8
