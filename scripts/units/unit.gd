@@ -795,6 +795,7 @@ func perform_attack(t: Unit, _elapsed_windup: float) -> void:
 		var p = world.spawn("projectile", {
 			"pos": muzzle(), "dir": (t.global_position - global_position).normalized(), "team": team,
 			"radius": a.size * (1.4 if crit else 1.0) * (1.3 if pierce else 1.0), "color": a.color, "sprite": a.sprite, "char": a.char,
+			"look": str(a.get("look", "")), "src": net_id,
 		})
 		p.init_attack(self, t, dmg, a.speed, crit)
 		p.attack = a

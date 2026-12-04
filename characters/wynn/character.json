@@ -7,7 +7,8 @@
   "rules": {
     "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
     "bot_skip": ["e"],
-    "track_cursor": true
+    "track_cursor": true,
+    "fx_events": {"fx": "wfx", "hits": true}
   },
   "stats": {
     "max_hp": 560, "hp_regen": 1.1, "max_mana": 460, "mana_regen": 2.3,
@@ -18,7 +19,7 @@
     "max_hp": 90, "hp_regen": 0.11, "max_mana": 35, "mana_regen": 0.08, "attack_damage": 3,
     "bonus_attack_speed": 0.02, "armor": 4.5, "magic_resist": 1.3, "ability_power": 0
   },
-  "attack": {"ranged": true, "projectile_speed": 1600, "projectile_color": "#b8f5e0", "projectile_size": 6},
+  "attack": {"ranged": true, "projectile_speed": 1600, "projectile_color": "#b8f5e0", "projectile_size": 6, "look": "wynn_mote"},
   "passive": {
     "name": "Vision",
     "short_description": "Wynn moves {100 * (0.10 + 0.20 * (min(level, 18.0) - 1.0) / 17.0)}% faster toward nearby allied champions, and much faster when they are low on health.",
@@ -33,13 +34,16 @@
       "cost": [70, 75, 80, 85, 90], "cooldown": [14, 13, 12, 11, 10],
       "targeting": "vector", "range": 900, "vector_length": 800, "vector_width": 160,
       "effects": [
+        {"type": "kit_fx", "fx": "wfx", "k": "q_cast", "at": "self", "delay": 0.5},
         {"type": "delay", "time": 0.5, "effects": [
-          {"type": "projectile", "from": "pos", "speed": 2000, "range": 800, "radius": 80, "pierce": true, "color": "#8fe3ff",
+          {"type": "kit_fx", "fx": "wfx", "k": "q_launch", "at": "pos", "range": 800, "speed": 2000, "width": 160},
+          {"type": "projectile", "from": "pos", "speed": 2000, "range": 800, "radius": 80, "pierce": true, "color": "#8fe3ff", "look": "wynn_flow",
            "on_hit": [
+             {"type": "kit_fx", "fx": "wfx", "k": "q_carry", "at": "target", "dist": 300, "dur": 0.15},
              {"type": "knockback", "from": "aim", "distance": 300, "duration": 0.149},
              {"type": "damage", "damage_type": "magic", "color": "#8fe3ff", "vfx": "magic",
               "amount": "([70, 105, 140, 175, 210][rank - 1] + 0.4 * ap) * (0.6 if t_minion or t_monster else 1.0)"},
-             {"type": "delay", "time": 0.15, "effects": [{"type": "stun", "duration": 0.75}]}
+             {"type": "delay", "time": 0.15, "effects": [{"type": "stun", "duration": 0.75}, {"type": "kit_fx", "fx": "wfx", "k": "q_stun", "at": "target", "dur": 0.75}]}
            ]}
         ]}
       ]
@@ -51,10 +55,13 @@
       "cost": [20, 25, 30, 35, 40], "cooldown": 3,
       "targeting": "self", "range": 500,
       "effects": [
+        {"type": "kit_fx", "fx": "wfx", "k": "w_on", "at": "self", "r": 500},
+        {"type": "buff", "target": "self", "id": "wynn_calm_pose", "duration": 100000, "anim_set": "calm"},
         {"type": "channel", "id": "wynn_calm", "interval": 0.5, "first_tick": true, "tick_cost": [20, 25, 30, 35, 40],
          "bot_stop": "(near_enemies(500) == 0 and missing_hp < 0.05 * max_hp) or mana < 0.15 * max_mana",
+         "on_end": [{"type": "remove", "target": "self", "id": "wynn_calm_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "w_off", "at": "self"}],
          "effects": [
-           {"type": "vfx", "kind": "ring", "at": "self", "radius": 500, "color": "#9fe8c8"},
+           {"type": "kit_fx", "fx": "wfx", "k": "w_tick", "at": "self", "r": 500},
            {"type": "area", "at": "self", "radius": 500, "affects": "allies", "filter": "champions", "show": false, "effects": [
              {"type": "heal", "amount": "[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap"},
              {"type": "shield", "amount": "[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap", "duration": 1},
@@ -82,10 +89,16 @@
       "cast_time": 5, "uninterruptible": true, "hide_aim": true,
       "start_effects": [
         {"type": "sight", "at": "pos", "radius": "stat('vision')", "duration": 5},
+        {"type": "kit_fx", "fx": "wfx", "k": "e_start", "at": "pos", "dur": 5},
+        {"type": "buff", "target": "self", "id": "wynn_omni_pose", "duration": 5.2, "anim_set": "omni"},
         {"type": "no_summoners", "target": "self", "id": "wynn_e_cast", "duration": 5}
       ],
       "effects": [
-        {"type": "teleport", "to": "pos", "color": "#9fe8c8"}
+        {"type": "kit_fx", "fx": "wfx", "k": "e_out", "at": "self"},
+        {"type": "remove", "target": "self", "id": "wynn_omni_pose"},
+        {"type": "teleport", "to": "pos", "color": "#9fe8c8", "show": false},
+        {"type": "kit_fx", "fx": "wfx", "k": "e_in", "at": "self"},
+        {"type": "animation", "target": "self", "clip": "e_arrive"}
       ]
     },
     "r": {
@@ -96,13 +109,15 @@
       "targeting": "unit", "range": 550, "requires": "t_champion",
       "effects": [
         {"type": "stun", "suppress": true, "id": "wynn_pacify", "duration": 2.6},
+        {"type": "kit_fx", "fx": "wfx", "k": "r_start", "at": "target", "dur": 2.5},
+        {"type": "buff", "target": "self", "id": "wynn_pacify_pose", "duration": 3, "anim_set": "pacify"},
         {"type": "channel", "id": "wynn_pacify_channel", "duration": 2.5, "interval": 0.25, "first_tick": false,
          "hold": "wynn_pacify", "drag": {"speed": 150},
          "effects": [
-           {"type": "vfx", "kind": "line", "from": "caster", "to": "target", "color": "#9fe8c8", "width": 8},
+           {"type": "kit_fx", "fx": "wfx", "k": "r_tick", "at": "target"},
            {"type": "damage", "damage_type": "magic", "color": "#9fe8c8", "amount": "([100, 175, 250][rank - 1] + 0.4 * ap) / 10.0"}
          ],
-         "on_end": [{"type": "remove", "id": "wynn_pacify"}]}
+         "on_end": [{"type": "remove", "id": "wynn_pacify"}, {"type": "remove", "target": "self", "id": "wynn_pacify_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "r_end", "at": "target"}]}
       ]
     }
   }

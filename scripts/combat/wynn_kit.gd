@@ -39,6 +39,10 @@ static var _world_id := 0
 
 static func register() -> void:
 	Kits.add_effect("channel", func(e: Dictionary, ctx: Dictionary) -> void: start_channel(e, ctx))
+	# Wynn's VFX layer (scripts/vfx/wynn_fx.gd): fx kind "wfx" from her JSON (kit_fx effects) and "hit" events
+	# (rules.fx_events), plus the projectile looks of her basic attack and Q.
+	Kits.add_fx("wfx", func(w: World, d: Dictionary) -> void: WynnFx.play(w, d))
+	WynnFx.register_looks()
 
 
 static func install(ch: Champion) -> void:
