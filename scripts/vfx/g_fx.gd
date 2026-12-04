@@ -606,7 +606,7 @@ class GLayer extends Node2D:
 		if t == null:
 			return
 		var hp := _hitpos(t)
-		flare(hp, 120.0 if crit else 78.0, SPARK_HOT, 0.14, randf() * 0.6)
+		flare(hp, 120.0 if crit else 78.0, CORE, 0.14, randf() * 0.6)
 		sparks(t.global_position, dir, 16 if crit else 10, 560.0 if crit else 460.0, 1.1, hp.y * -1.0 + t.global_position.y)
 		dust(t.global_position, dir, 3 if crit else 2, 52.0, 140.0, 0.55)
 		if crit:
@@ -639,11 +639,11 @@ class GLayer extends Node2D:
 		spawn({"p": tp + Vector2(-sx * 18.0, -78.0 - t.lift), "life": 0.24, "kind": "smear", "r": 92.0, "a0": top,
 			"a1": top + sx * 2.55, "w": 46.0 if (emp or crit) else 38.0, "sq": 1.0, "layer": 2, "gold": emp})
 		crack(tp, 120.0 if emp else 88.0, 1.8)
-		flare(tp + Vector2(0, -18), 150.0 if emp else 110.0, SPARK_HOT, 0.18)
+		flare(tp + Vector2(0, -18), 150.0 if emp else 110.0, GOLD if emp else CORE, 0.18)
 		sparks(tp, Vector2(0, -1), 14, 520.0, PI, 20.0)
 		dust(tp, Vector2.ZERO, 6, 70.0, 200.0, 0.8)
 		chips(tp, 6, 380.0, 200.0)
-		spawn({"p": tp, "life": 0.34, "kind": "blueprint", "s0": 52.0, "rot": randf() * TAU, "layer": 2})
+		spawn({"p": tp, "life": 0.34, "kind": "blueprint", "s0": 52.0, "rot": randf() * TAU, "layer": 2, "gold": emp})
 		if emp:
 			ring(tp, 30.0, 190.0, 0.38, Color(DUST, 0.9), 14.0)
 			ring(tp, 20.0, 170.0, 0.3, Color(GOLD, 0.95), 4.0, 2)
@@ -981,7 +981,7 @@ class GLayer extends Node2D:
 		var n := clampi(int(d.get("amount", 1)), 1, 5)
 		for k in n:
 			spawn({"p": from, "life": 0.55, "delay": k * 0.09, "kind": "mote", "fu2": u.net_id, "from": from + Vector2(randf_range(-10, 10), -40),
-				"lift": randf_range(90.0, 150.0), "side": randf_range(-80.0, 80.0), "s0": 8.0 if n < 3 else 10.0, "c0": GOLD, "layer": 2,
+				"lift": randf_range(120.0, 180.0), "side": randf_range(-80.0, 80.0), "s0": 14.0 if n < 3 else 16.0, "c0": GOLD, "layer": 2,
 				"on_end": func(q: Dictionary) -> void: _mote_arrive(q)})
 
 	func _mote_arrive(q: Dictionary) -> void:
@@ -989,8 +989,10 @@ class GLayer extends Node2D:
 		if u == null:
 			return
 		var c := u.global_position + GFx.socket(u, "chest")
-		spawn({"p": c, "life": 0.2, "tex": GFx.tex("flare"), "s0": 46.0, "s1": 10.0, "rot": randf() * 0.5, "c0": GOLD, "c1": Color(GOLD_GLOW, 0.0), "layer": 2})
-		spawn({"p": c, "life": 0.25, "tex": GFx.tex("glow"), "s0": 60.0, "s1": 20.0, "c0": Color(GOLD_GLOW, 0.5), "c1": Color(GOLD_GLOW, 0.0), "layer": 2})
+		spawn({"p": c, "life": 0.26, "tex": GFx.tex("flare"), "s0": 80.0, "s1": 14.0, "rot": randf() * 0.5, "c0": GOLD, "c1": Color(GOLD_GLOW, 0.0), "layer": 2})
+		spawn({"p": c, "life": 0.3, "tex": GFx.tex("glow"), "s0": 90.0, "s1": 30.0, "c0": Color(GOLD_GLOW, 0.7), "c1": Color(GOLD_GLOW, 0.0), "layer": 2})
+		spawn({"fu": u.net_id, "p": u.global_position, "life": 0.3, "kind": "ring", "r0": 20.0, "r1": 70.0, "w": 3.0,
+			"c0": Color(GOLD, 0.8), "c1": Color(GOLD, 0.0), "layer": 2})
 
 	## 50/100/150/200 reached (slot "") or a slot empowered (slot "q".."r"): gold pillar, ground ring, rising motes and
 	## the tally glyph (four strokes + the slash) over his head. Parts: 1 pillar + 2 rings + 20 motes + 1 glyph + 2 flare.
@@ -998,7 +1000,7 @@ class GLayer extends Node2D:
 		if u == null:
 			return
 		var slot := str(d.get("slot", ""))
-		spawn({"fu": u.net_id, "p": u.global_position, "life": 1.1, "kind": "pillar", "s0": 92.0, "layer": 2})
+		spawn({"fu": u.net_id, "p": u.global_position, "life": 1.1, "kind": "pillar", "s0": 92.0, "layer": 0})   # behind him
 		ring(u.global_position, 30.0, 190.0, 0.6, Color(GOLD, 1.0), 6.0, 2, u.net_id)
 		ring(u.global_position, 20.0, 120.0, 0.45, Color(GOLD_GLOW, 0.7), 12.0, 0, u.net_id)
 		for k in 20:
@@ -1009,7 +1011,7 @@ class GLayer extends Node2D:
 				"c0": GOLD, "c1": Color(GOLD_GLOW, 0.0), "layer": 2})
 		spawn({"fu": u.net_id, "off": GFx.socket(u, "head") + Vector2(0, -50), "p": u.global_position, "life": 1.0, "kind": "glyph",
 			"s0": 46.0, "slot": slot, "layer": 2})
-		flare(u.global_position + GFx.socket(u, "chest"), 220.0 if slot != "" else 170.0, GOLD, 0.28)
+		flare(u.global_position + GFx.socket(u, "head") + Vector2(0, -30), 120.0, GOLD, 0.22)   # over his head, not on him
 
 	# ------------------------------------------------------------- states --
 	func _update_states(delta: float) -> void:
@@ -1414,10 +1416,11 @@ class GCanvas extends Node2D:
 	## The "Basic Design" joke: a thin gold technical drawing flashes on the impact (dashed circle, crosshair,
 	## a dimension line with end ticks, a right-angle mark). Subtle, 0.34 s.
 	func _blueprint(q: Dictionary, f: float) -> void:
-		var al := (1.0 - f) * clampf(f / 0.1, 0.0, 1.0) * 0.9
+		var gold := bool(q.get("gold", false))
+		var al := (1.0 - f) * clampf(f / 0.1, 0.0, 1.0) * (0.9 if gold else 0.55)
 		var c: Vector2 = q.p
 		var r: float = float(q.s0) * (0.85 + 0.15 * f)
-		var col := Color(GOLD, al)
+		var col := Color(GOLD, al) if gold else Color(1.0, 0.95, 0.84, al)   # cream unless empowered
 		draw_set_transform(c, 0.0, Vector2(1.0, SQ))
 		var n := 16
 		for i in n:
@@ -1467,10 +1470,11 @@ class GCanvas extends Node2D:
 			var ft := maxf(e - k * 0.035, 0.0)
 			var p := a.lerp(mid, ft).lerp(mid.lerp(b, ft), ft)
 			var kk := 1.0 - k / 5.0
-			draw_texture_rect(GFx.tex("glow"), Rect2(p - Vector2.ONE * s * 1.6 * kk, Vector2.ONE * s * 3.2 * kk), false, Color(GOLD_GLOW, 0.6 * kk))
+			draw_texture_rect(GFx.tex("glow"), Rect2(p - Vector2.ONE * s * 2.2 * kk, Vector2.ONE * s * 4.4 * kk), false, Color(GOLD_GLOW, 0.9 * kk))
 		var hp := a.lerp(mid, e).lerp(mid.lerp(b, e), e)
 		# the tally stroke itself: a short bright bar
-		draw_line(hp + Vector2(-1.5, s * 0.8), hp + Vector2(1.5, -s * 0.8), Color(1, 0.97, 0.85, col.a), 3.0, true)
+		draw_line(hp + Vector2(-2.0, s * 1.1), hp + Vector2(2.0, -s * 1.1), Color(0.3, 0.2, 0.05, 0.6 * col.a), 6.0, true)
+		draw_line(hp + Vector2(-2.0, s * 1.1), hp + Vector2(2.0, -s * 1.1), Color(1, 0.97, 0.85, col.a), 3.5, true)
 		draw_texture_rect(GFx.tex("flare"), Rect2(hp - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, col)
 
 	func _lasso(q: Dictionary, f: float) -> void:
@@ -1502,12 +1506,12 @@ class GCanvas extends Node2D:
 		var w: float = q.s0
 		var grow := clampf(f / 0.15, 0.0, 1.0)
 		var al := 1.0 - clampf((f - 0.4) / 0.6, 0.0, 1.0)
-		var h := 360.0 * grow
+		var h := 270.0 * grow   # ~1.5x his height
 		var wd := w * (1.0 - f * 0.55)
 		var pts := PackedVector2Array([c + Vector2(-wd * 0.5, 0), c + Vector2(-wd * 0.18, -h), c + Vector2(wd * 0.18, -h), c + Vector2(wd * 0.5, 0)])
-		draw_polygon(pts, PackedColorArray([Color(GOLD_GLOW, 0.55 * al), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD_GLOW, 0.55 * al)]))
+		draw_polygon(pts, PackedColorArray([Color(GOLD_GLOW, 0.5 * al), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD_GLOW, 0.5 * al)]))
 		var core := PackedVector2Array([c + Vector2(-wd * 0.16, 0), c + Vector2(-2, -h * 0.9), c + Vector2(2, -h * 0.9), c + Vector2(wd * 0.16, 0)])
-		draw_polygon(core, PackedColorArray([Color(1, 0.97, 0.85, 0.9 * al), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(1, 0.97, 0.85, 0.9 * al)]))
+		draw_polygon(core, PackedColorArray([Color(1, 0.97, 0.85, 0.5 * al), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(1, 0.97, 0.85, 0.5 * al)]))
 		draw_set_transform(c, 0.0, Vector2(1.0, SQ))
 		draw_circle(Vector2.ZERO, wd * 0.6, Color(GOLD_GLOW, 0.35 * al))
 		draw_set_transform(Vector2.ZERO)
@@ -1612,7 +1616,7 @@ class GCanvas extends Node2D:
 				var a := i * TAU / n + 0.2
 				var j := rng.randf_range(0.93, 1.05)
 				pts.append(c + Vector2(cos(a) * rx * j, sin(a) * ry * j))
-			draw_colored_polygon(pts, Color(AMBER, 0.13 * al))
+			draw_colored_polygon(pts, Color(AMBER, 0.2 * al))
 			# facets: lines from a few rim points toward an off-centre highlight
 			var hi := c + Vector2(-rx * 0.3, -ry * 0.35)
 			for i in n:
@@ -1631,14 +1635,22 @@ class GCanvas extends Node2D:
 				var a1 := pts[(i0 + 1) % n]
 				var inward := (c - (a0 + a1) * 0.5).normalized() * 18.0
 				var quad := PackedVector2Array([a0, a1, a1 + inward, a0 + inward])
-				draw_colored_polygon(quad, Color(STEEL_SH, 0.35 * al))
-				var e := (a1 - a0)
-				for s in 4:
-					var m := a0 + e * (0.2 + s * 0.2) + inward * 0.5
-					var tn := e.normalized() * 3.0
-					var nn := inward.normalized() * 3.0
-					draw_line(m - tn - nn, m + tn + nn, Color(0.25, 0.15, 0.06, 0.9 * al), 1.3, true)
-					draw_line(m + tn - nn, m - tn + nn, Color(0.25, 0.15, 0.06, 0.9 * al), 1.3, true)
+				var qa := a0.lerp(a1, 0.15)
+				var qb := a0.lerp(a1, 0.85)
+				quad = PackedVector2Array([qa, qb, qb + inward * 1.4, qa + inward * 1.4])
+				draw_colored_polygon(quad, Color(0.24, 0.25, 0.28, 0.85 * al))   # dark steel patch plate
+				var ql := quad.duplicate()
+				ql.append(quad[0])
+				draw_polyline(ql, Color(STEEL, 0.7 * al), 1.2, true)
+				# bright stitch dots around the patch edge
+				for s in 10:
+					var k := float(s) / 10.0
+					var sp: Vector2
+					if k < 0.5:
+						sp = qa.lerp(qb, k * 2.0) + inward * 0.12
+					else:
+						sp = (qb + inward * 1.28).lerp(qa + inward * 1.28, (k - 0.5) * 2.0)
+					draw_circle(sp, 1.6, Color(1.0, 0.9, 0.65, 0.95 * al))
 			# cracks appear as it weakens
 			if frac < 0.6:
 				var cr := (0.6 - frac) / 0.6

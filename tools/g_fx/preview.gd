@@ -17,17 +17,19 @@ var peak := 0
 
 
 func _ready() -> void:
+	process_priority = 1000
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	only = str(args.get("only", "aa,q,qe,w,e,em,ee,r,re,stack,lvl")).split(",")
-	Game.cmdline = {"auto": "practice", "map": str(args.get("map", "arena")), "char": "g", "bots_red": "2",
-		"red_char": "hackan,maul"}
+	Game.cmdline = {"auto": "practice", "map": str(args.get("map", "arena")), "char": "g", "bots_red": "1",
+		"red_char": "maul"}
 	add_child(load("res://scenes/main.tscn").instantiate())
 	await _sec(1.0)
 	w = Game.world
 	c = w.local_champion
+	w.cam_locked = true
 	c.max_ranks()
 	for s in ["q", "w", "e", "r"]:
 		c.ranks[s] = 5 if s != "r" else 3
@@ -82,6 +84,8 @@ func _strip_stock(d) -> void:
 
 func _process(_d: float) -> void:
 	frame += 1
+	if w != null and is_instance_valid(c) and w.camera != null:
+		w.camera.global_position = c.global_position + Vector2(0, -50)   # G. dead centre (runs after World: priority)
 	if w != null:
 		_keep_foes()
 		var lay := GFx.layer(w)
@@ -97,14 +101,14 @@ func _sec(s: float) -> void:
 	await get_tree().create_timer(s, false).timeout
 
 
+## Clean stage (reviewer R2 P0-1): one target dummy for AA/Q/W, one frozen champion for the E/R pulls, no minions.
 func _scene_setup() -> void:
 	c.teleport(base)
-	_foe(base + Vector2(250, 30))
+	var d: Dummy = w.spawn("dummy", {"pos": base + Vector2(250, 30), "hp": 1000000.0, "team": 1})
+	homes[d] = d.global_position
+	foes.append(d)
 	_foe(base + Vector2(560, -200))
 	c.mana = 99999.0
-	for i in 3:
-		w.spawn("minion", {"pos": base + Vector2(420 + i * 40, 160 + i * 50), "team": 0, "type": "melee"})
-		w.spawn("minion", {"pos": base + Vector2(520 + i * 40, 170 + i * 50), "team": 1, "type": "melee"})
 	await _sec(0.2)
 
 
@@ -128,7 +132,7 @@ func _reset(emp := "") -> void:
 ## An enemy champion standing still (a red bot with its AI off) with lots of health.
 func _foe(at: Vector2) -> Unit:
 	for ch in w.champions.values():
-		if ch.team == 1 and not foes.has(ch):
+		if ch.team == 1 and not foes.has(ch) and not ch.dead:
 			ch.brain = null
 			ch.is_bot = false
 			ch.teleport(at)
@@ -157,7 +161,7 @@ func _mark(name: String, f0: int) -> void:
 
 func _aa() -> void:
 	_reset()
-	var t: Unit = foes[0]
+	var t: Unit = foes[1]
 	homes[t] = base + Vector2(150, 20)
 	t.teleport(homes[t])
 	var f0 := frame
@@ -165,21 +169,23 @@ func _aa() -> void:
 	await _sec(3.0)
 	c.attack_target = null
 	await _sec(0.5)
-	homes[t] = base + Vector2(250, 30)
+	homes[t] = base + Vector2(560, -200)
+	t.teleport(homes[t])
 	_mark("aa", f0)
 
 
 func _q(emp: bool) -> void:
 	_reset("q" if emp else "")
-	var t: Unit = foes[0]
-	var at: Vector2 = base + (Vector2(360, 40) if emp else Vector2(250, 30))
+	var t: Unit = foes[1]
+	var at: Vector2 = base + (Vector2(330, 20) if emp else Vector2(170, 20))
 	homes[t] = at
 	t.teleport(at)
 	await _sec(0.3)
 	var f0 := frame
 	c.cast("q", t.global_position, t.net_id)
 	await _sec(1.6)
-	homes[t] = base + Vector2(250, 30)
+	homes[t] = base + Vector2(560, -200)
+	t.teleport(homes[t])
 	_mark("qe" if emp else "q", f0)
 
 
@@ -190,11 +196,13 @@ func _w(emp: bool) -> void:
 	c.cast("w", w.test_aim, 0)
 	await _sec(1.6)
 	# then hit a few times: the attack-speed pips go out one per attack
-	var t: Unit = foes[0]
+	var t: Unit = foes[1]
+	t.teleport(c.global_position + Vector2(140, 10))
 	c.attack_target = t
 	await _sec(3.2)
 	c.attack_target = null
 	await _sec(0.4)
+	t.teleport(homes[t])
 	_mark("we" if emp else "w", f0)
 
 
@@ -230,21 +238,27 @@ func _r(emp: bool) -> void:
 	_mark("re" if emp else "r", f0)
 
 
+## Farming: 4 minion kills in a row (the last a cannon: +3), the dummy moved out of the way.
 func _stack() -> void:
 	_reset()
+	var d: Unit = foes[0]
+	d.teleport(base + Vector2(-600, -400))
 	var f0 := frame
-	var ms: Array = []
-	for i in 3:
-		var m = w.spawn("minion", {"pos": base + Vector2(140, -60 + i * 60), "team": 1, "type": "melee" if i < 2 else "siege"})
-		ms.append(m)
-	await _sec(0.1)
-	for m in ms:
-		if is_instance_valid(m) and not m.dead:
-			m.hp = 1.0
+	for i in 4:
+		var at := base + Vector2.from_angle(-0.6 + i * 0.45) * 150.0
+		var m = w.spawn("minion", {"pos": at, "team": 1, "type": "siege" if i == 3 else "melee"})
+		await _sec(0.05)
+		for k in 40:
+			if not is_instance_valid(m) or m.dead:
+				break
+			m.hp = minf(m.hp, 1.0)
+			m.teleport(at)
 			c.attack_target = m
-			await _sec(1.2)
-	c.attack_target = null
-	await _sec(0.8)
+			await _sec(0.05)
+		c.attack_target = null
+		await _sec(0.45)
+	await _sec(0.6)
+	d.teleport(homes[d])
 	_mark("stack", f0)
 
 
