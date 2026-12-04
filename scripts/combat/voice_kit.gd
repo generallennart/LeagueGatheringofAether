@@ -17,7 +17,9 @@ static func register() -> void:
 	Kits.add_fx("voice", func(w: World, d: Dictionary) -> void: _play(w, d))
 	Kits.add_command("voice", func(ch: Champion, args: Array) -> void:
 		var slot := str(args[0]) if args.size() > 0 else "taunt"
-		if slot in ["taunt", "laugh"]:
+		if slot == "taunt" and randf() < 0.3:
+			slot = "ban"   # no ban phase in this game: the ban line is a taunt variant
+		if slot in ["taunt", "laugh", "ban"]:
 			say(ch, slot, true))
 
 
