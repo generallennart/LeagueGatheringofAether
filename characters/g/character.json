@@ -357,7 +357,7 @@
                   "can_crit": true,
                   "onhit": true,
                   "vfx": "slash2_c2+sparks+embers+debris",
-                  "color": "#e0302a"
+                  "color": "#ff8a3a"
                 },
                 {
                   "type": "fire_event",
@@ -391,7 +391,7 @@
               "can_crit": true,
               "onhit": true,
               "vfx": "slash2_c2+sparks+embers+debris",
-              "color": "#e0302a"
+              "color": "#ff8a3a"
             },
             {
               "type": "fire_event",
@@ -423,7 +423,7 @@
               "can_crit": true,
               "onhit": true,
               "vfx": "slash2_c2+sparks",
-              "color": "#e0302a"
+              "color": "#ff8a3a"
             },
             {
               "type": "fire_event",
@@ -470,7 +470,7 @@
           "at": "self",
           "radius": 120,
           "style": "debris+embers",
-          "color": "#e0302a"
+          "color": "#ff8a3a"
         },
         {
           "type": "kit_fx",
@@ -491,7 +491,7 @@
               "amount": "1.1 * ad",
               "damage_type": "physical",
               "vfx": "slash2_c2+sparks",
-              "color": "#e0302a"
+              "color": "#ff8a3a"
             }
           ],
           "on_end": [
@@ -589,14 +589,14 @@
           "stop_on_champion": true,
           "returns": true,
           "return_hits": false,
-          "color": "#e0302a",
+          "color": "#ff8a3a",
           "on_hit": [
             {
               "type": "damage",
               "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0)",
               "damage_type": "magic",
               "vfx": "slash2_c2+sparks+embers",
-              "color": "#e0302a"
+              "color": "#ff8a3a"
             },
             {
               "type": "repeat",
@@ -618,11 +618,15 @@
                   "dur": 0.25
                 },
                 {
+                  "type": "animation",
+                  "clip": "e_pull"
+                },
+                {
                   "type": "damage",
                   "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0)",
                   "damage_type": "magic",
                   "vfx": "slash2_c2+sparks+embers",
-                  "color": "#e0302a"
+                  "color": "#ff8a3a"
                 },
                 {
                   "type": "fire_event",
@@ -684,6 +688,11 @@
               "k": "e_miss",
               "at": "pos",
               "dur": 0.4,
+              "if": "not has('g_e_champ')"
+            },
+            {
+              "type": "animation",
+              "clip": "e_miss",
               "if": "not has('g_e_champ')"
             }
           ],
@@ -784,7 +793,7 @@
           "follow": true,
           "radius": 400,
           "dur": 0.8,
-          "color": "#e0302a"
+          "color": "#ff8a3a"
         },
         {
           "type": "delay",
@@ -805,7 +814,7 @@
               "at": "self",
               "radius": "300.0 if counter('emp_r') > 0 else 180.0",
               "style": "debris+embers+sparks",
-              "color": "#e0302a",
+              "color": "#ff8a3a",
               "if": "has('g_spin')"
             },
             {
@@ -822,7 +831,7 @@
               "at": "self",
               "radius": 400,
               "show": true,
-              "color": "#e0302a",
+              "color": "#ff8a3a",
               "vfx": "streaks_red",
               "if": "counter('emp_r') > 0 and has('g_spin')",
               "effects": [
@@ -852,14 +861,14 @@
                   "radius": 400,
                   "show": false,
                   "if": "has('g_spin')",
-                  "color": "#e0302a",
+                  "color": "#ff8a3a",
                   "effects": [
                     {
                       "type": "damage",
                       "amount": "[50, 75, 100][rank - 1] + (0.6 if counter('emp_r') > 0 else 0.4) * ad + 0.02 * bonus_hp + (0.75 if counter('emp_r') > 0 else 0.5) * ap + (2.0 if counter('emp_r') > 0 else 1.0) * counter('g_stacks')",
                       "damage_type": "physical",
                       "vfx": "slash2_c2+sparks",
-                      "color": "#e0302a"
+                      "color": "#ff8a3a"
                     }
                   ]
                 },
@@ -868,7 +877,7 @@
                   "kind": "ring",
                   "at": "self",
                   "radius": 400,
-                  "color": "#e0302a",
+                  "color": "#ff8a3a",
                   "if": "has('g_spin')"
                 },
                 {
@@ -877,7 +886,7 @@
                   "at": "self",
                   "radius": "240.0 if counter('emp_r') > 0 else 140.0",
                   "style": "sparks+embers",
-                  "color": "#e0302a",
+                  "color": "#ff8a3a",
                   "if": "has('g_spin')"
                 }
               ]
