@@ -1441,6 +1441,13 @@ static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 			if to.length() > 5.0:
 				dir = to.normalized()
 				length = clampf(to.length(), minf(num(e.get("min_distance"), ctx, 0.0), dist), dist)
+				# "stop_short": an aimed dash that would end inside an enemy stops in front of it instead.
+				if bool(e.get("stop_short", false)):
+					var end := c.global_position + dir * length
+					var blocker := Game.world.nearest_enemy(end, c.team, c.radius + 80.0)
+					if blocker != null and end.distance_to(blocker.global_position) < c.radius + blocker.radius:
+						var along := (blocker.global_position - c.global_position).dot(dir)
+						length = clampf(along - c.radius - blocker.radius, 0.0, length)
 		"back", "backward", "backwards":
 			dir = -dir
 		"target", "behind_target":

@@ -69,7 +69,7 @@
         "frame_height": 320,
         "frames": 15,
         "fps": 26,
-        "hit": 5
+        "hit": 2
       },
       "cast_q_emp": {
         "sheet": "sprites/cast_q_emp.webp",
@@ -517,7 +517,9 @@
               ]
             }
           ],
-          "min_distance": 150
+          "min_distance": 150,
+          "stop_short": true,
+          "phase_terrain": false
         }
       ]
     },

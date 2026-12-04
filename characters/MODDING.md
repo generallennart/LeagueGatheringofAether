@@ -365,7 +365,7 @@ completely fires the `bond_cleared` trigger.
 ### Movement (you)
 | type | keys |
 |---|---|
-| `dash` | `to` "aim" (toward the target point) / "direction" (full distance) / "back" / "target" / "behind_target" (continue `distance` units past the target's center); `distance` 350, `min_distance` (aim dashes go at least this far), `speed` 1400, `on_hit` [effects on each unit passed through], `stop_on_hit`, `on_end` [effects at the landing spot], `phase_terrain` (default true: dashes fly over walls and land on the nearest open ground; false stops at walls) |
+| `dash` | `to` "aim" (toward the target point) / "direction" (full distance) / "back" / "target" / "behind_target" (continue `distance` units past the target's center); `distance` 350, `min_distance` (aim dashes go at least this far), `speed` 1400, `on_hit` [effects on each unit passed through], `stop_on_hit`, `on_end` [effects at the landing spot], `phase_terrain` (default true: dashes fly over walls and land on the nearest open ground; false stops at walls), `stop_short` (aim dashes that would end inside an enemy stop in front of it) |
 | `teleport` | `to` "pos" (default) / "target" (behind the target) / "around_target" (a random spot `min_distance` 120 - `distance` 220 from the target's edge, on a different side than now, facing it) / "home"; `show` false hides the blink effect |
 
 ### Spawners
@@ -1110,3 +1110,19 @@ select plays once at the start; move/attack on orders (30%, at most every 4 s, o
 (new generic champion hook `cast_done(ch, slot)`, called after the "cast" trigger); kill on a champion kill (or laugh);
 death; recall on recall start; cough after 12-25 s without orders (at most every 40 s); taunt/laugh via command
 `"voice" ["taunt"]`. The host sends fx "voice"; clients play it at the champion with 2D falloff.
+
+
+## G. polish additions (generic, any character can use them)
+- **Sprite clip `"directions": 1`**: one sheet row serves every facing (a spin whose body angle follows time,
+  not facing), so turning never pops. Its sockets still list one array per direction.
+- **Projectile effect `"look": "name"`**: a JSON projectile drawn by a kit look (`Kits.add_look`); the look reads
+  `p.look_state.src`, the caster's net id (host and clients).
+- **Casting during your own dash**: a key pressed while the champion is in its own dash is buffered until the
+  dash ends (+ the normal buffer), so dash -> ability combos never drop the second key.
+- **Dash `stop_short`**: see the effect table.
+- **Effect `kit_fx`** `{"type": "kit_fx", "fx": "gfx", "k": "w_cast", "at": "self", ...}` (GKit): sends
+  `World.fx(fx, {k, c, t, p, slot, emp, aim, dir, ...})` to every client for a kit's VFX layer; other numeric keys
+  are evaluated as expressions.
+- **rules `"fx_events": {"fx": "gfx", "hits": true}`** (GKit): kill stacks, empower, knock-up and cooldown resets
+  are sent as fx events instead of floating text, every landed hit becomes a `hit` event, and big hits get a
+  cosmetic hit-stop + camera punch. G.'s payloads: `scripts/vfx/g_fx.gd` header.
