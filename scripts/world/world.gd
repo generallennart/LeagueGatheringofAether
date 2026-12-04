@@ -2362,16 +2362,25 @@ func _draw_indicator(n: Node2D) -> void:
 		n.draw_arc(p, c.stats.attack_range + c.radius, 0, TAU, 64, Color(1, 0.35, 0.3, a), 2.0, true)
 	if action_mode():
 		_draw_action(n, c)
-	var slot := aim_slot if aim_slot != "" else hover_slot
+	var slot := aim_slot
 	if slot == "":
-		return
+		var hovered = aim_ability(hover_slot) if hover_slot != "" else null
+		if hovered != null and hovered.get("indicator", {}).has("back"):
+			slot = hover_slot
+		else:
+			var hr := hover_range()
+			if hr > 0.0:
+				n.draw_circle(p, hr, Color(0.45, 0.82, 1.0, 0.06))
+				n.draw_arc(p, hr, 0, TAU, 96, Color(0.45, 0.82, 1.0, 0.6), 2.5, true)
+			return
 	var ab = aim_ability(slot)
 	if ab == null:
 		return
 	var ind: Dictionary = ab.get("indicator", {})
-	var ctx := {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(slot, 1)), 1),
-		"charge": c.charge_amount if c.charge_slot == slot else 0.0}
-	var rng := Effects.num(ab.range, ctx, 700.0)
+	# A charged ability's range and indicator size can grow with the charge (the `charge` variable).
+	var ictx := {"caster": c, "rank": maxi(int(c.ranks.get(slot, 1)), 1), "charge": c.charge_amount if c.charge_slot == slot else 0.0}
+	var ctx := ictx
+	var rng := Effects.num(ab.range, ictx, 700.0)
 	var on_cd: bool = c.cooldowns.get(slot, 0.0) > 0.0 and c.charge_slot != slot
 	if slot == "t":
 		on_cd = c.trinket_charges <= 0
@@ -2392,7 +2401,7 @@ func _draw_indicator(n: Node2D) -> void:
 		var st := _vec_start if _vec_start.is_finite() else end
 		var d2 := m - st
 		var vd := d2.normalized() if d2.length() > 10.0 else ((st - p).normalized() if (st - p).length() > 1.0 else dir)
-		var vctx := ctx
+		var vctx := {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(slot, 1)), 1)}
 		var vlen := Effects.num(ab.get("vector_length", 800.0), vctx, 800.0)
 		var vw := Effects.num(ab.get("vector_width", 100.0), vctx, 100.0)
 		_draw_lane(n, st, vd, vlen, vw, col)
@@ -2421,7 +2430,7 @@ func _draw_indicator(n: Node2D) -> void:
 					a = TAU * k / count if spread >= TAU - 0.01 else -spread * 0.5 + spread * k / (count - 1)
 				_draw_lane(n, p, dir.rotated(a), rng, maxf(width, 8.0), col)
 		"dash":
-			var full_len := Effects.num(ind.get("length", 350.0), ctx, 350.0)
+			var full_len := Effects.num(ind.get("length", 350.0), {"caster": c, "target": c, "rank": maxi(int(c.ranks.get(slot, 1)), 1)}, 350.0)
 			var length := full_len if ind.get("full", false) else minf(to.length(), full_len)
 			var tip := p + dir * length
 			var hit_radius := Effects.num(ind.get("hit_radius"), ctx, 0.0)
@@ -2429,14 +2438,27 @@ func _draw_indicator(n: Node2D) -> void:
 			if r > 0.0:
 				_draw_disc(n, tip, r, col)
 		"cone":
-			var point := m if bool(ab.get("approach", false)) and to.length() > rng else end
-			var center := p if str(ind.get("at", "pos")) == "self" else point
-			center -= dir * Effects.num(ind.get("back"), ctx, 0.0)
-			_draw_sector(n, center, dir, r, Effects.num(ind.get("inner"), ctx, 0.0),
-				Effects.num(ind.get("angle"), ctx, 90.0), col)
-		"cross":
-			var center := m if bool(ab.get("approach", false)) and to.length() > rng else end
-			_draw_cross(n, center, dir, ind, ctx, col)
+			if ind.has("back"):
+				var point := m if bool(ab.get("approach", false)) and to.length() > rng else end
+				var center := (p if str(ind.get("at", "pos")) == "self" else point) - dir * Effects.num(ind.back, ictx, 0.0)
+				_draw_sector(n, center, dir, r, Effects.num(ind.get("inner"), ictx, 0.0), Effects.num(ind.get("angle"), ictx, 90.0), col)
+				return
+			var half := deg_to_rad(float(ind.get("angle", 90.0))) * 0.5
+			var pts := PackedVector2Array([p])
+			for i in 21:
+				pts.append(p + dir.rotated(-half + 2.0 * half * i / 20.0) * r)
+			n.draw_colored_polygon(pts, Color(col, 0.18))
+			pts.append(p)
+			n.draw_polyline(pts, Color(col, 0.85), 2.0, true)
+			var inner := float(ind.get("inner", 0.0))
+			if inner > 0.0:
+				# The outer edge (Ava's E): marked in a second color.
+				var ring := PackedVector2Array()
+				for i in 21:
+					ring.append(p + dir.rotated(-half + 2.0 * half * i / 20.0) * inner)
+				for i in 21:
+					ring.append(p + dir.rotated(half - 2.0 * half * i / 20.0) * r)
+				n.draw_colored_polygon(ring, Color(1.0, 0.55, 0.25, 0.22))
 		"self":
 			var center := p + dir * Effects.num(ind.get("offset"), ctx, 0.0)
 			_draw_disc(n, center, r, col)
@@ -2452,6 +2474,21 @@ func _draw_indicator(n: Node2D) -> void:
 				_draw_disc(n, m, r if r > 0.0 else 40.0, Color(col, 0.75))
 			else:
 				_draw_disc(n, end, r if r > 0.0 else 40.0, col)
+
+
+func _draw_sector(n: Node2D, at: Vector2, dir: Vector2, outer: float, inner: float, angle: float, col: Color) -> void:
+	var half := deg_to_rad(angle) * 0.5
+	var points := PackedVector2Array()
+	for i in 33:
+		points.append(at + dir.rotated(-half + deg_to_rad(angle) * i / 32.0) * outer)
+	if inner > 0.0:
+		for i in range(32, -1, -1):
+			points.append(at + dir.rotated(-half + deg_to_rad(angle) * i / 32.0) * inner)
+	else:
+		points.append(at)
+	n.draw_colored_polygon(points, Color(col, 0.18))
+	points.append(points[0])
+	n.draw_polyline(points, Color(col, 0.85), 2.0, true)
 
 
 func _draw_disc(n: Node2D, at: Vector2, r: float, col: Color) -> void:

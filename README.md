@@ -25,66 +25,38 @@ new kit scripts have not been registered yet.
 **Practice** starts an offline lobby: add bots to either team, pick a map, start.
 The *Training Arena* map has dummies that show your DPS.
 
-### Current playtest fixes
-- Character assets are below **15,000,000 bytes per character**; current measurements and
-  rebuild notes are in [CHARACTER_SIZES.txt](CHARACTER_SIZES.txt). Sprites remain placeholders.
-- G. deals **40% less damage**, always lunges on Q (0.2s wind-up, 1800 speed, 45 minimum
-  distance), dashes faster on W (`max(1000, 2.5 * move speed)`) and spins at 40 animation FPS.
-- Lilly Q warns with its actual X after 0.15s and hits at 0.6s. Aiming and hovering show
-  the X, its stun center, and Shadowsniper W's actual crescent rather than a generic circle/dash.
-- Sleep interrupts actions like a stun; lane minions and damage over time do not wake it.
-- Darkrai W's maximum bonus speed is **120/140/160/180/200%** (previously 80/110/140/170/200%);
-  he sees its 1000-unit detection radius. E warns with its actual landing area before damage.
-- Hackan Q uses the clicked direction even after turning; range **560**, sweet spot **280-560**.
-- Maul's regenerated model has no clipping hair, narrower shoulder armor, a flared plate skirt
-  and a **15% smaller** visual scale. Base attack speed is **0.425**, growth **3.4%**;
-  ability audio also plays on misses.
-- Null's ability audio uses softer low-frequency tones, 11 dB quieter than before.
-- Melee champions' base attack ranges are **10% shorter**; ranged attacks and ability ranges
-  are unchanged apart from the ability changes listed above. Shadowsniper's bleed effects have
-  much lower emission and hard particle budgets.
-- Normal jungle countdowns require a team-witnessed camp death. Unknown camp locations remain
-  marked without alive/dead information; dragon and Baron timers remain public.
-
-Focused checks: `--selftest=playtest_fixes`, `godot --headless --path . res://tests/darkrai_feedback.tscn`
-and `godot --headless --path . res://tests/jungle_knowledge.tscn`.
-
 ### Shadowsniper rework
 - Upgrades unlock at **2 / 4 / 6 / 8 / 10** champion takedowns.
-- **Q:** cost **20/35/50/65/80**; dash damage **50/75/100/125/150 +75% bonus AD**
-  (about 17% lower). At 2 takedowns, also hold one **5-second** leaping basic attack with
-  **+25 range** and **150% damage, including on-hit damage**; it can crit.
-  R's attack takes priority without combining multipliers or consuming Q. Q's timer still
-  ticks down, and a live timer above the hotbar shows the remaining time.
+- **Q:** cost **20/35/50/65/80**; dash damage **50/75/100/125/150 +75% bonus AD**.
+  At 2 takedowns, hold a **5-second** leaping basic attack with **+25 range** and
+  **150% damage, including on-hit damage**; it can crit. R takes priority without consuming Q.
   The ability dash moves at **3000 speed**, followed by **0.2s recovery**.
-- **W:** cooldown **17/16/15/14/13s**. Both hits always break shields, reduce healing by 40%
+- **W:** cooldown **17/16/15/14/13s**; both hits break shields, reduce healing by 40%
   and slow by 25% for 3s. The crescent gains **60% AP**, the recast **100% AP**.
-  At 4 takedowns, initial cast range doubles **500 -> 1000** (same crescent size);
-  its sweep also silences for **0.7s** and slows **90% -> 25% over 1s**, then 25% for 2s.
-  The backflip starts after **0.2s**, before the sweep at **0.35s**; landing adds **0.25s recovery**.
+  At 4 takedowns, initial range becomes **1000**; the sweep silences for **0.7s**
+  and slows **90% -> 25% over 1s**, then 25% for 2s.
+  Backflip at **0.2s**, sweep at **0.35s**, then **0.25s landing recovery**.
 - **E:** cooldown **45/41/37/33/29s**, usable in combat. A **2-second invisible channel**
-  allows movement at **70% speed**. Eligible enemies are listed above the hotbar before casting,
-  without granting map vision. Pressing E warns eligible enemies immediately; only warned
-  enemies still eligible at completion receive the hunt. Recast E, attack, another cast,
-  Stop, recall, hard interruption or loss of channel stealth cancels without a cooldown refund.
-  The howl is softer and quieter; its caster-position visual is allied-only while invisible.
-- **R:** stealth begins after **0.4s**. The leaping attack has **400 range**, is **150% total AD** and can crit.
-  Draw the back sword for **0.5s** while remaining invisible; reveal only when flight starts.
-  Recast: **0.35s startup**, **360-unit dash at 1200 speed**,
-  **480-wide path/landing hitbox**, **300-deep landing hitbox**, **0.3s recovery**.
-  Damage is **(150/275/400 +75% bonus AD) x (1 + 0.75 x target missing-health fraction)**.
-- **Empowered Q/R attacks:** draw, home toward the enemy at **1600 speed**, embed the sword,
-  then tear it out for damage after **0.18s**. Follow through for **0.12s** and resheathe for **0.35s**,
-  including after a kill. Ordinary CC, Stop, movement commands and target stealth cannot cancel them.
-  Suppression, pins, displacement, death or a target moving over **2000 units** away cancel before impact.
-  They cannot start while stunned or against an untargetable enemy. An enemy becoming untargetable
-  afterward is still followed, but takes no damage or on-hits while untargetable.
+  permits movement at **70% speed**. Eligible enemies are listed before casting and warned
+  immediately when it starts; only warned enemies still eligible at completion are marked.
+  Recasting E, attacking, casting, Stop, recall or hard interruption cancels without refund.
+  The howl is quieter; the caster-position visual is allied-only while invisible.
+- **R:** stealth after **0.4s**. Empowered attack: **400 range**, **150% total AD**, can crit.
+  Draw the back sword for **0.5s**, remaining invisible until takeoff.
+  Recast: **0.35s startup**, **360-unit dash at 1200 speed**, **0.3s recovery**.
+  Damage: **(150/275/400 +75% bonus AD) x (1 + 0.75 x target missing-health fraction)**.
+- **Empowered Q/R attacks:** draw, home at **1600 speed**, embed, tear out for damage after
+  **0.18s**, follow through for **0.12s**, then resheathe for **0.35s**, including after a kill.
+  Ordinary CC, movement commands and target stealth cannot cancel them. Suppression, pins,
+  displacement, death or a target moving over **2000 units** away cancel before impact.
+  They cannot start while stunned or against untargetability; a target becoming untargetable
+  afterward is followed but takes no damage or on-hits while untargetable.
 - **Passive:** **10-30 by level +25% total AD +60% AP over 2s**, up to **3x at 10% HP**.
-  Minion/monster damage is reduced by **50% at level 1 -> 0% at level 18**.
-  Bleed ticks execute eligible non-champions/non-epics below the higher of **5% max HP**
-  or **10-250 HP at levels 1-21 (+12 per level)**. Structures and wards are excluded.
-  At 10 takedowns, bleed still doubles and becomes true damage.
-- Sprite hair is shorter with correctly tapered bangs, and the eye uses a less washed-out red.
+  Minion/monster damage reduction scales from **50% at level 1** to **0% at level 18**.
+  Bleed executes non-champion/non-epic enemies below the higher of **5% max HP** or
+  **10-250 HP at levels 1-21**. At 10 takedowns, bleed doubles and becomes true damage.
+- Shorter hair, a redder eye, a full W backflip and budgeted bleed effects.
+  The optimized character folder is approximately **6.35 MB**.
 
 Regression checks: `godot --headless --path . res://tests/shadowsniper_rework.tscn`.
 

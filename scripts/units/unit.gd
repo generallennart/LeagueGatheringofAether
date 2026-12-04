@@ -2182,7 +2182,7 @@ func _sprite_state() -> Array:
 	if dead:
 		return ["death", _clips("death")[0]] if _clips("death") != null else ["idle", _clips("idle")[0]]
 	var action = _action_clip() if _act_on else null
-	if flags & (F_STUN | F_SLEEP) and _clips("stun") != null and not (action != null and action.get("ignore_cc", false)):
+	if flags & F_STUN and _clips("stun") != null and not (action != null and action.get("ignore_cc", false)):
 		_act_on = false
 		_oneshot = ""
 		return ["stun", _clips("stun")[0]]
