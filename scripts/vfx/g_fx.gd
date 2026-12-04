@@ -184,6 +184,8 @@ static func socket(u: Unit, name: String) -> Vector2:
 		var anim := str(spr.animation)
 		var clip := anim.get_slice("/", 0)
 		var row := anim.get_slice("/", 1) if anim.contains("/") else "0"
+		if spinning(u):
+			clip = "spin"   # the spin form plays its sheet under the base clip names
 		var by_clip = _sockets.get(clip)
 		if not (by_clip is Dictionary):
 			by_clip = _sockets.get(clip.get_slice("@", 0), _sockets.get("idle"))
@@ -193,7 +195,7 @@ static func socket(u: Unit, name: String) -> Vector2:
 				var fr = frames[clampi(spr.frame, 0, frames.size() - 1)]
 				if fr is Dictionary and fr.get(name) is Array:
 					var xy: Array = fr[name]
-					return Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y) + lift
+					return feet(u) + Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y) + lift
 	var fd := Vector2.from_angle(u.face_angle)
 	var side := fd.orthogonal()
 	match name:
@@ -210,6 +212,26 @@ static func socket(u: Unit, name: String) -> Vector2:
 		"feet":
 			return Vector2.ZERO
 	return Vector2(0, -90) + lift
+
+
+## True while the sprite shows the R spin form ("spin" / "spin_emp").
+static func spinning(u: Unit) -> bool:
+	return u != null and str(u.get("_sprite_form")).begins_with("spin")
+
+
+## Where his feet are relative to the unit position: the sprite block's offset times his size (G's main draws the
+## sprite offset [0, 50.5] x size below the unit point, like MargulonFx._feet). Sockets are feet-relative.
+static func feet(u: Unit) -> Vector2:
+	if u == null or u.sprite_info == null:
+		return Vector2.ZERO
+	return Vector2(u.sprite_info.offset) * float(u.stats.get("size", 1.0))
+
+
+## Height of the R axe orbit above the unit point: his fists (pommel socket) when the sprite has sockets.
+static func r_height(u: Unit) -> float:
+	if has_sockets():
+		return socket(u, "pommel").y
+	return -AXE_Z * 0.7
 
 
 static func has_sockets() -> bool:
@@ -981,7 +1003,15 @@ class GLayer extends Node2D:
 
 	## The R axe angle, locked to the spin clip's clock: frame 0 of the one-row `spin` clip starts at r_spin and one
 	## turn takes R_TURN (0.5 s = one damage tick). The channel runs the same clock backwards, so there is no jump.
-	func _r_angle(_u: Unit, st: Dictionary) -> float:
+	func _r_angle(u: Unit, st: Dictionary) -> float:
+		# On the spin sprite: its own frame clock (frame 0 = screen-right, 30 deg per frame), so the orbiting axe and
+		# his fists can never drift apart. Otherwise the same clock from the event time.
+		if str(st.get("phase", "")) == "spin" and GFx.spinning(u):
+			var spr: AnimatedSprite2D = u.sprite
+			if spr != null and spr.sprite_frames != null and spr.sprite_frames.has_animation(spr.animation):
+				var n := spr.sprite_frames.get_frame_count(spr.animation)
+				if n > 0:
+					return R_A0 + R_DIR * (float(spr.frame) + spr.frame_progress) / n * TAU
 		var el := t - float(st.get("t0", t))
 		if str(st.get("phase", "")) == "channel":
 			el -= float(st.get("dur", 0.8))
@@ -1714,7 +1744,8 @@ class GCanvas extends Node2D:
 			var hands := c + Vector2(0, -70) + Vector2(cos(a), sin(a) * SQ) * 26.0
 			if GFx.has_sockets():
 				hands = c + GFx.socket(u, "pommel")   # the fist holding the rope (anim contract)
-			var ap := c + Vector2(cos(a), sin(a) * SQ) * rad + Vector2(0, -AXE_Z * 0.7)
+			var hz := GFx.r_height(u)
+			var ap := c + Vector2(cos(a), sin(a) * SQ) * rad + Vector2(0, hz)
 			var phase := str(st.phase)
 			var emp := bool(st.emp)
 			if phase == "spin" or phase == "channel":
@@ -1727,14 +1758,14 @@ class GCanvas extends Node2D:
 					var k := 1.0 - float(i) / bands
 					var poly := PackedVector2Array()
 					for s in [s0, s1]:
-						poly.append(c + Vector2(cos(s), sin(s) * SQ) * (rad + 40.0) + Vector2(0, -AXE_Z * 0.7))
+						poly.append(c + Vector2(cos(s), sin(s) * SQ) * (rad + 40.0) + Vector2(0, hz))
 					for s in [s1, s0]:
-						poly.append(c + Vector2(cos(s), sin(s) * SQ) * (rad - 46.0) + Vector2(0, -AXE_Z * 0.7))
+						poly.append(c + Vector2(cos(s), sin(s) * SQ) * (rad - 46.0) + Vector2(0, hz))
 					draw_colored_polygon(poly, Color(STEEL, 0.32 * k * k))
 				var outer := PackedVector2Array()
 				for i in 17:
 					var s := a - R_DIR * span * i / 16.0
-					outer.append(c + Vector2(cos(s), sin(s) * SQ) * (rad + 40.0) + Vector2(0, -AXE_Z * 0.7))
+					outer.append(c + Vector2(cos(s), sin(s) * SQ) * (rad + 40.0) + Vector2(0, hz))
 				draw_polyline(outer, Color(GOLD if emp else RIM, 0.55), 3.0 if emp else 2.0, true)
 			GFx.rope(self, hands, ap, 0.0 if phase != "reel" else 18.0, lay.t * 2.0, 0.25 if phase == "spin" else 0.0, 1.0, 50.0,
 				0.7 if emp else 0.0)
@@ -1748,7 +1779,8 @@ class GCanvas extends Node2D:
 				continue
 			var a: float = st.get("a_now", 0.0)
 			var rad: float = st.get("rad", R_RADIUS)
-			var ap := u.global_position + Vector2(cos(a), sin(a) * SQ) * rad + Vector2(0, -AXE_Z * 0.7)
+			var hz := GFx.r_height(u)
+			var ap := u.global_position + Vector2(cos(a), sin(a) * SQ) * rad + Vector2(0, hz)
 			draw_texture_rect(GFx.tex("glow"), Rect2(ap - Vector2.ONE * 60.0, Vector2.ONE * 120.0), false,
 				Color(GOLD if bool(st.emp) else STEEL, 0.35))
 		for id in lay.buffs:
