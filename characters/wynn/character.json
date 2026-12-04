@@ -7,7 +7,7 @@
   "rules": {
     "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
     "bot_skip": ["e"],
-    "bot_gate": {"q": "0", "w": "near_enemies(700) > 0 or hurt_allies(500, 0.7) > 0"},
+    "bot_gate": {"q": "0", "w": "mana > 0.3 * max_mana and (near_enemies(500) > 0 or (near_allies(500) > 0 and (near_enemies(700) > 0 or hurt_allies(500, 0.7) > 0)))"},
     "track_cursor": true,
     "merge_numbers": true,
     "windup_style": {"color": "#bff5e2", "thin": true},

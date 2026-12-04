@@ -335,7 +335,10 @@ static func _wynn(ch: Champion, s: Dictionary) -> void:
 						t = e
 		if t != null and ch.cast("r", t.global_position, t.net_id):
 			return
-	if ready(ch, "w") and not near.is_empty() and (not hurt.is_empty() or fighting(ch)) and ch.mana > ch.stats.max_mana * 0.3:
+	# W: start only where the channel's bot_stop won't end it on the next tick (same radii): an enemy champion
+	# within 500, or an ally within 500 with an enemy within 700 or a hurt ally.
+	var w_ok: bool = not foes(ch, 500.0).is_empty() or (not allies(ch, 500.0, false).is_empty() and (not foes(ch, 700.0).is_empty() or not allies(ch, 500.0, false).filter(func(a): return low(a, 0.7)).is_empty()))
+	if ready(ch, "w") and w_ok and (not hurt.is_empty() or fighting(ch)) and ch.mana > ch.stats.max_mana * 0.3:
 		if cast_gated(ch, "w", ch.global_position, 0):
 			return
 	# Q (two points, 0.5 s delay): only at champions. Predict where the target will be when the river arrives and put
