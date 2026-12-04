@@ -216,6 +216,16 @@ static func clip_now(u: Unit) -> Dictionary:
 	return {"clip": clip, "frame": spr.frame, "events": by_clip.events}
 
 
+## True when the anim marks `ev` on `clip` in sockets.json "events" (then the clip event drives that beat's FX).
+static func clip_has_event(clip: String, ev: String) -> bool:
+	if _sockets == null:
+		socket(null, "")
+	if _sockets == null:
+		return false
+	var by_clip = _sockets.get(clip)
+	return by_clip is Dictionary and by_clip.get("events") is Dictionary and by_clip.events.has(ev)
+
+
 ## Where the sprite's feet (its anchor) are drawn relative to the unit position: the character's sprite "offset".
 static func _feet(u: Unit) -> Vector2:
 	if u.sprite_info == null:
@@ -245,6 +255,8 @@ static func socket(u: Unit, name: String) -> Vector2:
 			var frames = by_clip[row]
 			if frames is Array and frames.size() > 0:
 				var fr = frames[clampi(spr.frame, 0, frames.size() - 1)]
+				if fr is Dictionary and name == "ring" and not (fr.get("ring") is Array):
+					name = "hand_L"
 				if fr is Dictionary and fr.get(name) is Array:
 					var xy: Array = fr[name]
 					return _feet(u) + Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y)
@@ -261,7 +273,7 @@ static func socket(u: Unit, name: String) -> Vector2:
 			return f0 + (fd * 90.0 + Vector2(0, -150.0)) * s
 		"backblast":
 			return f0 + (-fd * 80.0 + Vector2(0, -140.0)) * s
-		"hand_L":
+		"hand_L", "ring":   # "ring": the grenade's pin ring (sits in the left hand when the anim has no own socket)
 			return f0 + (fd * 30.0 - fd.orthogonal() * 40.0 + Vector2(0, -95.0)) * s
 	return f0 + Vector2(0, -100.0) * s
 
@@ -622,6 +634,7 @@ class MgLayer extends Node2D:
 	var _cigar_t := {}           # unit id -> time of the next cigar puff
 	var _w_t := {}               # caster id -> W bookkeeping
 	var _steam := {}             # caster id -> steam time left (W recast end animation)
+	var _ev_lo := 0
 	var _ev_last := {}           # champion id -> "clip:frame" last handled for clip events
 	var _steam_last := {}        # caster id -> "clip:frame" last seen (sweep-frame puffs fire once per entry)
 	var _steam_puffs := {}       # caster id -> big puffs already done in this window (0..2)
@@ -703,6 +716,16 @@ class MgLayer extends Node2D:
 		ground.queue_redraw()
 		body.queue_redraw()
 		glow.queue_redraw()
+
+	## An event frame in [_ev_lo, fr] (see the clip event loop in _update_states).
+	func _ev(list, fr: int) -> bool:
+		if list is int or list is float:   # a single frame: "pin": 7
+			return int(list) >= _ev_lo and int(list) <= fr
+		if list is Array:
+			for x in list:
+				if int(x) >= _ev_lo and int(x) <= fr:
+					return true
+		return false
 
 	static func _on_frame(list, fr: int) -> bool:
 		if list is Array:
@@ -964,6 +987,9 @@ class MgLayer extends Node2D:
 		if u != null:   # p is his position: the pin comes out at the left hand
 			p = u.global_position + MargulonFx.socket(u, "hand_L")
 			dir = Vector2.from_angle(u.face_angle)
+		if u != null and MargulonFx.clip_has_event("cast_q", "pin_spit"):
+			rune_ring(p, 20.0, 80.0, 0.45, VIOLET_HOT, 8)   # the yank glint and the pin spit follow on the clip's frames
+			return
 		for j in 6:
 			spawn({"p": p, "v": Vector2.from_angle(randf() * TAU) * randf_range(120.0, 260.0) + Vector2(0, -60),
 				"drag": 4.0, "acc": Vector2(0, 600), "life": 0.25, "tex": MargulonFx.tex("streak"), "s0": 10.0,
@@ -977,6 +1003,42 @@ class MgLayer extends Node2D:
 		stars(p, 4, 160.0, 0.55, 10.0)
 		spawn({"p": p, "life": 0.14, "tex": MargulonFx.tex("flare"), "s0": 40.0, "s1": 12.0,
 			"c0": Color(GOLD, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+
+	## Q clip "yank" frame: the pin ring catches the light. A big white 4-point glint with a gold halo, readable at
+	## game zoom in one beat, plus a couple of tiny sparks off the ring.
+	func _q_glint(u: Unit) -> void:
+		var p := u.global_position + MargulonFx.socket(u, "ring")
+		spawn({"p": p, "life": 0.26, "tex": MargulonFx.tex("flare"), "s0": 78.0, "s1": 16.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.2, "tex": MargulonFx.tex("flare"), "s0": 44.0, "s1": 10.0, "rot": 0.0,
+			"c0": Color(1, 1, 1, 1.0), "c1": Color(WHITE_HOT, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.3, "tex": Vfx.glow(), "s0": 26.0, "s1": 60.0, "c0": Color(GOLD, 0.9),
+			"c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.22, "tex": MargulonFx.tex("ring"), "s0": 8.0, "s1": 52.0, "c0": Color(GOLD, 0.95),
+			"c1": Color(GOLD, 0.0), "layer": 2})
+		for j in 3:
+			spawn({"p": p, "v": Vector2.from_angle(randf() * TAU) * randf_range(90.0, 170.0), "drag": 4.0,
+				"acc": Vector2(0, 500), "life": 0.2, "tex": MargulonFx.tex("streak"), "s0": 9.0, "s1": 3.0,
+				"stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+
+	## Q clip "pin_spit" frame: he spits the pin. A spark burst at the mouth and the brass pin + ring flicking off
+	## sideways, spinning, bouncing once on the ground with a glint.
+	func _q_spit(u: Unit) -> void:
+		# the mouth: the cigar sits in its corner, the tip socket is a bit out in front of it
+		var mp := u.global_position + MargulonFx.socket(u, "cigar").lerp(MargulonFx.socket(u, "head"), 0.35)
+		var dir := Vector2.from_angle(u.face_angle)
+		var side := dir.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+		var h: float = maxf(u.global_position.y - mp.y, 40.0)   # mouth height above the feet: the pin falls from there
+		for j in 8:
+			spawn({"p": mp, "v": (side * 0.6 + Vector2.from_angle(randf() * TAU)).normalized() * randf_range(140.0, 300.0),
+				"drag": 4.0, "acc": Vector2(0, 600), "life": 0.24, "tex": MargulonFx.tex("streak"), "s0": 11.0,
+				"s1": 3.0, "stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+		spawn({"p": mp, "life": 0.16, "tex": MargulonFx.tex("flare"), "s0": 52.0, "s1": 12.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": mp + Vector2(0, h), "z": h, "v": side * 190.0 - dir * 60.0, "vz": 300.0, "g": GRAV,
+			"bounce": 0.35, "drag": 0.8, "life": 1.3, "kind": "pin", "s0": 16.0, "s1": 16.0, "spin": 14.0,
+			"c0": Color(BRASS, 1.0), "c1": Color(BRASS, 0.0), "fade": 0.75, "layer": 1, "shadow": true})
+		stars(mp, 3, 140.0, 0.45, 9.0)
 
 	# ------------------------------------------------------------------- W ---
 	func _w_on(d: Dictionary) -> void:
@@ -1217,20 +1279,31 @@ class MgLayer extends Node2D:
 			if not cn.has("events"):
 				continue
 			var key := "%s:%d" % [cn.clip, int(cn.frame)]
-			if _ev_last.get(c.net_id, "") == key:
+			var was: String = _ev_last.get(c.net_id, "")
+			if was == key:
 				continue
 			_ev_last[c.net_id] = key
 			var fr: int = int(cn.frame)
+			# a fast clip (cast time shorter than the sheet at its fps) skips frames: fire every event frame passed since
+			# the last update of the same clip, not only the exact one shown now
+			_ev_lo = fr
+			if was.get_slice(":", 0) == str(cn.clip) and int(was.get_slice(":", 1)) < fr:
+				_ev_lo = int(was.get_slice(":", 1)) + 1
 			var cp: Vector2 = c.global_position + MargulonFx.socket(c, "cigar")
-			if _on_frame(cn.events.get("light"), fr):
+			if _ev(cn.events.get("light"), fr):
 				_zippo(c, c.global_position + MargulonFx.socket(c, "hand_L"))   # the zippo is in the left hand
-			if _on_frame(cn.events.get("inhale"), fr):   # a drag: the ember flares
+			if _ev(cn.events.get("inhale"), fr):   # a drag: the ember flares
 				spawn({"p": cp, "life": 0.45, "tex": Vfx.glow(), "s0": 20.0, "s1": 46.0, "c0": Color(HOT, 1.0),
 					"c1": Color(ORANGE, 0.0), "layer": 2})
-			if _on_frame(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _on_frame(cn.events.get("puff"), fr)):
+			if _ev(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _ev(cn.events.get("puff"), fr)):
 				_exhale(c, cp)
-			elif _on_frame(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
+			elif _ev(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
 				_exhale(c, cp, 0.6)
+			if str(cn.clip).begins_with("cast_q"):   # Q pin pull: glint on the yank, spark + flicked pin on the spit
+				if _ev(cn.events.get("yank", cn.events.get("pin")), fr):
+					_q_glint(c)
+				if _ev(cn.events.get("pin_spit"), fr):
+					_q_spit(c)
 		# W: heat and casing fountain while locked
 		for id in states.keys():
 			var st: Dictionary = states[id]
@@ -1416,8 +1489,15 @@ class MgCanvas extends Node2D:
 				_q_mark(q)
 			return
 		if kind == "pin":
+			# the pull ring with its straight pin, spinning while airborne (s0 = ring size, "spin" rad/s)
 			var pp: Vector2 = q.p - Vector2(0, q.z)
-			draw_arc(pp, 5.0, 0, TAU, 12, col, 2.5, true)
+			var rr: float = float(q.get("s0", 9.0)) * 0.55
+			var ang: float = float(q.t) * float(q.get("spin", 0.0)) if q.z > 0.5 else float(q.get("rest", 0.0))
+			var ax := Vector2.from_angle(ang)
+			draw_line(pp + ax * rr, pp + ax * rr * 2.6, col, 2.5, true)
+			draw_arc(pp, rr, 0, TAU, 14, Color(0, 0, 0, col.a * 0.5), 4.5, true)
+			draw_arc(pp, rr, 0, TAU, 14, col, 2.5, true)
+			draw_circle(pp - ax.orthogonal() * rr * 0.7, 1.6, Color(WHITE_HOT, col.a))   # a glint on the brass
 			return
 		var size: float = lerpf(float(q.s0), float(q.get("s1", q.s0)), f)
 		var t: Texture2D = q.get("tex")
