@@ -2036,7 +2036,7 @@ func use_summoner(i: int, aim: Vector2, tid: int, approach := false) -> bool:
 		world.combat_reveal(self, ctx.target)
 	_cancel_recall()
 	cancel_attack_windup()
-	if ab.targeting != "self" and casting == null and (sion == null or sion.action == SionKit.IDLE):
+	if ab.targeting != "self" and casting == null and (sion == null or sion.action == SionKit.IDLE) and not bool(ab.get("hide_aim", false)):
 		face(ctx.pos)
 	if ab.get("start_effects") is Array:
 		Effects.run(ab.start_effects, ctx)

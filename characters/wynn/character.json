@@ -34,7 +34,7 @@
       "cost": [70, 75, 80, 85, 90], "cooldown": [14, 13, 12, 11, 10],
       "targeting": "vector", "range": 900, "vector_length": 800, "vector_width": 160,
       "effects": [
-        {"type": "kit_fx", "fx": "wfx", "k": "q_cast", "at": "self", "delay": 0.5},
+        {"type": "kit_fx", "fx": "wfx", "k": "q_cast", "at": "self", "delay": 0.5, "no_aim": true},
         {"type": "delay", "time": 0.5, "effects": [
           {"type": "kit_fx", "fx": "wfx", "k": "q_launch", "at": "pos", "range": 800, "speed": 2000, "width": 160},
           {"type": "projectile", "from": "pos", "speed": 2000, "range": 800, "radius": 80, "pierce": true, "color": "#8fe3ff", "look": "wynn_flow",
@@ -64,7 +64,7 @@
            {"type": "kit_fx", "fx": "wfx", "k": "w_tick", "at": "self", "r": 500},
            {"type": "area", "at": "self", "radius": 500, "affects": "allies", "filter": "champions", "show": false, "effects": [
              {"type": "heal", "amount": "[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap"},
-             {"type": "shield", "amount": "[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap", "duration": 1},
+             {"type": "shield", "amount": "[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap", "duration": 1, "quiet": true},
              {"type": "buff", "id": "wynn_calm_speed", "duration": 0.6, "add": {"move_speed_bonus": "[0.10, 0.125, 0.15, 0.175, 0.20][rank - 1]"}}
            ]},
            {"type": "area", "at": "self", "radius": 500, "affects": "enemies", "show": false, "effects": [

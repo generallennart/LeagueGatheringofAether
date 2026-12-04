@@ -109,6 +109,7 @@ var pre_mult := {}          # stats before multipliers (only filled when some mu
 var hp := 100.0
 var mana := 0.0
 var shield := 0.0
+var shield_guard := 0.0   # shields that show the "guard" clip (host: all but "quiet" ones; clients: = shield)
 var bond := 0.0             # Bond of Life: healing pays this off first instead of restoring HP
 var flags := 0
 var dead := false
@@ -1298,6 +1299,7 @@ func cleanse(cc_only := false) -> void:
 func _update_statuses(delta: float) -> void:
 	if statuses.is_empty():
 		shield = 0.0
+		shield_guard = 0.0
 		return
 	for s in statuses.duplicate():
 		s.time -= delta
@@ -1334,9 +1336,12 @@ func _update_statuses(delta: float) -> void:
 	if statuses.size() != before:
 		stats_dirty = true
 	shield = 0.0
+	shield_guard = 0.0
 	for s in statuses:
 		if s.type == "shield":
 			shield += s.amount
+			if not s.get("quiet", false):
+				shield_guard += s.amount
 
 
 ## Optional hook for subclasses to add flat stats (into st) and multipliers (into mult).
@@ -1651,6 +1656,7 @@ func apply_net_state(s: PackedFloat32Array) -> void:
 	hp = s[2]
 	stats.max_hp = s[3]
 	shield = s[4]
+	shield_guard = shield
 	flags = int(s[5])
 	facing = s[6]
 	anim = int(s[7]) % 8
@@ -2220,7 +2226,7 @@ func _sprite_state() -> Array:
 		var list: Array = _clips(_oneshot)
 		return [_oneshot, list[_fidget_i % list.size()] if _oneshot == "fidget" else list[0]]
 	_oneshot = ""
-	if shield > 0.0 and _clips("guard") != null:
+	if shield_guard > 0.0 and _clips("guard") != null:
 		return ["guard", _clips("guard")[0]]
 	return ["idle", _clips("idle")[0]]
 

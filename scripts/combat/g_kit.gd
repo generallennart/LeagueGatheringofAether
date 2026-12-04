@@ -361,12 +361,13 @@ static func kit_fx_effect(e: Dictionary, ctx: Dictionary) -> void:
 	if is_instance_valid(t) and t is Unit:
 		d.t = t.net_id
 	d.p = Effects._pos(e.get("at", "self"), ctx)
-	if ctx.get("pos") is Vector2:
+	# "no_aim": true leaves out the cast point and direction (every client gets the event: Wynn's hidden Q line).
+	if ctx.get("pos") is Vector2 and not bool(e.get("no_aim", false)):
 		d.aim = ctx.pos
-	if ctx.get("dir") is Vector2:
+	if ctx.get("dir") is Vector2 and not bool(e.get("no_aim", false)):
 		d.dir = ctx.dir
 	for k in e:
-		if k in ["type", "k", "fx", "at", "if"]:
+		if k in ["type", "k", "fx", "at", "if", "no_aim"]:
 			continue
 		var v = e[k]
 		d[k] = Effects.num(v, ctx, 0.0) if (v is String or v is float or v is int) and not (v is String and str(v).begins_with("'")) else v

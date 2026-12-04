@@ -769,6 +769,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				var sh := {"type": "shield", "amount": amt, "time": dur, "dtype": str(e.get("damage_type", "all"))}
 				if bool(e.get("decay", false)):
 					sh.decay = amt / maxf(dur, 0.1)
+				if bool(e.get("quiet", false)):
+					sh.quiet = true   # doesn't put the unit in its "guard" pose (a constantly refreshed aura shield)
 				_add(u, sh, e, ctx)
 				if c and u != c and u.is_champion:
 					c.trigger("shield_ally", u, null, {"amount": amt, "is_proc": bool(ctx.get("proc", false))})
