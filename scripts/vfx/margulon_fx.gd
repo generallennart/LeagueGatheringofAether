@@ -108,7 +108,8 @@ static func register_looks() -> void:
 	Kits.add_indicator("mg_e", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		draw_preview(n, "e", c.global_position, m, col, {"r": Effects.num(ind.get("radius", 350.0), ctx, 350.0),
-			"core": Effects.num(ind.get("core", 0.0), ctx, 0.0), "target": _pick(c, ab, m)}))
+			"core": Effects.num(ind.get("core", 0.0), ctx, 0.0), "target": _pick(c, ab, m),
+			"reach": _e_reach(ab, ctx)}))
 	Kits.add_indicator("mg_r", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		draw_preview(n, "r", c.global_position, m, col, {"range": Effects.num(ab.get("range", 1000.0), ctx, 1000.0),
@@ -326,6 +327,9 @@ static func draw_preview(n: CanvasItem, kind: String, from: Vector2, at: Vector2
 			if tgt is Unit and is_instance_valid(tgt):
 				c = tgt.global_position
 			_preview_disc(n, c, r, col, tm)
+			var reach := float(opts.get("reach", 0.0))
+			if reach > 0.0:
+				reach_ring(n, from, reach, tm, at.distance_to(from) > reach)
 			var core := float(opts.get("core", 0.0))
 			if core > 0.0:   # the full-damage core (the rest of the blast deals 60%)
 				_dashed_circle(n, c, core, Color(1.0, 0.95, 0.85, 0.8), 2.5, 32, tm * 0.3)
@@ -350,6 +354,34 @@ static func _preview_disc(n: CanvasItem, c: Vector2, r: float, col: Color, tm: f
 		var l := 10.0 if i % 4 == 0 else 5.0
 		n.draw_line(c + Vector2.from_angle(a) * (r - 4.0), c + Vector2.from_angle(a) * (r - 4.0 - l), Color(col, 0.35), 2.0)
 	n.draw_circle(c, 5.0, Color(col, 0.9))
+
+
+## E's lock reach (rocket effect's lock_range_max) for the aim preview.
+static func _e_reach(ab: Dictionary, ctx: Dictionary) -> float:
+	for fe in ab.get("effects", []):
+		if fe is Dictionary and str(fe.get("type", "")) == "rocket":
+			return Effects.num(fe.get("lock_range_max"), ctx, 1300.0)
+	return 0.0
+
+
+## E's lock reach, drawn bold: a solid red-gold ring with a soft inner band and tick marks, and a "LOCK RANGE"
+## label at the top; it flares when the cursor is outside it (nothing out there can be locked).
+static func reach_ring(n: CanvasItem, c: Vector2, r: float, tm: float, outside := false) -> void:
+	var hot := 0.5 + 0.5 * sin(tm * 9.0) if outside else 0.0
+	var col := Color(LOCK.lerp(HOT, hot * 0.6), 0.85 + 0.15 * hot)
+	for k in 4:   # inner band: a soft gradient just inside the edge
+		n.draw_arc(c, r - 6.0 - k * 7.0, 0, TAU, 128, Color(col, 0.10 - k * 0.022), 8.0, true)
+	n.draw_arc(c, r, 0, TAU, 128, Color(0, 0, 0, 0.45), 8.0, true)
+	n.draw_arc(c, r, 0, TAU, 128, col, 4.0 + 2.0 * hot, true)
+	for i in 24:
+		var an := tm * 0.05 + i * TAU / 24.0
+		n.draw_line(c + Vector2.from_angle(an) * r, c + Vector2.from_angle(an) * (r - 18.0), Color(col, 0.8), 3.0, true)
+	var lbl := "ROCKET LOCK RANGE"
+	var fs := 16
+	var tw := ThemeDB.fallback_font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tp := c + Vector2(-tw * 0.5, -r - 12.0)
+	n.draw_string_outline(ThemeDB.fallback_font, tp, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.8))
+	n.draw_string(ThemeDB.fallback_font, tp, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 static func _dashed_circle(n: CanvasItem, c: Vector2, r: float, col: Color, width: float, dashes: int, rot: float) -> void:
@@ -1631,8 +1663,7 @@ class MgCanvas extends Node2D:
 				var ap: Vector2 = w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world")
 				var erm := float(st.get("erm", 0.0))
 				if erm > 0.0:   # the lock reach from Margulon: targets beyond it can't be locked
-					MargulonFx._dashed_circle(self, u.global_position, erm, Color(0, 0, 0, 0.25), 5.0, 96, tm * 0.05)
-					MargulonFx._dashed_circle(self, u.global_position, erm, Color(LOCK, 0.5), 2.5, 96, tm * 0.05)
+					MargulonFx.reach_ring(self, u.global_position, erm, tm, ap.distance_to(u.global_position) > erm)
 				var er := float(st.get("er", 0.0))
 				if er > 0.0:   # the auto-lock tolerance: anyone inside this circle around the cursor gets locked
 					draw_circle(ap, er, Color(LOCK, 0.07))
