@@ -1,0 +1,616 @@
+{
+ "name": "Margulon",
+ "title": "The Archmagus",
+ "description": "A bulky redneck in a cowboy hat with a minigun on his hip and a cigar the size of a forearm. He insists he is a wizard. His fireball is a grenade, his magic missile is a rocket and his familiar is a helicopter. He is very hard to argue with.",
+ "color": "#c8692e",
+ "gameplay_radius": 80,
+ "pathing_radius": 45,
+ "sprite": {
+  "directions": 16,
+  "scale": 1.12,
+  "offset": [
+   0,
+   58
+  ],
+  "filter": "linear",
+  "blend": 0.12,
+  "animations": {
+   "attack": {
+    "sheet": "sprites/attack.webp",
+    "frame_width": 292,
+    "frame_height": 243,
+    "frames": 20,
+    "fps": 30,
+    "anchor": [
+     146.0,
+     186.5
+    ],
+    "hit": 4,
+    "land": 16
+   },
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 294,
+    "frame_height": 267,
+    "frames": 10,
+    "fps": 20,
+    "anchor": [
+     147.0,
+     195.5
+    ]
+   },
+   "cast_e_recast": {
+    "sheet": "sprites/cast_e_recast.webp",
+    "frame_width": 294,
+    "frame_height": 255,
+    "frames": 20,
+    "fps": 20,
+    "anchor": [
+     147.0,
+     183.5
+    ],
+    "hit": 1
+   },
+   "cast_e_recover": {
+    "sheet": "sprites/cast_e_recover.webp",
+    "frame_width": 294,
+    "frame_height": 253,
+    "frames": 14,
+    "fps": 14,
+    "anchor": [
+     147.0,
+     181.5
+    ]
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 292,
+    "frame_height": 247,
+    "frames": 18,
+    "fps": 30,
+    "anchor": [
+     146.0,
+     187.5
+    ],
+    "hit": 12
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 292,
+    "frame_height": 239,
+    "frames": 16,
+    "fps": 20,
+    "anchor": [
+     146.0,
+     182.5
+    ],
+    "hit": 10
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 292,
+    "frame_height": 284,
+    "frames": 8,
+    "fps": 24,
+    "anchor": [
+     146.0,
+     201.5
+    ],
+    "hit": 4
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 412,
+    "frame_height": 364,
+    "frames": 18,
+    "fps": 12,
+    "anchor": [
+     206.0,
+     203.5
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 294,
+    "frame_height": 250,
+    "frames": 20,
+    "fps": 12,
+    "anchor": [
+     147.0,
+     193.5
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 292,
+    "frame_height": 248,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     146.0,
+     192.5
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 292,
+    "frame_height": 241,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     146.0,
+     183.5
+    ]
+   },
+   "idle@aim": {
+    "sheet": "sprites/idle_aim.webp",
+    "frame_width": 294,
+    "frame_height": 255,
+    "frames": 8,
+    "fps": 8,
+    "anchor": [
+     147.0,
+     182.5
+    ]
+   },
+   "idle@w": {
+    "sheet": "sprites/idle_w.webp",
+    "frame_width": 277,
+    "frame_height": 233,
+    "frames": 8,
+    "fps": 24,
+    "anchor": [
+     139.0,
+     182.5
+    ]
+   },
+   "idle@wend": {
+    "sheet": "sprites/idle_wend.webp",
+    "frame_width": 278,
+    "frame_height": 231,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     139.0,
+     180.5
+    ],
+    "loop_from": 3
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 294,
+    "frame_height": 243,
+    "frames": 16,
+    "fps": 8,
+    "anchor": [
+     147.0,
+     183.5
+    ]
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 306,
+    "frame_height": 262,
+    "frames": 16,
+    "fps": 20,
+    "anchor": [
+     153.0,
+     178.5
+    ],
+    "speed": 247
+   },
+   "run@w": {
+    "sheet": "sprites/run_w.webp",
+    "frame_width": 307,
+    "frame_height": 255,
+    "frames": 12,
+    "fps": 16,
+    "anchor": [
+     153.0,
+     177.5
+    ],
+    "speed": 197
+   },
+   "run@wend": {
+    "sheet": "sprites/run_wend.webp",
+    "frame_width": 306,
+    "frame_height": 245,
+    "frames": 15,
+    "fps": 16,
+    "anchor": [
+     153.0,
+     182.5
+    ],
+    "speed": 173,
+    "loop_from": 3
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 296,
+    "frame_height": 249,
+    "frames": 8,
+    "fps": 10,
+    "anchor": [
+     148.0,
+     167.5
+    ]
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 294,
+    "frame_height": 256,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     147.0,
+     199.5
+    ]
+   }
+  },
+  "top": 190
+ },
+ "build": [
+  "ludens_tempest",
+  "sorcerers_shoes",
+  "rabadons_deathcap",
+  "zhonyas_hourglass",
+  "void_staff",
+  "rylais_crystal_scepter"
+ ],
+ "rules": {
+  "role": "mage",
+  "class": "mage",
+  "track_cursor": true,
+  "burst_attack": {
+   "shots": 4,
+   "ad": 0.3,
+   "ap": 0.05,
+   "onhit": 0.25,
+   "time": 0.5,
+   "speed": 2600,
+   "width": 7,
+   "color": "#ffd36a"
+  },
+  "stat_conversions": [
+   {
+    "from": "ability_power",
+    "to": "max_hp",
+    "ratio": 1.3,
+    "final": true
+   },
+   {
+    "from": "ability_power",
+    "to": "armor",
+    "ratio": 0.06,
+    "final": true
+   },
+   {
+    "from": "ability_power",
+    "to": "magic_resist",
+    "ratio": 0.06,
+    "final": true
+   }
+  ],
+  "voice": {
+   "lines": {
+    "select": [
+     "voice/select_1.ogg"
+    ],
+    "ban": [
+     "voice/ban_1.ogg"
+    ],
+    "move": [
+     "voice/move_1.ogg",
+     "voice/move_2.ogg",
+     "voice/move_3.ogg"
+    ],
+    "attack": [
+     "voice/attack_1.ogg",
+     "voice/attack_2.ogg"
+    ],
+    "q": [
+     "voice/q_1.ogg",
+     "voice/q_2.ogg"
+    ],
+    "w": [
+     "voice/w_3.ogg",
+     "voice/w_4.ogg",
+     "voice/w_1.ogg",
+     "voice/w_2.ogg"
+    ],
+    "e": [
+     "voice/e_1.ogg",
+     "voice/e_2.ogg"
+    ],
+    "r": [
+     "voice/r_1.ogg",
+     "voice/r_2.ogg"
+    ],
+    "kill": [
+     "voice/kill_1.ogg",
+     "voice/kill_2.ogg"
+    ],
+    "death": [
+     "voice/death_1.ogg",
+     "voice/death_2.ogg"
+    ],
+    "recall": [
+     "voice/recall_1.ogg"
+    ],
+    "laugh": [
+     "voice/laugh_1.ogg",
+     "voice/laugh_2.ogg",
+     "voice/laugh_3.ogg"
+    ],
+    "cough": [
+     "voice/cough_1.ogg",
+     "voice/cough_2.ogg",
+     "voice/cough_3.ogg"
+    ]
+   },
+   "volume": -2,
+   "laugh_chance": 0.25
+  }
+ },
+ "stats": {
+  "max_hp": 660,
+  "hp_regen": 1.4,
+  "max_mana": 450,
+  "mana_regen": 1.6,
+  "attack_damage": 45,
+  "ability_power": 0,
+  "attack_speed": 0.5,
+  "attack_range": 400,
+  "armor": 34,
+  "magic_resist": 32,
+  "move_speed": 325
+ },
+ "per_level": {
+  "max_hp": 112,
+  "hp_regen": 0.12,
+  "max_mana": 30,
+  "mana_regen": 0.16,
+  "attack_damage": 2.8,
+  "ability_power": 0,
+  "bonus_attack_speed": 0.015,
+  "armor": 4.8,
+  "magic_resist": 1.5,
+  "move_speed": 0
+ },
+ "attack": {
+  "ranged": true,
+  "projectile_speed": 2600,
+  "projectile_color": "#ffd36a",
+  "windup_ratio": 0.15
+ },
+ "passive": {
+  "name": "Prodigy of the Wizard World",
+  "short_description": "Margulon's attacks are bursts of four bullets that scale with AD and AP, and he gains HP, armor and MR from AP.",
+  "description": "Margulon's basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 30% AD physical damage plus 5% AP magic damage and applies on-hit effects at 25% strength, so his attacks grow with both AD and AP. Bullets hit the first enemy in their way. More attack speed fires the burst faster.\nFor every 100 AP, Margulon gains 130 max HP, 6 armor and 6 MR.",
+  "icon": "icons/passive.png"
+ },
+ "abilities": {
+  "q": {
+   "name": "Fireball",
+   "short_description": "Margulon throws a grenade that stuns the first champion it hits, or lands, hops and explodes for {round([70, 110, 150, 190, 230][rank - 1] + [0.8, 0.85, 0.9, 0.95, 1.0][rank - 1] * ap + 0.3 * bonus_ad)} magic damage in a large area.",
+   "description": "After 0.4s, Margulon throws a grenade toward the cursor (850 to 1050 range, growing with level). It flies over minions and bounces off walls. If it touches an enemy champion in flight it explodes at once and stuns that champion for 0.75s. Otherwise it lands, hops once and explodes 0.35s later.\nThe explosion deals 70 / 110 / 150 / 190 / 230 (+80 / 85 / 90 / 95 / 100% AP) (+30% bonus AD) magic damage in a large area. It gives vision.",
+   "cost": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "cooldown": [
+    9,
+    8.5,
+    8,
+    7.5,
+    7
+   ],
+   "targeting": "point",
+   "range": "850 + 200 * (min(level, 18) - 1) / 17",
+   "approach": false,
+   "cast_time": 0.4,
+   "indicator": {
+    "shape": "custom",
+    "draw": "mg_q",
+    "radius": 300
+   },
+   "start_effects": [
+    {
+     "type": "margulon_vfx",
+     "fx": "q_pin",
+     "at": "self"
+    }
+   ],
+   "effects": [
+    {
+     "type": "bouncing_grenade",
+     "min_range": 200,
+     "radius": 300,
+     "sight": 350,
+     "sight_after": 2,
+     "on_explode": [
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 300,
+       "effects": [
+        {
+         "type": "damage",
+         "amount": "[70, 110, 150, 190, 230][rank - 1] + [0.8, 0.85, 0.9, 0.95, 1.0][rank - 1] * ap + 0.3 * bonus_ad",
+         "damage_type": "magic"
+        }
+       ]
+      }
+     ],
+     "hit_width": 35,
+     "stun": 0.75,
+     "fuse": 0.35
+    }
+   ],
+   "icon": "icons/q.png"
+  },
+  "w": {
+   "name": "Channeled Will",
+   "short_description": "Margulon locks onto an enemy and attacks it automatically from any range, faster and faster without limit, while he is slowed more and more.",
+   "description": "Margulon locks onto an enemy for 4 / 5 / 6 / 7 / unlimited seconds and attacks it automatically, ignoring his attack range. His attack speed keeps ramping up with no limit, and so does his own slow, starting at 15%.\nHe can still cast his other abilities and keeps shooting while he does. A stun pauses the shooting; a silence ends the lock. The lock breaks if the target gets more than 900 units away. Stopping it himself costs 1s in which he is slowed and cannot attack or cast.",
+   "cost": 60,
+   "cooldown": [
+    16,
+    15,
+    14,
+    13,
+    12
+   ],
+   "targeting": "unit",
+   "target_if": "t_champion or t_monster",
+   "range": 700,
+   "indicator": {
+    "shape": "custom",
+    "draw": "mg_w"
+   },
+   "effects": [
+    {
+     "type": "lock_on",
+     "duration": [
+      4,
+      5,
+      6,
+      7,
+      0
+     ],
+     "break_range": 900,
+     "as_start": 0.2,
+     "as_step": 0.15,
+     "slow_start": 0.15,
+     "slow_step": 0.05,
+     "end_time": 1.0,
+     "end_slow": 0.3
+    }
+   ],
+   "icon": "icons/w.png"
+  },
+  "e": {
+   "name": "Magic Missile",
+   "short_description": "Margulon plants a rocket launcher, then fires on release: a rocket dealing {round([180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad)} magic damage in an area that homes in on a locked enemy, or that he steers himself.",
+   "description": "Hold E: Margulon plants a rocket launcher (100 mana). Resting the cursor on an enemy for 0.45s locks it; the lock area grows with distance and reaches enemies up to 1450 units away. Release E to fire (40 more mana); a release before the launcher is ready fires as soon as it is.\nWith a lock, the rocket homes in on that enemy and explodes on it or on the first champion or epic monster in its way. Without a lock, it drifts out, ignites and he steers it with the cursor for up to 20s until it hits a champion or he presses E again.\nThe explosion deals 180 / 260 / 340 / 420 / 500 (+100% AP) (+50% bonus AD) magic damage in an area and reveals where the rocket flies. Moving or attacking while aiming puts the launcher away (5s cooldown). A stun keeps the aim; a silence cancels it.",
+   "cost": 100,
+   "cooldown": [
+    26,
+    24,
+    22,
+    20,
+    18
+   ],
+   "targeting": "self",
+   "indicator": {
+    "shape": "custom",
+    "draw": "mg_e",
+    "radius": 350
+   },
+   "effects": [
+    {
+     "type": "rocket",
+     "lock_time": 0.45,
+     "lock_range": 120,
+     "radius": 350,
+     "end_lag": 1.0,
+     "max_time": 20,
+     "max_aim": 8,
+     "sight": 500,
+     "on_explode": [
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 350,
+       "effects": [
+        {
+         "type": "damage",
+         "amount": "[180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad",
+         "damage_type": "magic"
+        }
+       ]
+      }
+     ],
+     "lock_range_max": 1450,
+     "homing": {
+      "speed": 300,
+      "accel": 1600,
+      "max_speed": 2200,
+      "max_time": 4
+     },
+     "steer": {
+      "speed": 500,
+      "accel": 1500,
+      "max_speed": 1300,
+      "turn": 80
+     },
+     "lock_range_grow": 0.1,
+     "arm_time": 0.6,
+     "fire_cost": 40,
+     "abort_cooldown": 5,
+     "launch": {
+      "speed": 700,
+      "drift": 0.35,
+      "min_speed": 60
+     },
+     "sight_ahead": 250
+    }
+   ],
+   "icon": "icons/e.png",
+   "press_cast": true
+  },
+  "r": {
+   "name": "Summon Familiar",
+   "short_description": "Margulon calls a helicopter over a huge area. It fires {[30, 45, 60][rank - 1]} shots that always hit, each dealing {round([20, 30, 40][rank - 1] + 0.08 * ap + 0.02 * bonus_ad)} magic damage.",
+   "description": "Margulon calls a helicopter over a huge area for up to 8 / 10 / 12s and gets vision of the whole area. It fires 30 / 45 / 60 shots that always hit, each dealing 20 / 30 / 40 (+8% AP) (+2% bonus AD) magic damage to the nearest enemy. It prefers champions and fires faster with AP (5 shots/s, +0.4 per 100 AP, up to 7).",
+   "cost": 100,
+   "cooldown": [
+    130,
+    110,
+    90
+   ],
+   "targeting": "point",
+   "range": [
+    1000,
+    7500,
+    99999
+   ],
+   "approach": false,
+   "cast_time": 0.5,
+   "indicator": {
+    "shape": "custom",
+    "draw": "mg_r",
+    "radius": 900
+   },
+   "effects": [
+    {
+     "type": "gunship",
+     "radius": 900,
+     "duration": [
+      8,
+      10,
+      12
+     ],
+     "shots": [
+      30,
+      45,
+      60
+     ],
+     "rate": "min(5 + 0.4 * ap / 100, 7)",
+     "champion_weight": 0.5,
+     "on_shot": [
+      {
+       "type": "damage",
+       "amount": "[20, 30, 40][rank - 1] + 0.08 * ap + 0.02 * bonus_ad",
+       "damage_type": "magic"
+      }
+     ]
+    }
+   ],
+   "icon": "icons/r.png"
+  }
+ }
+}

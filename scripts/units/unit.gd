@@ -1355,7 +1355,8 @@ func recompute_stats() -> void:
 			for k in s.add:
 				st[k] = float(st.get(k, 0.0)) + s.add[k]
 	for cv in stat_conversions:   # rules.stat_conversions: e.g. Null's lethality -> AD
-		st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
+		if not bool(cv.get("final", false)):
+			st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
 	for s in statuses:
 		if s.type == "buff":
 			for k in s.mult:
@@ -1376,6 +1377,9 @@ func recompute_stats() -> void:
 		pre_mult = {}
 	for k in mult:
 		st[k] = float(st.get(k, 0.0)) * mult[k]
+	for cv in stat_conversions:   # "final": true converts the stat after multipliers (Rabadon's AP counts)
+		if bool(cv.get("final", false)):
+			st[cv.to] = float(st.get(cv.to, 0.0)) + float(st.get(cv.from, 0.0)) * float(cv.ratio)
 	for k in size_from_stats:   # rules.size_from_stats: total stats (after items and buffs) add to the size
 		st.size = float(st.get("size", 1.0)) + float(st.get(k, 0.0)) * float(size_from_stats[k])
 	_finish_attack_speed(st)

@@ -1755,6 +1755,9 @@ func _draw_minimap_units(c: Control) -> void:
 	var hr: float = world.hover_range()
 	if me != null and hr > 0.0:
 		c.draw_arc(me.global_position * sc, hr * sc, 0, TAU, 48, Color(0.45, 0.82, 1.0, 0.85), 1.5, true)
+	for f in Kits.minimap_overlays():   # kit overlays (e.g. a persistent area) under the unit dots
+		if f is Callable and f.is_valid():
+			f.call(c, sc, world)
 	var champs := []
 	for u in world.units:
 		if u.dead and not u.is_structure:

@@ -555,7 +555,9 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 	# Indicator hint: radius of the first area/zone effect, if any. An "indicator" object overrides the
 	# guess (abilities made of kit effects): {"shape": "line" / "cone" / "circle" / "self" / "dash", "radius", ...}.
 	ab.indicator_radius = _find_radius(effects)
-	ab.indicator = a.indicator.duplicate(true) if a.get("indicator") is Dictionary else _indicator(effects)
+	ab.indicator = _indicator(effects)
+	if a.get("indicator") is Dictionary:   # an explicit preview, e.g. {"shape": "custom", "draw": "mg_q"} (Kits.add_indicator)
+		ab.indicator = a.indicator
 	# Cast out of range: targeted spells and ground-targeted areas walk into range first; skillshots
 	# and spells that move the caster (dashes, blinks) go off right away, clamped to their range.
 	ab.approach = bool(a.get("approach", ab.targeting in ["unit", "ally", "champion"] or (ab.targeting == "point" and not _moves_caster(effects))))
