@@ -1134,7 +1134,8 @@ func heal(amount: float, _source = null, show := true, convert := true) -> float
 	if Game.debug_log and hp - before >= 0.5:
 		print("[heal] t=%.2f %s +%.1f (raw %.1f)" % [world.time, display_name, hp - before, amount])
 	if show and hp - before >= 1.0 and (is_champion or self is Summon):
-		world.fx("heal", {"p": global_position, "a": hp - before, "v": net_id, "r": radius})
+		world.fx("heal", {"p": global_position, "a": hp - before, "v": net_id, "r": radius,
+			"s": _source.net_id if is_instance_valid(_source) and _source is Unit else 0})
 	return hp - before
 
 
@@ -2557,11 +2558,20 @@ func _draw_windup() -> void:
 	var progress := clampf(1.0 - windup_left / windup_duration, 0.0, 1.0)
 	var col := Color(1.0, 0.42, 0.20, 0.9) if anim == ANIM_CAST else Color(1.0, 0.81, 0.35, 0.9)
 	var r := (maxf(radius, Content.CHAMPION_ART_HEIGHT * 0.5 * stats.size) if is_champion else radius) + 9.0
-	if anim == ANIM_CAST:
+	# A character's rules "windup_style": {"color": "#8fe3c8", "thin": true} draws its cast ring in its own colour, as a thin
+	# progress ring without the filled disc (Wynn's 5 s E). The progress stays readable for everyone.
+	var dd = get("def")
+	var ws = dd.get("rules", {}).get("windup_style") if dd is Dictionary and dd.get("rules") is Dictionary else null
+	var thin := false
+	if ws is Dictionary and anim == ANIM_CAST:
+		col = Color.from_string(str(ws.get("color", "#ff6b33")), col)
+		col.a = 0.9
+		thin = bool(ws.get("thin", false))
+	if anim == ANIM_CAST and not thin:
 		draw_circle(Vector2.ZERO, r, Color(col, 0.22))
 		draw_arc(Vector2.ZERO, r + 8.0, 0.0, TAU, 40, Color(col, 0.75), 5.0, true)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col, 0.35), 3.0, true)
-	draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, col, 7.0 if anim == ANIM_CAST else 4.0, true)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col, 0.2 if thin else 0.35), 2.0 if thin else 3.0, true)
+	draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, col, 3.0 if thin else (7.0 if anim == ANIM_CAST else 4.0), true)
 	if anim == ANIM_CAST and windup_dir != Vector2.ZERO:
 		var tip := windup_marker
 		if tip.length() < r + 20.0:

@@ -8,6 +8,8 @@
     "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
     "bot_skip": ["e"],
     "track_cursor": true,
+    "merge_numbers": true,
+    "windup_style": {"color": "#bff5e2", "thin": true},
     "fx_events": {"fx": "wfx", "hits": true, "hitstop": {"aa": [0.02, 1.0], "q": [0.06, 4.0], "w": [0.0, 0.0], "r": [0.0, 0.0]}}
   },
   "stats": {

@@ -182,7 +182,9 @@ static func hit(w: World, d: Dictionary) -> void:
 	var important: bool = victim != null and (victim.is_champion or victim is Dummy)
 	if amt >= 1.0 and (important or mine or on_me):
 		var c := COL_HURT if on_me else (Color.WHITE if d.get("t") == "true" else (COL_PHYSICAL if d.get("t") == "physical" else COL_MAGIC))
-		number(w, pos + Vector2(randf_range(-16, 16), -rad - 46), str(int(round(amt))), c, amt, style == "dot", bool(d.get("crit", false)))
+		var mk := _merge_key(w, d, "d")
+		if mk == "" or not _merge(mk, amt, ""):
+			number(w, pos + Vector2(randf_range(-16, 16), -rad - 46), str(int(round(amt))), c, amt, style == "dot", bool(d.get("crit", false)), mk)
 	if on_me and style != "dot":
 		w.shake(clampf(amt / 30.0, 2.0, 9.0))
 		w.hud.hurt(amt / maxf(lc.stats.max_hp, 1.0))
@@ -229,9 +231,30 @@ static func contact_point(victim, src, ang: float, fallback: Vector2) -> Vector2
 	return mid - dir * victim.radius * 0.35
 
 
+static var _merged := {}   # merge key -> [Fx, total, first msec]: numbers merged for "merge_numbers" sources
 static var _recent_nums: Array = []   # [pos, msec] of the last damage numbers, so quick repeats don't overlap
 
-static func number(w: World, pos: Vector2, text: String, col: Color, amt: float, small := false, crit := false) -> void:
+## A source whose character rules have "merge_numbers": true (Wynn's W ticks) shows one growing number per
+## victim and kind for up to a second instead of a new number on every tick.
+static func _merge_key(w: World, d: Dictionary, kind: String) -> String:
+	var src = w.entities.get(int(d.get("s", 0)))
+	if not (src is Champion) or not bool(src.def.get("rules", {}).get("merge_numbers", false)):
+		return ""
+	return "%s:%d:%d" % [kind, int(d.get("s", 0)), int(d.get("v", 0))]
+
+
+static func _merge(key: String, amt: float, prefix: String) -> bool:
+	var m = _merged.get(key)
+	if not (m is Array) or not is_instance_valid(m[0]) or Time.get_ticks_msec() - int(m[2]) > 1000:
+		return false
+	m[1] = float(m[1]) + amt
+	var f: Fx = m[0]
+	f.d.text = prefix + str(int(round(float(m[1]))))
+	f.t = minf(f.t, 0.12)
+	return true
+
+
+static func number(w: World, pos: Vector2, text: String, col: Color, amt: float, small := false, crit := false, merge_key := "") -> void:
 	# A number spawned within 0.3 s near another one (double hits) is stacked above it instead of on top.
 	var now := Time.get_ticks_msec()
 	var near := 0
@@ -251,6 +274,8 @@ static func number(w: World, pos: Vector2, text: String, col: Color, amt: float,
 	f.setup("num", {"pos": pos, "text": text + ("!" if crit else ""), "color": col, "size": size, "big": crit or (amt >= 150.0 and not small),
 		"drift": randf_range(-30, 30), "dur": 0.7 if small else 0.95})
 	w.fx_layer.add_child(f)
+	if merge_key != "":
+		_merged[merge_key] = [f, amt, Time.get_ticks_msec()]
 
 
 static func heal(w: World, d: Dictionary) -> void:
@@ -259,7 +284,9 @@ static func heal(w: World, d: Dictionary) -> void:
 	var rad: float = d.get("r", 24.0)
 	Vfx.flash(w.fx_layer, pos, Color(0.35, 1.0, 0.45, 0.55), rad * 1.8, 0.4)
 	Vfx.particles(w.fx_layer, pos, Color(0.55, 1.0, 0.55), 10, 90.0, 0.8, 3.0, Vector2(0, -140), Vector2.UP, 70.0, true)
-	number(w, pos + Vector2(randf_range(-12, 12), -rad - 34), "+%d" % int(d.get("a", 0)), COL_HEAL, float(d.get("a", 0)))
+	var mk := _merge_key(w, d, "h")
+	if mk == "" or not _merge(mk, float(d.get("a", 0)), "+"):
+		number(w, pos + Vector2(randf_range(-12, 12), -rad - 34), "+%d" % int(d.get("a", 0)), COL_HEAL, float(d.get("a", 0)), false, false, mk)
 
 
 static func death(w: World, d: Dictionary) -> void:
