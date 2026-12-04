@@ -47,7 +47,7 @@ const SQ := 0.62               # ground-plane squash for the camera tilt (same a
 const AXE_Z := 62.0            # flying axe height above its ground spot
 const E_SPEED := 1500.0        # character.json E projectile speed (used only when no projectile is bound)
 const R_RADIUS := 400.0
-const R_TURN := 0.5            # seconds per R turn = one damage tick (reviewer R0 P0-2)
+const R_TURN := 0.3            # seconds per R turn = the spin clip (12 frames at 40 fps on G's main, FX_EVENTS v2)
 const R_A0 := 0.0              # spin clip frame 0: axe due screen-right (anim thread, 2026-12-04)
 const R_DIR := -1.0            # +30 deg per frame counter-clockwise seen from above (screen-up first)
 const SHAKE := 1.0             # global multiplier for the cosmetic camera shakes below (feel thread tunes it)
@@ -538,9 +538,10 @@ class GLayer extends Node2D:
 		match k:
 			"hit": _hit(u, d)
 			"knockup": _knockup(GFx.unit(d.get("u", d.get("t", -1))))
+			"q_cast": _q_cast(u, d)
 			"q_dash":
 				if u != null:
-					_q_dash(u, {"from": u.global_position, "to": d.get("p", u.global_position)})
+					_q_dash(u, {"from": u.global_position, "to": d.get("p", u.global_position), "emp": bool(d.get("emp", false))})
 			"w_cast": _w_on(u, d)
 			"w_end": _w_off(u, d)
 			"e_wind": _e_wind(u, d)
@@ -671,12 +672,24 @@ class GLayer extends Node2D:
 			return
 		var from: Vector2 = d.get("from", u.global_position)
 		var to: Vector2 = d.get("to", from)
-		for k in 3:
-			var g := _ghost(u, from.lerp(to, k / 3.0), 0.32, k * 0.045)
-			if not g.is_empty():
-				spawn(g)
-		spawn({"p": from, "to": to, "life": 0.38, "kind": "leap", "s0": 110.0, "layer": 2})
-		dust(from, from - to, 4, 60.0, 200.0, 0.6)
+		var emp := bool(d.get("emp", false)) or (u is Champion and (u as Champion).slot_marks.has("q"))
+		var L := from.distance_to(to)
+		if L > 120.0:   # every Q dashes now (min 45): ghosts only when it's a real leap
+			for k in (3 if emp else 2):
+				var g := _ghost(u, from.lerp(to, k / 3.0), 0.28, k * 0.045)
+				if not g.is_empty():
+					spawn(g)
+		spawn({"p": from, "to": to, "life": 0.34, "kind": "leap", "s0": clampf(L * 0.3, 20.0, 110.0), "gold": emp, "layer": 2})
+		dust(from, from - to, 3 if L > 120.0 else 2, 60.0, 200.0, 0.6)
+
+	## Q wind-up (0.2 s): a glint runs up the raised axe so the chop has a readable tell. Parts: 2.
+	func _q_cast(u: Unit, d: Dictionary) -> void:
+		if u == null:
+			return
+		var emp := bool(d.get("emp", false))
+		spawn({"fu": u.net_id, "off": GFx.socket(u, "axe_head"), "p": u.global_position, "life": maxf(float(d.get("dur", 0.2)), 0.12),
+			"tex": GFx.tex("flare"), "s0": 20.0, "s1": 70.0, "rot": 0.4, "c0": Color(CORE, 0.3), "c1": Color(GOLD if emp else CORE, 0.95), "layer": 2})
+		dust(u.global_position, Vector2.ZERO, 2, 44.0, 70.0, 0.45)
 
 	func _ghost(u: Unit, at: Vector2, life: float, delay := 0.0) -> Dictionary:
 		var spr: AnimatedSprite2D = u.sprite
@@ -1340,7 +1353,7 @@ class GCanvas extends Node2D:
 					var s := lerpf(tail, head, i / 20.0)
 					pts.append(a.lerp(b, s) + Vector2(0, -60.0 - sin(s * PI) * h))
 				var al := 1.0 - f * 0.6
-				draw_polyline(pts, Color(GOLD, 0.9 * al), 7.0, true)
+				draw_polyline(pts, Color(GOLD if bool(q.get("gold", false)) else RIM, 0.9 * al), 7.0, true)
 				draw_polyline(pts, Color(CORE, al), 2.5, true)
 				return
 			"whoosh":
