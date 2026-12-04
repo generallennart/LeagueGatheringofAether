@@ -24,6 +24,7 @@
   "attack": {"ranged": true, "projectile_speed": 1600, "projectile_color": "#b8f5e0", "projectile_size": 6, "look": "wynn_mote"},
   "passive": {
     "name": "Vision",
+    "icon": "icons/passive.png",
     "short_description": "Wynn moves {100 * (0.10 + 0.20 * (min(level, 18.0) - 1.0) / 17.0)}% faster toward nearby allied champions, and much faster when they are low on health.",
     "description": "Wynn moves 10 - 30% (by level) faster toward allied champions within 2000 range. The bonus grows the lower the ally's health is, up to 50 - 100% (by level) at 33% health or below.\nAll of her abilities deal 60% damage to minions and monsters.",
     "triggers": []
@@ -31,6 +32,7 @@
   "abilities": {
     "q": {
       "name": "Flow",
+      "icon": "icons/q.png",
       "short_description": "Wynn picks a point and a direction. A moment later a projectile shoots along that line. It carries enemies with it, deals {[70, 105, 140, 175, 210][rank - 1] + 0.4 * ap} magic damage and then stuns them.",
       "description": "Wynn picks a point and a direction. After 0.5s a wide projectile shoots 800 units along that line. Enemies hit are carried 300 units along with it, take 70 / 105 / 140 / 175 / 210 (+40% AP) magic damage and are then stunned for 0.75s.",
       "cost": [70, 75, 80, 85, 90], "cooldown": [14, 13, 12, 11, 10],
@@ -52,6 +54,7 @@
     },
     "w": {
       "name": "Calm",
+      "icon": "icons/w.png",
       "short_description": "Wynn channels as long as she wants, at a high mana cost. She and nearby allies are healed for {[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap}, shielded for {[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap} and move faster. Nearby enemies take {[8, 12, 16, 20, 24][rank - 1] + 0.05 * ap} magic damage and are slowed.",
       "description": "Wynn channels for as long as she likes and cannot move. Crowd control interrupts it. Every 0.5s, she and allied champions within 500 range are healed for 6 / 9 / 12 / 15 / 18 (+4% AP) and gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) for 1s. They also gain 10 / 12.5 / 15 / 17.5 / 20% move speed inside the area.\nEnemies inside take 8 / 12 / 16 / 20 / 24 (+5% AP) magic damage every 0.5s and are slowed by 10 / 12.5 / 15 / 17.5 / 20%.\nCosts 20 / 25 / 30 / 35 / 40 mana every 0.5s (the first time on cast). The cooldown starts when she stops. Press W again or give any order to stop.",
       "cost": [20, 25, 30, 35, 40], "cooldown": 3,
@@ -77,13 +80,14 @@
          ]}
       ],
       "recast": {
-        "name": "Stop Calm", "short_description": "Stop channeling.", "description": "Stop channeling. The 3s cooldown starts now.",
+        "name": "Stop Calm", "icon": "icons/w.png", "short_description": "Stop channeling.", "description": "Stop channeling. The 3s cooldown starts now.",
         "status": "wynn_calm", "targeting": "self", "cooldown": 0.25,
         "effects": [{"type": "remove", "target": "self", "id": "wynn_calm"}]
       }
     },
     "e": {
       "name": "Omnipresence",
+      "icon": "icons/e.png",
       "short_description": "After 5 seconds, Wynn teleports anywhere on the map. She sees the target area while she waits, and nothing can interrupt her.",
       "description": "After a 5s cast animation, Wynn teleports to the chosen spot anywhere on the map. During the animation she sees the area around that spot. Nothing can interrupt it.",
       "cost": 100, "cooldown": [130, 109, 88, 66, 45],
@@ -105,6 +109,7 @@
     },
     "r": {
       "name": "Pacify",
+      "icon": "icons/r.png",
       "short_description": "Wynn suppresses an enemy champion for up to 2.5 seconds, dealing {[100, 175, 250][rank - 1] + 0.4 * ap} magic damage, and slowly drags it toward her cursor. Doing anything else ends it early.",
       "description": "Wynn suppresses an enemy champion for up to 2.5s and deals 100 / 175 / 250 (+40% AP) magic damage over that time. Meanwhile she slowly drags the enemy toward her cursor, but not through walls. Doing anything else, moving included, ends it early.",
       "cost": 100, "cooldown": [120, 100, 80],
