@@ -189,13 +189,13 @@
    },
    "run": {
     "sheet": "sprites/run.webp",
-    "frame_width": 306,
-    "frame_height": 262,
+    "frame_width": 292,
+    "frame_height": 280,
     "frames": 16,
     "fps": 20,
     "anchor": [
-     153.0,
-     178.5
+     146.0,
+     183.5
     ],
     "speed": 247
    },
