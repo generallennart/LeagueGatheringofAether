@@ -279,7 +279,9 @@ static func _bullet_hit(ch: Champion, info: Dictionary, u: Unit, i: int) -> bool
 		u.take_damage(phys, ch, "physical", hit)
 		var mag := _n(cfg, "ap", 0.05) * ap
 		if mag > 0.0 and not u.dead and not u.is_ward:
-			u.take_damage(mag, ch, "magic", {"col": Color(0.7, 0.45, 1.0), "onhit": true, "dir": hit.dir})
+			# Part of the same bullet: tagged "proc" so runes count each bullet once (four bullets = four on-hits,
+			# e.g. Press the Attack stacks from one burst), not twice.
+			u.take_damage(mag, ch, "magic", {"col": Color(0.7, 0.45, 1.0), "proc": true, "dir": hit.dir})
 	# On-hit effects at `onhit` strength (damage, heals and shields scaled; "every N" counters count each bullet,
 	# so four bullets at 25% equal one full set over time).
 	var scale := _n(cfg, "onhit", 0.25)

@@ -2738,12 +2738,9 @@ func _swing_ready() -> bool:
 ## WASD steering: an attack command interrupts it for one attack, then you keep walking. With the
 ## Action controls the attack button decides: held = keep attacking, tapped = one attack.
 func perform_attack(t: Unit, elapsed_windup: float) -> void:
-	world.brush_reveal(self, t)
-	# A character kit can fire the attack itself ("perform_attack" hook returns true), e.g. Margulon's bursts of
-	# four bullets. Windup, recovery and attack speed stay the engine's.
-	if hooks.has("perform_attack") and bool(hooks.perform_attack.call(self, t, elapsed_windup)):
-		pass
-	elif char_id == "zeri":
+	# (A kit fires its own attack through Unit's "attack_delivery" hook, e.g. Margulon's bursts of four bullets.)
+	if char_id == "zeri":
+		world.combat_reveal(self, t, true)
 		ZeriKit.zap(self, t)
 	else:
 		super.perform_attack(t, elapsed_windup)
