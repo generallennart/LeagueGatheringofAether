@@ -571,8 +571,8 @@ func cast(slot: String, aim: Vector2, tid: int, approach := false, aim2 := Vecto
 	if bool(ab.get("while_cc", false)) and _can_act_through_cc():
 		pass
 	elif not can_cast(over_attacks, during_dash, while_guarding):
-		if can_cast(true, during_dash, while_guarding):
-			_buffer_cast(ab, slot, aim, tid, free, approach, aim2)   # only a basic attack was in the way
+		if can_cast(true, during_dash, while_guarding) or _in_own_dash():
+			_buffer_cast(ab, slot, aim, tid, free, approach, aim2)   # only a basic attack (or our own dash) was in the way
 		return false
 	if disabled_slots.has(slot):
 		return false
@@ -1057,8 +1057,20 @@ func _buffer_cast(ab: Dictionary, slot: String, aim: Vector2, tid: int, free: bo
 		wait = maxf(wait, recovery_lock)
 		if attack_committed():
 			wait = maxf(wait, windup_left)
+	# A press during the champion's own dash is kept until the dash ends (+ the buffer), so dash -> ability combos
+	# never drop the second key.
+	var extra := 0.0
+	if _in_own_dash():
+		extra = float(forced.time)
 	if b > 0.0 and wait <= b:
-		_buffered = {"slot": slot, "aim": aim, "aim2": aim2, "tid": tid, "approach": approach, "until": world.time + b}
+		_buffered = {"slot": slot, "aim": aim, "aim2": aim2, "tid": tid, "approach": approach, "until": world.time + extra + b}
+
+
+func _in_own_dash() -> bool:
+	if forced == null or not bool(forced.get("dash", false)):
+		return false
+	var fc = forced.get("ctx", {})
+	return fc is Dictionary and fc.get("caster") == self
 
 
 ## "while_cc" abilities can be used through stuns, roots, pins, silences, taunts and sleep, but not while

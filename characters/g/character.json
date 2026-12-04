@@ -68,7 +68,8 @@
         "frame_width": 318,
         "frame_height": 320,
         "frames": 15,
-        "fps": 26
+        "fps": 26,
+        "hit": 5
       },
       "cast_q_emp": {
         "sheet": "sprites/cast_q_emp.webp",
@@ -444,7 +445,7 @@
     "w": {
       "name": "Mistakes",
       "short_description": "G. shields himself for {[50, 75, 100, 125, 150][rank - 1] + 0.05 * bonus_hp + 2.0 * ap + (counter('g_stacks') if counter('emp_w') > 0 else 0.0)} and dashes a short distance, dealing {1.1 * ad} (AD) physical damage around him. He then gains {100.0 * ([0.2, 0.3, 0.4, 0.5, 0.6][rank - 1] + 0.05 * ap / 100.0 + (0.002 * counter('g_stacks') if counter('emp_w') > 0 else 0.0))}% move speed and {100.0 * ([0.4, 0.5, 0.6, 0.7, 0.8][rank - 1] + 0.2 * ap / 100.0 + (0.006 if counter('emp_w') > 0 else 0.003) * counter('g_stacks'))}% attack speed for his next 5 attacks.\nEmpowered: the attack speed has no attack limit, and the buffs grow with his stacks.",
-      "description": "1. Shield: G. instantly gains a shield of 50/75/100/125/150 (+5% bonus HP, +200% AP).\n2. Dash: up to 450 units in the target direction at 150% of his move speed, spinning his axe; it can't cross walls. Enemies within 200 of him during the dash take 110% AD physical damage once.\n3. Buff: when the dash ends, +20/30/40/50/60% move speed (+5% per 100 AP) and +40/50/60/70/80% attack speed (+20% per 100 AP, +0.3% per stack).\nThe shield and move speed last 4/4.5/5/5.5/6s. The attack speed ends after 5 attacks or 10s.\nEmpowered: cooldown 20/18/16/14/12s, move speed also +0.2% per stack, attack speed +0.6% per stack and no attack limit (full 10s), shield also +1 per stack.",
+      "description": "1. Shield: G. instantly gains a shield of 50/75/100/125/150 (+5% bonus HP, +200% AP).\n2. Dash: toward the cursor, 150 to 450 units, at 150% of his move speed + 600, spinning his axe; it can't cross walls. Enemies within 200 of him during the dash take 110% AD physical damage once.\n3. Buff: when the dash ends, +20/30/40/50/60% move speed (+5% per 100 AP) and +40/50/60/70/80% attack speed (+20% per 100 AP, +0.3% per stack).\nThe shield and move speed last 4/4.5/5/5.5/6s. The attack speed ends after 5 attacks or 10s.\nEmpowered: cooldown 20/18/16/14/12s, move speed also +0.2% per stack, attack speed +0.6% per stack and no attack limit (full 10s), shield also +1 per stack.",
       "cost": [
         50,
         45,
@@ -481,9 +482,9 @@
         },
         {
           "type": "dash",
-          "to": "direction",
+          "to": "aim",
           "distance": 450,
-          "speed": "1.5 * ms",
+          "speed": "1.5 * ms + 600",
           "hit_radius": 200,
           "on_hit": [
             {
@@ -527,7 +528,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "min_distance": 150
         }
       ]
     },
@@ -622,17 +624,6 @@
                   "clip": "e_pull"
                 },
                 {
-                  "type": "damage",
-                  "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0)",
-                  "damage_type": "magic",
-                  "vfx": "slash2_c2+sparks+embers",
-                  "color": "#ff8a3a"
-                },
-                {
-                  "type": "fire_event",
-                  "event": "attack"
-                },
-                {
                   "type": "fire_event",
                   "event": "attack"
                 },
@@ -640,6 +631,23 @@
                   "type": "pull",
                   "distance": 200,
                   "duration": 0.25
+                },
+                {
+                  "type": "delay",
+                  "time": 0.07,
+                  "effects": [
+                    {
+                      "type": "damage",
+                      "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.6 * ad + 0.04 * bonus_hp + (0.8 if counter('emp_e') > 0 else 0.4) * ap + (2.0 * counter('g_stacks') if counter('emp_e') > 0 else 0.0)",
+                      "damage_type": "magic",
+                      "vfx": "slash2_c2+sparks+embers",
+                      "color": "#ff8a3a"
+                    },
+                    {
+                      "type": "fire_event",
+                      "event": "attack"
+                    }
+                  ]
                 }
               ]
             },
@@ -698,7 +706,11 @@
           ],
           "look": "g_axe"
         }
-      ]
+      ],
+      "indicator": {
+        "shape": "line",
+        "width": 120
+      }
     },
     "r": {
       "name": "The End of the Rope",

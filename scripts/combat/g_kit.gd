@@ -41,7 +41,9 @@ static func register() -> void:
 	Kits.add_effect("unstoppable", func(e: Dictionary, ctx: Dictionary) -> void: unstoppable_effect(e, ctx))
 	Kits.add_effect("kit_fx", func(e: Dictionary, ctx: Dictionary) -> void: kit_fx_effect(e, ctx))
 	Kits.add_fx("kit_slots", func(w: World, d: Dictionary) -> void: apply_slots_fx(w, d))
-	Kits.add_fx("gfx", func(w: World, d: Dictionary) -> void: GFx.play(w, d))
+	Kits.add_fx("gfx", func(w: World, d: Dictionary) -> void:
+		feel(w, d)
+		GFx.play(w, d))
 	GFx.register_looks()
 
 
@@ -152,6 +154,7 @@ static func on_kill(ch: Champion, victim) -> void:
 	if fxk != "" and Game.world != null:
 		Game.world.fx(fxk, {"k": "stack", "c": ch.net_id, "p": v.global_position, "n": add,
 			"total": float(ch.counters[id]), "always": true})
+		Game.world.fx("hitstop", {"v": [v.net_id], "d": 0.025, "p": v.global_position})
 
 
 ## The "item_stats" hook: flat stats per stack.
@@ -383,7 +386,12 @@ static func on_dealt(ch: Champion, victim: Unit, dealt: float, _dtype: String, h
 	w.fx(_fx_kind(ch), {"k": "hit", "s": src, "c": ch.net_id, "u": victim.net_id, "p": victim.global_position,
 		"a": ang, "crit": bool(hit.get("crit", false)), "big": big, "champ": champ, "dmg": dealt,
 		"emp": src in ["q", "w", "e", "r"] and ch.slot_marks.has(src), "always": true})
-	if dealt <= 0.0 or not big:
+	if dealt <= 0.0:
+		return
+	if not big:
+		# Small targets: only the victim twitches (farming is his passive, it should still have weight).
+		if src in ["q", "e"]:
+			w.fx("hitstop", {"v": [victim.net_id], "d": 0.015, "p": victim.global_position})
 		return
 	var stop := {"aa": 0.045, "q": 0.08, "w": 0.04, "e": 0.07, "r": 0.03}
 	var punch := {"aa": 3.0, "q": 6.0, "w": 2.5, "e": 5.0, "r": 1.5}
@@ -393,3 +401,22 @@ static func on_dealt(ch: Champion, victim: Unit, dealt: float, _dtype: String, h
 	if d > 0.0:
 		w.fx("hitstop", {"v": [ch.net_id, victim.net_id], "d": d, "p": victim.global_position, "s": ch.net_id,
 			"pu": float(punch.get(src, 2.0)), "a": ang})
+
+
+## Host and clients, before GFx: cosmetic body motion that belongs to the kit, not to the effects layer.
+## q_cast: the sprite leans in toward a target that is out of axe reach (Q range is 310, the axe ~125), so the
+## chop visibly connects. e_miss: the rope jerks him a step toward the stuck axe.
+static func feel(w: World, d: Dictionary) -> void:
+	var c = w.entities.get(int(d.get("c", 0)))
+	if not (c is Unit) or c.dead:
+		return
+	var k := str(d.get("k", ""))
+	if k == "q_cast":
+		var to: Vector2 = Vector2(d.get("p", c.global_position)) - c.global_position
+		var reach: float = clampf(to.length() - 150.0, 0.0, 170.0)
+		if reach > 4.0:
+			c.lunge(to.normalized() * reach, 0.06, 0.06, 0.12, 0.18)
+	elif k == "e_miss":
+		var to2: Vector2 = Vector2(d.get("p", c.global_position)) - c.global_position
+		if to2.length() > 1.0:
+			c.lunge(to2.normalized() * 25.0, 0.05, 0.05, 0.15, 0.2)
