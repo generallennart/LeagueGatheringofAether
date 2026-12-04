@@ -828,18 +828,24 @@ class MgLayer extends Node2D:
 					ro.fx_state["lit"] = true
 					idir = Vector2.from_angle(ro.ang)
 					ip = ro.global_position + OrdLook.rocket_up(ro) - idir * 40.0
-				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 0.95), 90.0, 0.16)
-				spawn({"p": ip, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
-					"s0": 170.0, "s1": 130.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
+				# the motor lights: a hard white pop, a flame lash backwards, a ring of thrust smoke and a kick
+				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 1.0), 140.0, 0.18)
+				spawn({"p": ip, "life": 0.18, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+					"s0": 240.0, "s1": 180.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
 					"pivot_x": 30.0 / 128.0, "layer": 2})
-				spawn({"p": ip, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 130.0, "squash": 0.5,
-					"rot": idir.angle(), "c0": Color(VIOLET_HOT, 0.9), "c1": Color(VIOLET, 0.0), "layer": 2})
-				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
-					"life": 1.0, "explo": 1.0, "dir": -idir, "spread": 40.0, "v": [150.0, 350.0], "damp": [300.0, 500.0],
-					"scale": [0.35, 0.7], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0, "anim_offset": true,
-					"cols": [Color(0.85, 0.83, 0.8, 0.0), Color(0.85, 0.83, 0.8, 0.6), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.1, 1.0]})
-				stars(ip, 3, 200.0, 0.5, 10.0)
-				world.shake_at(ip, 3.0)
+				spawn({"p": ip, "life": 0.2, "tex": MargulonFx.tex("flare"), "s0": 150.0, "s1": 30.0, "rot": PI / 4.0,
+					"c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+				spawn({"p": ip, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 170.0, "squash": 0.5,
+					"rot": idir.angle(), "c0": Color(1.0, 0.95, 0.85, 0.9), "c1": Color(0.9, 0.85, 0.8, 0.0), "layer": 2})
+				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 8,
+					"life": 0.35, "explo": 1.0, "dir": -idir, "spread": 20.0, "v": [300.0, 600.0], "damp": [800.0, 1100.0],
+					"scale": [0.3, 0.55], "curve": [[0.0, 0.6], [1.0, 1.2]], "angle": true, "anim": 1.0, "z": 2})
+				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 16,
+					"life": 1.6, "explo": 1.0, "dir": -idir, "spread": 70.0, "v": [150.0, 420.0], "damp": [300.0, 500.0],
+					"grav": Vector2(0, -18), "scale": [0.45, 0.9], "curve": [[0.0, 0.4], [0.3, 1.0], [1.0, 1.8]], "angle": true,
+					"anim": 0.0, "anim_offset": true,
+					"cols": [Color(1.0, 0.85, 0.6, 0.0), Color(0.88, 0.86, 0.82, 0.75), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.07, 1.0]})
+				world.shake_at(ip, 6.0)
 			"q_boom":
 				_clear_marks()
 				MargulonFx.explosion(world, p, float(d.get("r", 300.0)), false)
@@ -1082,27 +1088,61 @@ class MgLayer extends Node2D:
 			if ro != null:   # the rocket's drawing starts at the tube and settles to its flight height while it coasts
 				ro.fx_state["off0"] = from - (ro.global_position + Vector2(0, -OrdLook.ROCKET_Z))
 		var top := world.fx_layer
-		# launch flash + a violet rune ring popping off the tube mouth
-		Vfx.flash(top, from, Color(WHITE_HOT, 0.95), 70.0, 0.14)
-		spawn({"p": from, "life": 0.12, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
-			"s0": 150.0, "s1": 120.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": dir.angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
-		confetti(from + dir * 20.0, 10, 260.0, 0.3)
-		# back-blast: a cone of fire and a big cloud of smoke out of the rear of the tube
-		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 6,
-			"life": 0.45, "explo": 1.0, "dir": -dir, "spread": 22.0, "v": [300.0, 600.0], "damp": [700.0, 1000.0],
-			"scale": [0.35, 0.6], "curve": [[0.0, 0.5], [1.0, 1.2]], "angle": true, "anim": 1.0, "z": 2})
-		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 12,
-			"life": 1.5, "explo": 0.9, "dir": -dir, "spread": 30.0, "v": [200.0, 520.0], "damp": [300.0, 500.0],
-			"grav": Vector2(0, -25), "scale": [0.5, 1.0], "curve": [[0.0, 0.4], [0.4, 1.0], [1.0, 1.6]], "angle": true,
-			"spin": 30.0, "anim": 0.0, "anim_offset": true,
-			"cols": [Color(0.85, 0.83, 0.8, 0.0), Color(0.85, 0.83, 0.8, 0.75), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.08, 1.0]})
+		var side := dir.orthogonal()
+		# MUZZLE BLAST: a white-hot flash, a fat cone of fire out of the tube mouth, a pressure ring and sparks
+		Vfx.flash(top, from, Color(WHITE_HOT, 1.0), 120.0, 0.16)
+		spawn({"p": from, "life": 0.14, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+			"s0": 260.0, "s1": 200.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": dir.angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		for k in [-1.0, 1.0]:   # two side jets off the muzzle brake
+			spawn({"p": from, "life": 0.1, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+				"s0": 110.0, "s1": 80.0, "c0": Color(1.0, 0.85, 0.55, 1.0), "c1": Color(1.0, 0.5, 0.2, 0.0),
+				"rot": (dir * 0.5 + side * k).angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		spawn({"p": from, "life": 0.22, "tex": MargulonFx.tex("ring"), "s0": 30.0, "s1": 170.0, "squash": 0.45,
+			"rot": dir.angle(), "c0": Color(1.0, 0.97, 0.9, 0.85), "c1": Color(1.0, 0.9, 0.7, 0.0), "layer": 2})
+		MargulonFx.burst(top, from, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 8,
+			"life": 0.3, "explo": 1.0, "dir": dir, "spread": 14.0, "v": [380.0, 700.0], "damp": [900.0, 1300.0],
+			"scale": [0.3, 0.5], "curve": [[0.0, 0.6], [1.0, 1.1]], "angle": true, "anim": 1.0, "z": 2})
+		MargulonFx.burst(top, from, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
+			"life": 1.1, "explo": 1.0, "dir": dir, "spread": 35.0, "v": [120.0, 300.0], "damp": [300.0, 500.0],
+			"grav": Vector2(0, -20), "scale": [0.35, 0.6], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0,
+			"anim_offset": true, "cols": [Color(0.9, 0.88, 0.84, 0.0), Color(0.9, 0.88, 0.84, 0.6), Color(0.75, 0.75, 0.75, 0.0)],
+			"offs": [0.0, 0.08, 1.0]})
+		for j in 10:
+			spawn({"p": from, "v": (dir + side * randf_range(-0.45, 0.45)).normalized() * randf_range(380.0, 760.0),
+				"drag": 3.0, "acc": Vector2(0, 300), "life": randf_range(0.2, 0.38), "tex": MargulonFx.tex("streak"),
+				"s0": 16.0, "s1": 4.0, "stretch": 0.07, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+		# BACK-BLAST: a long jet of fire out of the rear, a huge rolling cloud of smoke and grit kicked up off the
+		# ground behind him. This is the part that sells "rocket launcher".
+		Vfx.flash(top, back, Color(1.0, 0.7, 0.35, 0.9), 150.0, 0.2)
+		spawn({"p": back, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+			"s0": 300.0, "s1": 240.0, "c0": Color(1.0, 0.92, 0.75, 1.0), "c1": Color(1.0, 0.5, 0.2, 0.0),
+			"rot": (-dir).angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 14,
+			"life": 0.55, "explo": 1.0, "dir": -dir, "spread": 18.0, "v": [450.0, 950.0], "damp": [900.0, 1300.0],
+			"scale": [0.45, 0.8], "curve": [[0.0, 0.5], [0.5, 1.1], [1.0, 1.4]], "angle": true, "anim": 1.0, "z": 2})
+		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 26,
+			"life": 2.6, "explo": 0.95, "dir": -dir, "spread": 28.0, "v": [250.0, 820.0], "damp": [280.0, 480.0],
+			"grav": Vector2(0, -22), "scale": [0.7, 1.3], "curve": [[0.0, 0.35], [0.25, 1.0], [1.0, 2.0]], "angle": true,
+			"spin": 25.0, "anim": 0.0, "anim_offset": true,
+			"cols": [Color(1.0, 0.8, 0.55, 0.0), Color(0.86, 0.84, 0.8, 0.85), Color(0.62, 0.61, 0.6, 0.55), Color(0.55, 0.55, 0.55, 0.0)],
+			"offs": [0.0, 0.05, 0.45, 1.0]})
+		for j in 14:   # hot grit and burning bits flung out of the back
+			spawn({"p": back, "v": (-dir + side * randf_range(-0.35, 0.35)).normalized() * randf_range(300.0, 820.0),
+				"drag": 2.4, "acc": Vector2(0, 420), "life": randf_range(0.3, 0.7), "tex": MargulonFx.tex("streak"),
+				"s0": 13.0, "s1": 3.0, "stretch": 0.06, "c0": Color(1.0, 0.85, 0.5, 1.0), "c1": Color(0.9, 0.3, 0.1, 0.0), "layer": 2})
 		if u != null:
 			_launcher_smoke(u)
-			# the kick: a ground shock ring at his feet and a recoil dust puff behind him
-			spawn({"p": u.global_position, "life": 0.35, "tex": MargulonFx.tex("ring"), "s0": 40.0, "s1": 260.0,
-				"c0": Color(1.0, 0.85, 0.6, 0.8), "c1": Color(1.0, 0.6, 0.3, 0.0), "squash": 0.62, "layer": 0})
-		Vfx.flash(top, from, Color(1.0, 0.5, 0.2, 0.6), 160.0, 0.22)
-		world.shake_at(from, 8.0)
+			var feet := u.global_position
+			# ground: the pressure wave flattens a ring of dust at his feet and a dust fan blows out behind him
+			spawn({"p": feet, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 50.0, "s1": 340.0,
+				"c0": Color(1.0, 0.9, 0.7, 0.75), "c1": Color(0.9, 0.8, 0.6, 0.0), "squash": 0.6, "layer": 0})
+			for j in 9:
+				var dp := feet - dir * randf_range(40.0, 120.0) + side * randf_range(-60.0, 60.0)
+				spawn({"p": dp, "v": (-dir * randf_range(160.0, 380.0) + side * randf_range(-120.0, 120.0)) * Vector2(1.0, 0.6),
+					"drag": 2.2, "life": randf_range(0.9, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+					"frame": randi() % 8, "s0": 40.0, "s1": 120.0, "c0": Color(0.68, 0.6, 0.48, 0.55),
+					"c1": Color(0.6, 0.55, 0.45, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 0})
+		world.shake_at(from, 13.0)
 
 	# ------------------------------------------------------------------- R ---
 	func _r_call(d: Dictionary) -> void:
@@ -1197,6 +1237,34 @@ class MgLayer extends Node2D:
 			"c0": Color(LOCK, 0.0), "c1": Color(LOCK, 1.0), "layer": 2})
 		spawn({"p": c, "life": 0.22, "tex": MargulonFx.tex("flare"), "s0": 30.0, "s1": 110.0, "rot": PI / 4.0,
 			"c0": Color(1, 1, 1, 1.0), "c1": Color(LOCK, 0.0), "layer": 2})
+
+	func _e_mount(u: Unit) -> void:
+		var lp := u.global_position + MargulonFx.socket(u, "launcher")
+		spawn({"p": lp, "life": 0.16, "tex": MargulonFx.tex("flare"), "s0": 46.0, "s1": 10.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		_feet_dust(u, 0.5)
+		world.shake_at(u.global_position, 2.5)
+
+	## Recoil frames: puffs left behind at the tube's mouth and rear as it bucks up and back.
+	func _e_recoil_smoke(u: Unit) -> void:
+		for sock in ["launcher", "backblast"]:
+			var sp := u.global_position + MargulonFx.socket(u, sock)
+			for j in 2:
+				spawn({"p": sp + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": Vector2(randf_range(-40, 40), randf_range(-50, -10)),
+					"drag": 1.0, "life": randf_range(1.0, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+					"frame": randi() % 8, "s0": 34.0, "s1": 90.0, "c0": Color(0.86, 0.84, 0.8, 0.6),
+					"c1": Color(0.7, 0.7, 0.7, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 1})
+
+	## A dust kick at his boots (k = strength): a skid, a stagger step, a heavy landing.
+	func _feet_dust(u: Unit, k: float) -> void:
+		var f := u.global_position
+		for j in int(4 + 5 * k):
+			var a := randf() * TAU
+			spawn({"p": f + Vector2.from_angle(a) * randf_range(10.0, 40.0) * Vector2(1.0, 0.5),
+				"v": Vector2.from_angle(a) * randf_range(60.0, 180.0) * k * Vector2(1.0, 0.5) + Vector2(0, -20),
+				"drag": 2.5, "life": randf_range(0.6, 1.0), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+				"frame": randi() % 8, "s0": 24.0 * k + 10.0, "s1": 70.0 * k + 20.0, "c0": Color(0.68, 0.6, 0.48, 0.55),
+				"c1": Color(0.6, 0.55, 0.45, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 0})
 
 	func _launcher_smoke(u: Unit) -> void:
 		var lp := u.global_position + MargulonFx.socket(u, "launcher")
@@ -1299,6 +1367,17 @@ class MgLayer extends Node2D:
 				_exhale(c, cp)
 			elif _ev(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
 				_exhale(c, cp, 0.6)
+			if str(cn.clip) == "cast_e":   # the launcher slams onto his shoulder: a clank glint and a dust thump
+				if _ev(cn.events.get("mount"), fr):
+					_e_mount(c)
+			elif str(cn.clip) == "cast_e_recast":   # the shot's recoil: smoke trailing the bucking tube, skid and stagger dust
+				var ev: Dictionary = cn.events
+				if _ev(ev.get("trail", [1, 2, 3, 4]), fr):
+					_e_recoil_smoke(c)
+				if _ev(ev.get("skid", 3), fr):
+					_feet_dust(c, 1.0)
+				if _ev(ev.get("step", 6), fr):
+					_feet_dust(c, 0.6)
 			if str(cn.clip).begins_with("cast_q"):   # Q pin pull: glint on the yank, spark + flicked pin on the spit
 				if _ev(cn.events.get("yank", cn.events.get("pin")), fr):
 					_q_glint(c)
@@ -2001,65 +2080,93 @@ class OrdLook extends RefCounted:
 		# e_ignite lights it (~0.35 s after the kick); 0.6 s is a fallback in case that event is missed
 		return bool(o.fx_state.get("lit", false)) or o.life > 0.6
 
+	const ROCKET_SZ := Vector2(150.0, 56.0)
+
 	static func tick_rocket(o: MargulonOrd, lay: MgLayer, delta: float) -> void:
 		var st := o.fx_state
+		var dir := Vector2.from_angle(o.ang)
+		var tail := o.global_position + rocket_up(o) - dir * ROCKET_SZ.x * 0.46
+		# the contrail: recent nozzle positions (world space), drawn by draw_rocket as a thick fading ribbon
+		var hist: Array = st.get("hist", [])
+		if lit(o):
+			hist.push_front(tail)
+			if hist.size() > 26:
+				hist.pop_back()
+		st["hist"] = hist
 		if not lit(o):
 			return
-		var dir := Vector2.from_angle(o.ang)
-		var tail := o.global_position + rocket_up(o) - dir * 36.0
 		var sm = st.get("smoke")
 		if not is_instance_valid(sm):
 			var homing := not o.steered
 			sm = MargulonFx.burst(lay, tail, {"one_shot": false, "tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2),
-				"amount": 110, "life": 1.3, "explo": 0.0, "spread": 180.0, "v": [5.0, 30.0], "grav": Vector2(0, -22),
-				"scale": [0.3, 0.45], "curve": [[0.0, 0.35], [0.3, 1.0], [1.0, 1.9]], "angle": true, "spin": 40.0,
+				"amount": 170, "life": 1.8, "explo": 0.0, "spread": 180.0, "v": [5.0, 35.0], "grav": Vector2(0, -20),
+				"scale": [0.45, 0.7], "curve": [[0.0, 0.3], [0.25, 1.0], [1.0, 2.2]], "angle": true, "spin": 35.0,
 				"anim": 0.0, "anim_offset": true,
-				"cols": ([Color(1.0, 0.85, 0.6, 0.9), Color(0.62, 0.6, 0.58, 0.7), Color(0.5, 0.5, 0.5, 0.0)] if homing else
-					[Color(0.95, 0.75, 1.0, 0.9), Color(0.8, 0.76, 0.86, 0.65), Color(0.72, 0.7, 0.78, 0.0)]),
-				"offs": [0.0, 0.06, 1.0], "z": -1})
+				"cols": ([Color(1.0, 0.82, 0.55, 0.95), Color(0.84, 0.82, 0.8, 0.8), Color(0.62, 0.62, 0.62, 0.45), Color(0.55, 0.55, 0.55, 0.0)] if homing else
+					[Color(1.0, 0.8, 0.5, 0.95), Color(0.74, 0.72, 0.7, 0.8), Color(0.5, 0.5, 0.5, 0.45), Color(0.45, 0.45, 0.45, 0.0)]),
+				"offs": [0.0, 0.05, 0.5, 1.0], "z": -1})
 			st["smoke"] = sm
 			o.tree_exiting.connect(func() -> void:
 				if is_instance_valid(sm) and sm.is_inside_tree():
 					sm.emitting = false
-					sm.get_tree().create_timer(1.6, false).timeout.connect(sm.queue_free))
+					sm.get_tree().create_timer(2.0, false).timeout.connect(sm.queue_free))
 		sm.global_position = tail
+		# a short hot fire tail and the odd spark spitting out of the nozzle
 		var rg: float = float(st.get("ring", 0.0)) - delta
 		if rg <= 0.0:
-			rg = 0.2 if not o.steered else 0.12
-			lay.spawn({"p": tail, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 18.0, "s1": 50.0, "rot": o.ang,
-				"squash": 0.5, "c0": Color(VIOLET_HOT, 0.75), "c1": Color(VIOLET, 0.0), "layer": 2})
-			if o.steered:
-				lay.spawn({"p": tail + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": -dir * 40.0, "life": 0.6,
-					"tex": MargulonFx.tex("flare"), "s0": 16.0, "s1": 3.0, "rot": randf(), "c0": Color(VIOLET_HOT, 1.0),
-					"c1": Color(VIOLET, 0.0), "layer": 2})
+			rg = 0.035
+			lay.spawn({"p": tail, "v": -dir * randf_range(120.0, 220.0), "drag": 3.0, "life": 0.2,
+				"tex": MargulonFx.tex("flare"), "s0": randf_range(34.0, 48.0), "s1": 10.0, "rot": randf() * TAU,
+				"c0": Color(1.0, 0.92, 0.7, 0.9), "c1": Color(1.0, 0.4, 0.1, 0.0), "layer": 2})
+			if randf() < 0.45:
+				lay.spawn({"p": tail, "v": (-dir + dir.orthogonal() * randf_range(-0.5, 0.5)).normalized() * randf_range(200.0, 420.0),
+					"drag": 2.0, "acc": Vector2(0, 300), "life": 0.3, "tex": MargulonFx.tex("streak"), "s0": 10.0, "s1": 3.0,
+					"stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
 		st["ring"] = rg
 
 	static func draw_rocket(o: MargulonOrd) -> void:
 		var tm := Time.get_ticks_msec() / 1000.0
 		var dir := Vector2.from_angle(o.ang)
 		var up := rocket_up(o)
-		var sz := Vector2(112.0, 42.0)
+		var sz := ROCKET_SZ
+		var gp := o.global_position
+		# contrail: a thick pale ribbon through the recent nozzle positions, fading and widening behind
+		var hist: Array = o.fx_state.get("hist", [])
+		if hist.size() > 2:
+			for i in hist.size() - 1:
+				var k := 1.0 - float(i) / hist.size()
+				var a: Vector2 = hist[i] - gp
+				var b: Vector2 = hist[i + 1] - gp
+				o.draw_line(a, b, Color(0.92, 0.9, 0.86, 0.28 * k), 26.0 - 12.0 * k, true)
+				if i < 6:   # the hot first stretch
+					o.draw_line(a, b, Color(1.0, 0.75, 0.4, 0.55 * (1.0 - i / 6.0)), 10.0, true)
 		# shadow on the ground
 		o.draw_set_transform(Vector2.ZERO, o.ang, Vector2(1.0, 0.45))
-		o.draw_rect(Rect2(-sz.x * 0.45, -9.0, sz.x * 0.9, 18.0), Color(0, 0, 0, 0.22))
+		o.draw_rect(Rect2(-sz.x * 0.45, -11.0, sz.x * 0.9, 22.0), Color(0, 0, 0, 0.26))
 		o.draw_set_transform(Vector2.ZERO)
-		if not lit(o):   # coasting after the kick: just the body, a wobble, no jet
+		var flip := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
+		if not lit(o):   # coasting after the kick: just the body, a wobble, a wisp from the nozzle
 			var wob := sin(tm * 30.0) * 0.06
-			var flip0 := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
-			o.draw_set_transform(up, o.ang + wob, Vector2(1, -1) if flip0 else Vector2.ONE)
+			o.draw_set_transform(up, o.ang + wob, Vector2(1, -1) if flip else Vector2.ONE)
 			o.draw_texture_rect(MargulonFx.tex("rocket"), Rect2(-sz * 0.5, sz), false)
 			o.draw_set_transform(Vector2.ZERO)
 			return
-		# exhaust light + flame
-		var fl := 0.85 + 0.15 * sin(tm * 70.0) + randf_range(-0.08, 0.08)
-		var base := up - dir * sz.x * 0.44
-		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(34, 34), Vector2(68, 68)), false, Color(ORANGE, 0.55))
+		# exhaust: a wide orange light, a long flickering flame with a white-hot core, a mach diamond or two
+		var fl := 0.85 + 0.15 * sin(tm * 70.0) + randf_range(-0.1, 0.1)
+		var base := up - dir * sz.x * 0.46
+		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(70, 70), Vector2(140, 140)), false, Color(ORANGE, 0.5))
+		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(30, 30), Vector2(60, 60)), false, Color(WHITE_HOT, 0.7))
 		var ft := MargulonFx.tex("flash")
 		o.draw_set_transform(base, o.ang + PI)
-		o.draw_texture_rect_region(ft, Rect2(Vector2(-14, -20) * fl, Vector2(80, 40) * fl),
-			MargulonFx.region(ft, int(tm * 30.0) % 4, 4), Color(1, 1, 1, 0.95))
+		o.draw_texture_rect_region(ft, Rect2(Vector2(-18, -30) * fl, Vector2(150, 60) * fl),
+			MargulonFx.region(ft, int(tm * 30.0) % 4, 4), Color(1.0, 0.8, 0.5, 0.95))
+		o.draw_texture_rect_region(ft, Rect2(Vector2(-8, -14) * fl, Vector2(80, 28) * fl),
+			MargulonFx.region(ft, (int(tm * 30.0) + 2) % 4, 4), Color(1, 1, 1, 1.0))
+		for m in 2:   # shock diamonds
+			var dx := (34.0 + m * 30.0) * fl
+			o.draw_colored_polygon(PackedVector2Array([Vector2(dx - 8, 0), Vector2(dx, -6), Vector2(dx + 8, 0), Vector2(dx, 6)]),
+				Color(1.0, 0.95, 0.8, 0.8 - m * 0.3))
 		o.draw_set_transform(Vector2.ZERO)
-		var flip := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
 		o.draw_set_transform(up, o.ang, Vector2(1, -1) if flip else Vector2.ONE)
 		o.draw_texture_rect(MargulonFx.tex("rocket"), Rect2(-sz * 0.5, sz), false)
 		o.draw_set_transform(Vector2.ZERO)
