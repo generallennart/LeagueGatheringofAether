@@ -7,6 +7,7 @@
   "rules": {
     "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
     "bot_skip": ["e"],
+    "bot_gate": {"q": "0", "w": "near_enemies(700) > 0 or hurt_allies(500, 0.7) > 0"},
     "track_cursor": true,
     "merge_numbers": true,
     "windup_style": {"color": "#bff5e2", "thin": true},
@@ -45,9 +46,7 @@
            "on_hit": [
              {"type": "kit_fx", "fx": "wfx", "k": "q_carry", "at": "target", "dist": 300, "dur": 0.15},
              {"type": "knockback", "from": "aim", "distance": 300, "duration": 0.149},
-             {"type": "damage", "damage_type": "magic", "color": "#8fe3ff", "vfx": "none",
-              "amount": "([70, 105, 140, 175, 210][rank - 1] + 0.4 * ap) * (0.6 if t_minion or t_monster else 1.0)"},
-             {"type": "delay", "time": 0.15, "effects": [{"type": "stun", "duration": 0.75}, {"type": "kit_fx", "fx": "wfx", "k": "q_stun", "at": "target", "dur": 0.75}]}
+             {"type": "delay", "time": 0.15, "effects": [{"type": "damage", "damage_type": "magic", "color": "#8fe3ff", "vfx": "none", "amount": "([70, 105, 140, 175, 210][rank - 1] + 0.4 * ap) * (0.6 if t_minion or t_monster else 1.0)"}, {"type": "stun", "duration": 0.75}, {"type": "kit_fx", "fx": "wfx", "k": "q_stun", "at": "target", "dur": 0.75}]}
            ]}
         ]}
       ]
@@ -63,7 +62,7 @@
         {"type": "kit_fx", "fx": "wfx", "k": "w_on", "at": "self", "r": 500},
         {"type": "buff", "target": "self", "id": "wynn_calm_pose", "duration": 100000, "anim_set": "calm", "hidden": true},
         {"type": "channel", "id": "wynn_calm", "interval": 0.5, "first_tick": true, "tick_cost": [20, 25, 30, 35, 40],
-         "bot_stop": "(near_enemies(500) == 0 and missing_hp < 0.05 * max_hp) or mana < 0.15 * max_mana",
+         "bot_stop": "mana < 0.15 * max_mana or (near_enemies(700) == 0 and hurt_allies(500, 0.8) == 0) or (near_enemies(500) == 0 and near_allies(500) == 0)",
          "on_end": [{"type": "remove", "target": "self", "id": "wynn_calm_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "w_off", "at": "self"}],
          "effects": [
            {"type": "kit_fx", "fx": "wfx", "k": "w_tick", "at": "self", "r": 500},

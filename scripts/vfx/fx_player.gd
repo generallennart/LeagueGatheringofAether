@@ -243,9 +243,14 @@ static func _merge_key(w: World, d: Dictionary, kind: String) -> String:
 	return "%s:%d:%d" % [kind, int(d.get("s", 0)), int(d.get("v", 0))]
 
 
+## Game time (so merging follows --speed and captures), wall clock outside a world.
+static func _num_clock() -> float:
+	return Game.world.time if Game.world != null else Time.get_ticks_msec() / 1000.0
+
+
 static func _merge(key: String, amt: float, prefix: String) -> bool:
 	var m = _merged.get(key)
-	if not (m is Array) or not is_instance_valid(m[0]) or Time.get_ticks_msec() - int(m[2]) > 1000:
+	if not (m is Array) or not is_instance_valid(m[0]) or _num_clock() - float(m[2]) > 1.0:
 		return false
 	m[1] = float(m[1]) + amt
 	var f: Fx = m[0]
@@ -275,7 +280,7 @@ static func number(w: World, pos: Vector2, text: String, col: Color, amt: float,
 		"drift": randf_range(-30, 30), "dur": 0.7 if small else 0.95})
 	w.fx_layer.add_child(f)
 	if merge_key != "":
-		_merged[merge_key] = [f, amt, Time.get_ticks_msec()]
+		_merged[merge_key] = [f, amt, _num_clock()]
 
 
 static func heal(w: World, d: Dictionary) -> void:

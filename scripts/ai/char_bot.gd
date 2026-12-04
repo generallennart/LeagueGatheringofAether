@@ -130,6 +130,16 @@ static func lead(t: Unit, dt: float) -> Vector2:
 	return t.global_position + t.velocity * dt
 
 
+## Casts a slot a kit's "bot_gate" keeps away from the generic bot logic (the routine knows better).
+static func cast_gated(ch: Champion, slot: String, aim: Vector2, tid: int, aim2 := Vector2.INF) -> bool:
+	var was: bool = ch.disabled_slots.has(slot)
+	ch.disabled_slots.erase(slot)
+	var ok: bool = ch.cast(slot, aim, tid, false, aim2)
+	if was:
+		ch.disabled_slots[slot] = true
+	return ok
+
+
 static func low(c: Unit, frac: float) -> bool:
 	return c.hp + c.shield < c.stats.max_hp * frac
 
@@ -326,7 +336,24 @@ static func _wynn(ch: Champion, s: Dictionary) -> void:
 		if t != null and ch.cast("r", t.global_position, t.net_id):
 			return
 	if ready(ch, "w") and not near.is_empty() and (not hurt.is_empty() or fighting(ch)) and ch.mana > ch.stats.max_mana * 0.3:
-		ch.cast("w", ch.global_position, 0)
+		if cast_gated(ch, "w", ch.global_position, 0):
+			return
+	# Q (two points, 0.5 s delay): only at champions. Predict where the target will be when the river arrives and put
+	# the first point ~140 in front of that spot on her side, the second beyond it, so the river sweeps through it.
+	if ready(ch, "q"):
+		var f := focus(ch)
+		var t: Champion = f if f != null and f.global_position.distance_to(ch.global_position) < 1000.0 else null
+		if t == null:
+			var fs := foes(ch, 950.0)
+			t = fs[0] if not fs.is_empty() else null
+		if t != null and not t.dead:
+			var p := lead(t, 0.57)
+			var dir: Vector2 = (p - ch.global_position).normalized()
+			if dir == Vector2.ZERO:
+				dir = Vector2.RIGHT
+			var first: Vector2 = p - dir * 140.0
+			if first.distance_to(ch.global_position) <= 880.0:
+				cast_gated(ch, "q", first, 0, p + dir * 300.0)
 
 
 ## Sion: Decimating Smash (Q) at an enemy champion in front of him (bots release it after 1.25s).
