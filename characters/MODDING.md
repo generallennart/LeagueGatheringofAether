@@ -1120,6 +1120,8 @@ death; recall on recall start; cough after 12-25 s without orders (at most every
 - **Casting during your own dash**: a key pressed while the champion is in its own dash is buffered until the
   dash ends (+ the normal buffer), so dash -> ability combos never drop the second key.
 - **Dash `stop_short`**: see the effect table.
+- **Ability `"icon_marked"`**: an icon shown instead of `"icon"` while the slot carries a kit mark
+  (`Champion.slot_marks`, e.g. G.'s empowered abilities).
 - **Effect `kit_fx`** `{"type": "kit_fx", "fx": "gfx", "k": "w_cast", "at": "self", ...}` (GKit): sends
   `World.fx(fx, {k, c, t, p, slot, emp, aim, dir, ...})` to every client for a kit's VFX layer; other numeric keys
   are evaluated as expressions.

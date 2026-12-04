@@ -307,7 +307,8 @@
           }
         ]
       }
-    ]
+    ],
+    "icon": "icons/passive.png"
   },
   "abilities": {
     "q": {
@@ -437,7 +438,9 @@
             }
           ]
         }
-      ]
+      ],
+      "icon": "icons/q.png",
+      "icon_marked": "icons/q_emp.png"
     },
     "w": {
       "name": "Mistakes",
@@ -521,7 +524,9 @@
           "stop_short": true,
           "phase_terrain": false
         }
-      ]
+      ],
+      "icon": "icons/w.png",
+      "icon_marked": "icons/w_emp.png"
     },
     "e": {
       "name": "Leading You To",
@@ -698,7 +703,9 @@
       "indicator": {
         "shape": "line",
         "width": 120
-      }
+      },
+      "icon": "icons/e.png",
+      "icon_marked": "icons/e_emp.png"
     },
     "r": {
       "name": "The End of the Rope",
@@ -748,7 +755,8 @@
             "target": "self",
             "id": "g_spin_disarm"
           }
-        ]
+        ],
+        "icon": "icons/r.png"
       },
       "effects": [
         {
@@ -856,7 +864,9 @@
             }
           ]
         }
-      ]
+      ],
+      "icon": "icons/r.png",
+      "icon_marked": "icons/r_emp.png"
     }
   },
   "rules": {

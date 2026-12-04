@@ -544,6 +544,8 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 		effects = [effects]
 	ab.effects = effects
 	ab.icon = texture(def, a.icon) if a.has("icon") else null
+	# "icon_marked": shown instead of "icon" while the slot carries a kit mark (Champion.slot_marks, e.g. empowered).
+	ab.icon_marked = texture(def, a.icon_marked) if a.has("icon_marked") else null
 	if not ab.targeting in ["direction", "point", "self", "unit", "ally", "champion", "vector"]:
 		errors.append("%s %s: unknown targeting '%s' (use direction, point, self, unit, ally, champion or vector)" % [def.id, slot, ab.targeting])
 	_validate(effects, "%s %s (%s)" % [def.id, slot.to_upper(), ab.name], errors)
