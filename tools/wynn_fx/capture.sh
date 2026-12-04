@@ -13,7 +13,7 @@ timeout 1500 xvfb-run -a -s "-screen 0 ${RES}x24" "$GODOT" --path . --rendering-
 grep "^\[wcap\] [a-z0-9_]* [0-9]* [0-9]*$" "$OUT/log.txt" | while read -r _ name f0 f1; do
   n=$((f1 - f0))
   case $name in
-    aa|p) CROPF="crop=iw/2:ih/2:iw/4:ih/4";;
+    aa|p|side) CROPF="crop=iw/2:ih/2:iw/4:ih/4";;
     *) CROPF="crop=iw:ih*0.8:0:0";;
   esac
   ffmpeg -nostdin -loglevel error -y -start_number "$f0" -i "$FR/f%08d.png" -frames:v "$n" \

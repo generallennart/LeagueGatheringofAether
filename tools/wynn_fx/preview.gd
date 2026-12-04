@@ -7,7 +7,8 @@ extends Node
 ## Shots: aa (basic attacks), p (passive toward a low ally), q (river carries + stun seal), w (pond with an ally
 ## and two enemies inside, then stopped), e (5 s ritual + arrival, seen by her team: sigil), ee (the same seen by the
 ## enemy team: no sigil), r (bind + drag, cursor moves), five (5 Wynns: W x5 + Q x3 + R + E at once, budget log).
-## Until the real sprites exist she wears tools/wynn_fx/standin.png (make_standin.py); --real keeps her sprite block.
+## Wynn uses her own sprite block when character.json has one; only a def without "sprite" gets the stand-in
+## (tools/wynn_fx/standin.png, make_standin.py).
 ## Prints "[wcap] <name> <start_frame> <end_frame>" and "[wcount] f=.. parts=.. peak=.. ms=.." (particle budget).
 
 var w: World
@@ -84,6 +85,11 @@ func _ready() -> void:
 		elif ch.team == 1:
 			foe = ch
 	base = w.map.size * 0.5 + Vector2(-300, 120)
+	if args.has("dbg"):
+		var dn := SockDbg.new()
+		dn.u = c
+		dn.z_index = 4000
+		c.get_parent().add_child(dn)
 	dummy = w.spawn("dummy", {"pos": base + Vector2(1400, -900), "hp": 1000000.0, "team": 1})
 	_reset()
 	await _sec(0.3)
@@ -98,7 +104,9 @@ func _ready() -> void:
 			"aa": await _aa()
 			"p": await _p("p", false)
 			"q": await _q("q", false)
-			"w": await _w()
+			"w": await _w("w")
+			"wava": await _w("wava")      # run with EXTRA="--blue_char=ava": an Ava ally inside W (quiet shield: no guard pose)
+			"side": await _side()
 			"e": await _e("e", false)
 			"ee": await _e("ee", true)
 			"r": await _r("r")
@@ -298,7 +306,7 @@ func _q(name: String, enemy_view: bool) -> void:
 
 
 ## W: G. hurt inside, Margulon and a dummy inside, channel 3 s, then pressing W again stops it.
-func _w() -> void:
+func _w(name: String) -> void:
 	_reset()
 	ally.teleport(base + Vector2(-230, -120))
 	ally.hp = ally.stats.max_hp * 0.4
@@ -317,7 +325,24 @@ func _w() -> void:
 	c.command("stop", [])
 	await _sec(1.0)
 	dummy.teleport(base + Vector2(1400, -900))
-	_mark("w", f0)
+	_mark(name, f0)
+
+
+## Scale check: Wynn between her ally (G. by default) and the enemy (Margulon), idle, then one basic attack.
+func _side() -> void:
+	_reset()
+	cam_at = base
+	ally.teleport(base + Vector2(-190, 0))
+	foe.teleport(base + Vector2(190, 0))
+	c.face_angle = 0.0
+	await _sec(0.6)
+	var f0 := frame
+	events.append([frame, "left: %s   middle: Wynn   right: %s" % [str(ally.get("char_id")), str(foe.get("char_id"))]])
+	await _sec(1.2)
+	c.attack_target = foe
+	await _sec(1.0)
+	c.attack_target = null
+	_mark("side", f0)
 
 
 ## E to a spot 520 to the right: the camera frames both. ee = the same moment seen by the enemy team.
@@ -401,3 +426,25 @@ func _five() -> void:
 		ch.cast("w", ch.global_position, 0)
 	await _sec(3.0)
 	_mark("five", f0)
+
+
+## --dbg: crosses on every socket WynnFx reads for her (names in white), to check the anchoring on the real sprite.
+class SockDbg extends Node2D:
+	var u: Unit
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if not is_instance_valid(u):
+			return
+		var cols := {"lantern": Color(1, 0.7, 0.1), "hand_L": Color(0, 1, 1), "hand_R": Color(0, 0.5, 1), "chest": Color(1, 0, 1),
+			"head": Color(1, 1, 1), "staff_tip": Color(1, 1, 0), "feet": Color(1, 0, 0), "stole_a": Color(0, 1, 0), "stole_b": Color(0, 0.6, 0)}
+		for n in cols:
+			var p: Vector2 = u.global_position + WynnFx.socket(u, n)
+			draw_line(p - Vector2(6, 0), p + Vector2(6, 0), cols[n], 2.0)
+			draw_line(p - Vector2(0, 6), p + Vector2(0, 6), cols[n], 2.0)
+		if u.sprite != null and str(u.sprite.animation).begins_with("attack"):
+			print("[sock] %d %s f%d hand_L=%s lantern=%s" % [Engine.get_frames_drawn(), str(u.sprite.animation), u.sprite.frame,
+				str(WynnFx.socket(u, "hand_L")), str(WynnFx.socket(u, "lantern"))])
+		draw_string(ThemeDB.fallback_font, u.global_position + Vector2(40, 40), "%s f%d" % [str(u.sprite.animation), u.sprite.frame] if u.sprite != null else "", HORIZONTAL_ALIGNMENT_LEFT, -1, 14)

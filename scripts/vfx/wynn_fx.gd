@@ -165,6 +165,12 @@ static func hitpos(t: Unit) -> Vector2:
 		return t.global_position + socket(t, "chest")
 	if t.sprite == null:   # stock circle: its centre is its body
 		return t.global_position - Vector2(0, _lift(t))
+	# a sprite: 55% of the way from its feet (sprite offset) to the top of its body (the art's own height), so a
+	# tall Margulon is hit in the chest, not at the hat, and a short unit is not hit above its head
+	if t.sprite_info != null and t.has_method("bar_top"):
+		var fy := float(t.sprite_info.offset.y) * float(t.stats.get("size", 1.0))
+		var ty := t.bar_top() + 12.0
+		return t.global_position + Vector2(0, lerpf(fy, ty, 0.55) - _lift(t))
 	return t.global_position + Vector2(0, -minf(t.radius * 0.9 + 20.0, 80.0) - _lift(t))
 
 
@@ -305,7 +311,9 @@ static func hexes() -> PackedVector2Array:
 ## A point on Wynn relative to her unit position. Reads res://characters/wynn/fx/sockets.json (G.'s format:
 ## clip -> row -> [frame -> {name: [x, y]}], feet-relative sheet px) when the anim thread has published it,
 ## else FALLBACK by animation set and facing.
-static func socket(u: Unit, name: String) -> Vector2:
+## `ev`: read the frame of that sockets.json event ("mote" = the attack's release frame) instead of the frame shown,
+## so a projectile spawned a frame early or late still leaves the lantern/palm where the art releases it.
+static func socket(u: Unit, name: String, ev := "") -> Vector2:
 	if u == null:
 		return Vector2.ZERO
 	if _sockets == null:
@@ -324,12 +332,21 @@ static func socket(u: Unit, name: String) -> Vector2:
 		var by_clip = _sockets.get(clip)
 		if not (by_clip is Dictionary):
 			by_clip = _sockets.get(str(CLIP_ALIAS.get(clip, "")))
+		if not (by_clip is Dictionary) and clip.contains("#"):
+			# list variants: the engine names the k-th entry of "attack": [..] "attack#k"; its sockets are stored
+			# under the sheet's clip name ("attack#1" -> "attack2")
+			var base := clip.get_slice("#", 0)
+			by_clip = _sockets.get(base + str(int(clip.get_slice("#", 1)) + 1))
 		if not (by_clip is Dictionary):
 			by_clip = _sockets.get(clip.get_slice("@", 0).get_slice("#", 0), _sockets.get("idle"))
 		if by_clip is Dictionary and by_clip.has(row):
 			var frames = by_clip[row]
 			if frames is Array and frames.size() > 0:
-				var fr = frames[clampi(spr.frame, 0, frames.size() - 1)]
+				var fi := spr.frame
+				var evs = by_clip.get("events")
+				if ev != "" and evs is Dictionary and evs.has(ev):
+					fi = int(evs[ev])
+				var fr = frames[clampi(fi, 0, frames.size() - 1)]
 				if fr is Dictionary and fr.get(name) is Array:
 					var xy: Array = fr[name]
 					return feet(u) + Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y) + lift
@@ -803,8 +820,9 @@ class WLayer extends Node2D:
 		var h := -80.0
 		if src != null:
 			var anim := str(src.sprite.animation) if src.sprite != null else ""
-			var sock := "hand_L" if anim.begins_with("attack2") else "lantern"
-			var o := WynnFx.socket(src, sock)
+			# the second attack variant (engine clip "attack#1", sheet attack2) throws from the palm
+			var sock := "hand_L" if anim.begins_with("attack2") or anim.begins_with("attack#1") else "lantern"
+			var o := WynnFx.socket(src, sock, "mote" if anim.begins_with("attack") else "")
 			from = src.global_position + Vector2(o.x, 0.0)
 			h = o.y
 			if src.is_visible_in_tree():
@@ -2067,7 +2085,7 @@ class WCanvas extends Node2D:
 		var v := WynnFx.unit(st.tid)
 		if v == null or not v.is_visible_in_tree():
 			return
-		var c := v.global_position.lerp(WynnFx.hitpos(v), 0.75)
+		var c := (v.global_position + WynnFx.feet(v)).lerp(WynnFx.hitpos(v), 0.85)
 		var rx := clampf(v.radius * 0.95, 26.0, 60.0) + 8.0
 		var grow := WynnFx.ease_out(clampf((lay.t - float(st.t0) - 0.1) / 0.22, 0.0, 1.0))
 		if grow <= 0.0:
