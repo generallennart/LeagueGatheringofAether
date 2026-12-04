@@ -1647,6 +1647,18 @@ class BulletLook extends Node2D:
 	var head := Vector2.ZERO
 	var dn := Vector2.RIGHT
 	var _spark := 0.0
+	var g0 := Vector2.INF   # where the (ground) bullet started
+
+	## The tracer's lift above the ground bullet: from the barrel tip (look_state v0) at the start to the target's
+	## chest (v1) after `len`, linear in distance, so the drawn line is straight from gun to target.
+	func _lift(par: Node2D) -> Vector2:
+		var ls: Dictionary = par.get("look_state") if par.get("look_state") is Dictionary else {}
+		if not ls.has("v0"):
+			return Vector2.ZERO
+		if g0 == Vector2.INF:
+			g0 = par.global_position
+		var f := clampf(par.global_position.distance_to(g0) / maxf(float(ls.get("len", 1.0)), 1.0), 0.0, 1.0)
+		return Vector2(ls.v0).lerp(Vector2(ls.get("v1", Vector2.ZERO)), f)
 
 	func _ready() -> void:
 		top_level = true
@@ -1654,7 +1666,7 @@ class BulletLook extends Node2D:
 		material = Vfx.add_material()
 		var par := get_parent() as Node2D
 		if par != null:
-			origin = par.global_position
+			origin = par.global_position + _lift(par)
 			head = origin
 			dn = Vector2.from_angle(par.rotation)
 
@@ -1662,7 +1674,7 @@ class BulletLook extends Node2D:
 		var par := get_parent() as Node2D
 		if par == null:
 			return
-		var p := par.global_position
+		var p := par.global_position + _lift(par)
 		if origin == Vector2.INF:
 			origin = p
 		if p.distance_to(head) > 0.5:

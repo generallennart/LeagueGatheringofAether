@@ -65,6 +65,8 @@ func setup(d: Dictionary) -> void:
 	sprite_size = float(d.get("sprite_size", 0.0))
 	spin = float(d.get("spin", 0.0))
 	look = str(d.get("look", ""))
+	if d.get("look_state") is Dictionary:   # starting data for a kit look (sent to every peer with the spawn)
+		look_state = d.look_state.duplicate()
 	net_from = global_position
 	net_to = global_position
 	rotation = dir.angle()
