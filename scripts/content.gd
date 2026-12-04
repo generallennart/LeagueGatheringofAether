@@ -512,6 +512,8 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 		effects = [effects]
 	ab.effects = effects
 	ab.icon = texture(def, a.icon) if a.has("icon") else null
+	# "icon_marked": shown instead of "icon" while the slot carries a kit mark (Champion.slot_marks, e.g. empowered).
+	ab.icon_marked = texture(def, a.icon_marked) if a.has("icon_marked") else null
 	if not ab.targeting in ["direction", "point", "self", "unit", "ally", "vector"]:
 		errors.append("%s %s: unknown targeting '%s' (use direction, point, self, unit, ally or vector)" % [def.id, slot, ab.targeting])
 	_validate(effects, "%s %s (%s)" % [def.id, slot.to_upper(), ab.name], errors)
@@ -829,11 +831,14 @@ static func _sprite_clip(frames: SpriteFrames, key: String, a: Dictionary, spec:
 	var n := maxi(int(a.get("frames", 1)), 1)
 	var row := int(a.get("row", 0))
 	var start := int(a.get("start", 0))
+	# "directions": 1 on a clip: one row serves every facing (e.g. a spin whose body angle follows time, not
+	# facing), so turning never pops. Its sockets still list one array per direction.
+	var one_row: bool = dirs > 1 and int(a.get("directions", dirs)) == 1
 	for d in dirs:
 		var name := key if dirs == 1 else "%s/%d" % [key, d]
 		frames.add_animation(name)
 		frames.set_animation_speed(name, float(a.get("fps", 8.0)))
-		var first := (row + d) * cols + start
+		var first := (row + (0 if one_row else d)) * cols + start
 		for i in n:
 			var idx := first + i
 			var at := AtlasTexture.new()

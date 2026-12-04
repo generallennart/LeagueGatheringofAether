@@ -65,6 +65,7 @@ var respawn_timer := 0.0
 var recall_timer := 0.0
 const RECALL_STARTUP := 0.5
 var casting = null
+var _dash_buffered = null      # host: a cast pressed during our own dash, cast when it ends
 var pending_cast = null        # host: a targeted cast waiting until we walk into range {kind, slot, aim, tid, best, stall}
 var amove = null
 var amove_mode := "cursor"     # attack-move picks the enemy closest to its point ("cursor") or to you ("champion")
@@ -455,6 +456,10 @@ func cast(slot: String, aim: Vector2, tid: int, approach := false, aim2 := Vecto
 		and forced.dash and forced.ctx.get("src_slot") == "e"
 	# A recast with "while_guarding" (Ava's W: end the block early) works while a "guard" status is up.
 	if not can_cast(over_attacks, during_dash, is_recast and bool(ab.get("while_guarding", false))):
+		# A press during our own dash is kept until the dash ends (+0.25 s), so dash -> ability combos never drop it.
+		if _in_own_dash():
+			_dash_buffered = {"slot": slot, "aim": aim, "tid": tid, "approach": approach, "aim2": aim2,
+				"until": world.time + float(forced.time) + 0.25}
 		return false
 	if disabled_slots.has(slot):
 		return false
@@ -2147,6 +2152,12 @@ func _think(delta: float) -> void:
 		if interval_timers[r.key] >= maxf(float(r.tr.get("interval", 5.0)), 0.1):
 			interval_timers[r.key] = 0.0
 			trigger("interval", self, null, {}, r.key)
+	if _dash_buffered != null and not _in_own_dash():
+		var bc: Dictionary = _dash_buffered
+		_dash_buffered = null
+		if world.time <= float(bc.until) and not cast(str(bc.slot), bc.aim, int(bc.tid), bool(bc.approach), bc.aim2) \
+				and world.time + delta <= float(bc.until):
+			_dash_buffered = bc
 	if casting != null:
 		casting.time -= delta
 		if not casting.has("summoner"):
@@ -2826,3 +2837,10 @@ func _bot_step(id: String) -> String:
 			best = s
 			best_cost = int(Game.items[s].cost)
 	return best
+
+
+func _in_own_dash() -> bool:
+	if forced == null or not bool(forced.get("dash", false)):
+		return false
+	var fc = forced.get("ctx", {})
+	return fc is Dictionary and fc.get("caster") == self

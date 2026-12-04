@@ -133,7 +133,22 @@ static func hit(w: World, d: Dictionary) -> void:
 		w._sfx("hit", pos, -13.0)
 
 
+static var _recent_nums: Array = []   # [pos, msec] of the last damage numbers, so quick repeats don't overlap
+
+
 static func number(w: World, pos: Vector2, text: String, col: Color, amt: float, small := false) -> void:
+	# A number spawned within 0.3 s near another one (double hits) is stacked above it instead of on top.
+	var now := Time.get_ticks_msec()
+	var near := 0
+	var keep: Array = []
+	for r in _recent_nums:
+		if now - int(r[1]) < 300:
+			keep.append(r)
+			if Vector2(r[0]).distance_to(pos) < 24.0:
+				near += 1
+	_recent_nums = keep
+	_recent_nums.append([pos, now])
+	pos += Vector2(near * 10.0, -18.0 * near)
 	var f := Fx.new()
 	var size := 13 if small else int(15 + clampf(amt / 14.0, 0.0, 17.0))
 	f.setup("num", {"pos": pos, "text": text, "color": col, "size": size, "big": amt >= 150.0 and not small,

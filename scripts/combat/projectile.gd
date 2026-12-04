@@ -63,6 +63,7 @@ func setup(d: Dictionary) -> void:
 	sprite_size = float(d.get("sprite_size", 0.0))
 	spin = float(d.get("spin", 0.0))
 	look = str(d.get("look", ""))
+	look_state["src"] = int(d.get("src", 0))   # net id of the caster (host and clients), for kit looks
 	net_from = global_position
 	net_to = global_position
 	rotation = dir.angle()

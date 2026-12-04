@@ -188,6 +188,7 @@ var flash := 0.0
 var life := 0.0
 var squash := 0.0
 var kick := Vector2.ZERO
+var pose_hold := 0.0        # cosmetic hit-stop: the sprite's animation clock stands still this many seconds
 var hp_ghost := 0.0
 var stat_conversions: Array = []   # [{from, to, ratio}]: part of one stat added to another (Null's passive)
 var size_from_stats: Dictionary = {}   # rules.size_from_stats {stat: size per point}: grows with its stats (Maul's passive)
@@ -1658,6 +1659,8 @@ func _update_sprite(delta: float) -> void:
 		_clip_t = 0.0
 		if _clip_state == "move":
 			_move_phase = 0.0
+	elif pose_hold > 0.0:
+		pose_hold -= delta
 	else:
 		_clip_t += delta
 	var frame := _state_frame(pick[0], pick[1], delta)

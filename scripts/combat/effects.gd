@@ -1415,6 +1415,13 @@ static func _dash(e: Dictionary, ctx: Dictionary) -> void:
 			if to.length() > 5.0:
 				dir = to.normalized()
 				length = clampf(to.length(), minf(num(e.get("min_distance"), ctx, 0.0), dist), dist)
+				# "stop_short": an aimed dash that would end inside an enemy stops in front of it instead.
+				if bool(e.get("stop_short", false)):
+					var end := c.global_position + dir * length
+					var blocker: Unit = Game.world.nearest_enemy(end, c.team, c.radius + 80.0)
+					if blocker != null and end.distance_to(blocker.global_position) < c.radius + blocker.radius:
+						var along: float = (blocker.global_position - c.global_position).dot(dir)
+						length = clampf(along - c.radius - blocker.radius, 0.0, length)
 		"back", "backward", "backwards":
 			dir = -dir
 		"target", "behind_target":
@@ -1491,6 +1498,7 @@ static func _projectile(e: Dictionary, ctx: Dictionary) -> void:
 			"pos": start, "dir": d, "radius": num(e.get("radius"), ctx, 12.0), "color": _color(e, ctx), "team": int(ctx.get("team", 0)),
 			"sprite": str(e.get("sprite", "")), "char": str(ctx.get("char", "")),
 			"sprite_size": num(e.get("sprite_size"), ctx, 0.0), "spin": num(e.get("spin"), ctx, 0.0),
+			"look": str(e.get("look", "")), "src": _caster(ctx).net_id if _caster(ctx) != null else 0,
 		})
 		p.init_ability(e, sub(ctx, {"aoe": false}), d, homing_target)
 
