@@ -48,7 +48,8 @@ const AXE_Z := 62.0            # flying axe height above its ground spot
 const E_SPEED := 1500.0        # character.json E projectile speed (used only when no projectile is bound)
 const R_RADIUS := 400.0
 const R_TURN := 0.5            # seconds per R turn = one damage tick (reviewer R0 P0-2)
-const R_A0 := 0.0              # angle offset to match the spin clip's frame 0 (tune when the anim lands)
+const R_A0 := 0.0              # spin clip frame 0: axe due screen-right (anim thread, 2026-12-04)
+const R_DIR := -1.0            # +30 deg per frame counter-clockwise seen from above (screen-up first)
 const SHAKE := 1.0             # global multiplier for the cosmetic camera shakes below (feel thread tunes it)
 
 static var _layers := {}
@@ -200,7 +201,7 @@ static func socket(u: Unit, name: String) -> Vector2:
 			return Vector2(0, -88) + lift
 		"hand_R", "hands":
 			return fd * 34.0 + side * 18.0 + Vector2(0, -74) + lift
-		"hand_L", "pommel":
+		"hand_L", "pommel", "coil":
 			return fd * 26.0 - side * 22.0 + Vector2(0, -70) + lift
 		"axe_head":
 			return fd * 30.0 + side * 30.0 + Vector2(0, -150) + lift
@@ -909,7 +910,7 @@ class GLayer extends Node2D:
 		if not st.is_empty():
 			st["tick_t"] = t
 		var ap := u.global_position + Vector2(cos(a), sin(a) * SQ) * r
-		dust(ap, Vector2(cos(a + PI * 0.5), sin(a + PI * 0.5)), 3, 60.0, 220.0, 0.6)
+		dust(ap, Vector2(cos(a + PI * 0.5), sin(a + PI * 0.5)) * R_DIR, 3, 60.0, 220.0, 0.6)
 		chips(ap, 3, 300.0, 200.0)
 
 	## An R hit: a short cut along the spin direction + sparks. Parts: 1 smear + 2 flare + 6 sparks per target.
@@ -971,7 +972,7 @@ class GLayer extends Node2D:
 		var el := t - float(st.get("t0", t))
 		if str(st.get("phase", "")) == "channel":
 			el -= float(st.get("dur", 0.8))
-		return R_A0 + el / R_TURN * TAU
+		return R_A0 + R_DIR * el / R_TURN * TAU
 
 	# --- passive -----------------------------------------------------------
 	## Gold tally sparks from a kill into his chest (+1 / +3). Parts: amount (<= 5) motes + 2 per arrival.
@@ -1133,7 +1134,7 @@ class GLayer extends Node2D:
 						_r_end(id)
 				"reel":
 					st.rad = lerpf(float(st.rad), 0.0, minf(delta * 12.0, 1.0))
-					st.a = float(st.a) + delta * TAU / R_TURN
+					st.a = float(st.a) + R_DIR * delta * TAU / R_TURN
 					if el > 0.3:
 						spins.erase(id)
 						_e_catch_flash(u)
@@ -1145,13 +1146,13 @@ class GLayer extends Node2D:
 				if float(st.dust) > 0.035:
 					st.dust = 0.0
 					var gp := u.global_position + Vector2(cos(a), sin(a) * SQ) * r
-					var tn := Vector2(-sin(a), cos(a))
+					var tn := Vector2(-sin(a), cos(a)) * R_DIR
 					dust(gp, tn, 1, 64.0, 160.0, 0.65)
 				st.wind = float(st.wind) + delta
 				if float(st.wind) > 0.06:
 					st.wind = 0.0
 					var wr := randf_range(140.0, r - 40.0)
-					spawn({"fu": id, "p": u.global_position, "life": 0.3, "kind": "wind", "r": wr, "a": a - randf_range(0.4, 1.2),
+					spawn({"fu": id, "p": u.global_position, "life": 0.3, "kind": "wind", "r": wr, "a": a - R_DIR * randf_range(0.4, 1.2),
 						"len": randf_range(0.5, 0.9), "layer": 2})
 			else:
 				st.a_now = float(st.a)
@@ -1378,7 +1379,7 @@ class GCanvas extends Node2D:
 				var span: float = q.len
 				var al := sin(f * PI) * 0.5
 				draw_set_transform(u.global_position, 0.0, Vector2(1.0, SQ))
-				draw_arc(Vector2.ZERO, float(q.r), a0 - span, a0, 12, Color(1, 1, 1, al), 2.0, true)
+				draw_arc(Vector2.ZERO, float(q.r), a0 - R_DIR * span, a0, 12, Color(1, 1, 1, al), 2.0, true)
 				draw_set_transform(Vector2.ZERO)
 				return
 		# default: a textured sprite
@@ -1574,8 +1575,8 @@ class GCanvas extends Node2D:
 				var a: float = st.get("a_now", 0.0)
 				var span := 2.2
 				for i in 10:
-					var s0 := a - span * (i + 1) / 10.0
-					var s1 := a - span * i / 10.0
+					var s0 := a - R_DIR * span * (i + 1) / 10.0
+					var s1 := a - R_DIR * span * i / 10.0
 					draw_arc(Vector2.ZERO, r, s0, s1, 4, Color(DIRT, 0.32 * (1.0 - i / 10.0)), 16.0, true)
 			draw_set_transform(Vector2.ZERO)
 		for id in lay.buffs:
@@ -1666,7 +1667,7 @@ class GCanvas extends Node2D:
 			var u := GFx.unit(id)
 			if u == null:
 				continue
-			var hand := u.global_position + GFx.socket(u, "hand_L")
+			var hand := u.global_position + GFx.socket(u, "pommel")   # the fist holding the rope after release
 			var ap: Vector2 = (st.pos as Vector2) + Vector2(0, -AXE_Z)
 			var phase := str(st.phase)
 			var L := hand.distance_to(ap)
@@ -1698,6 +1699,8 @@ class GCanvas extends Node2D:
 			var rad: float = st.get("rad", R_RADIUS)
 			var c := u.global_position
 			var hands := c + Vector2(0, -70) + Vector2(cos(a), sin(a) * SQ) * 26.0
+			if GFx.has_sockets():
+				hands = c + GFx.socket(u, "pommel")   # the fist holding the rope (anim contract)
 			var ap := c + Vector2(cos(a), sin(a) * SQ) * rad + Vector2(0, -AXE_Z * 0.7)
 			var phase := str(st.phase)
 			var emp := bool(st.emp)
@@ -1706,8 +1709,8 @@ class GCanvas extends Node2D:
 				var span := 1.7 if phase == "spin" else 1.0
 				var bands := 12
 				for i in bands:
-					var s0 := a - span * (i + 1) / bands
-					var s1 := a - span * i / bands
+					var s0 := a - R_DIR * span * (i + 1) / bands
+					var s1 := a - R_DIR * span * i / bands
 					var k := 1.0 - float(i) / bands
 					var poly := PackedVector2Array()
 					for s in [s0, s1]:
@@ -1717,12 +1720,12 @@ class GCanvas extends Node2D:
 					draw_colored_polygon(poly, Color(STEEL, 0.32 * k * k))
 				var outer := PackedVector2Array()
 				for i in 17:
-					var s := a - span * i / 16.0
+					var s := a - R_DIR * span * i / 16.0
 					outer.append(c + Vector2(cos(s), sin(s) * SQ) * (rad + 40.0) + Vector2(0, -AXE_Z * 0.7))
 				draw_polyline(outer, Color(GOLD if emp else RIM, 0.55), 3.0 if emp else 2.0, true)
 			GFx.rope(self, hands, ap, 0.0 if phase != "reel" else 18.0, lay.t * 2.0, 0.25 if phase == "spin" else 0.0, 1.0, 50.0,
 				0.7 if emp else 0.0)
-			GFx.axe(self, ap, a + PI * 0.5 + lay.t * 9.0, 1.0, 1.0, 1.0 if emp else 0.0)
+			GFx.axe(self, ap, a + PI * 0.5 + R_DIR * lay.t * 9.0, 1.0, 1.0, 1.0 if emp else 0.0)
 
 	func _states_glow() -> void:
 		for id in lay.spins:
