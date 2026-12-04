@@ -70,6 +70,9 @@ static func say(ch: Champion, slot: String, force: bool) -> void:
 		return
 	var cfg := _cfg(ch)
 	var lines = cfg.get("lines", {}).get(slot)
+	if (not (lines is Array) or lines.is_empty()) and slot == "taunt":
+		slot = "ban"
+		lines = cfg.get("lines", {}).get(slot)
 	if not (lines is Array) or lines.is_empty():
 		return
 	var st := _st(ch)

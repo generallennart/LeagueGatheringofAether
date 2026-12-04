@@ -294,8 +294,10 @@
   "voice": {
    "lines": {
     "select": [
-     "voice/select_1.ogg",
-     "voice/select_2.ogg"
+     "voice/select_1.ogg"
+    ],
+    "ban": [
+     "voice/ban_1.ogg"
     ],
     "move": [
      "voice/move_1.ogg",
@@ -311,29 +313,29 @@
      "voice/q_2.ogg"
     ],
     "w": [
+     "voice/w_3.ogg",
      "voice/w_4.ogg",
-     "voice/w_3.ogg"
+     "voice/w_1.ogg",
+     "voice/w_2.ogg"
     ],
     "e": [
      "voice/e_1.ogg",
      "voice/e_2.ogg"
     ],
     "r": [
-     "voice/r_1.ogg"
+     "voice/r_1.ogg",
+     "voice/r_2.ogg"
     ],
     "kill": [
      "voice/kill_1.ogg",
      "voice/kill_2.ogg"
     ],
     "death": [
-     "voice/death_1.ogg"
+     "voice/death_1.ogg",
+     "voice/death_2.ogg"
     ],
     "recall": [
      "voice/recall_1.ogg"
-    ],
-    "taunt": [
-     "voice/taunt_1.ogg",
-     "voice/taunt_2.ogg"
     ],
     "laugh": [
      "voice/laugh_1.ogg",
