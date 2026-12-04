@@ -841,10 +841,11 @@ class MgLayer extends Node2D:
 					"life": 0.35, "explo": 1.0, "dir": -idir, "spread": 20.0, "v": [300.0, 600.0], "damp": [800.0, 1100.0],
 					"scale": [0.3, 0.55], "curve": [[0.0, 0.6], [1.0, 1.2]], "angle": true, "anim": 1.0, "z": 2})
 				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 16,
-					"life": 1.6, "explo": 1.0, "dir": -idir, "spread": 70.0, "v": [150.0, 420.0], "damp": [300.0, 500.0],
+					"life": 1.2, "explo": 1.0, "dir": -idir, "spread": 70.0, "v": [150.0, 420.0], "damp": [300.0, 500.0],
 					"grav": Vector2(0, -18), "scale": [0.45, 0.9], "curve": [[0.0, 0.4], [0.3, 1.0], [1.0, 1.8]], "angle": true,
 					"anim": 0.0, "anim_offset": true,
-					"cols": [Color(1.0, 0.85, 0.6, 0.0), Color(0.88, 0.86, 0.82, 0.75), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.07, 1.0]})
+					"cols": [Color(1.0, 0.85, 0.6, 0.0), Color(0.88, 0.86, 0.82, 0.4), Color(0.8, 0.8, 0.8, 0.4), Color(0.7, 0.7, 0.7, 0.0)],
+					"offs": [0.0, 0.07, 0.5, 1.0]})
 				world.shake_at(ip, 6.0)
 			"q_boom":
 				_clear_marks()
@@ -1105,8 +1106,8 @@ class MgLayer extends Node2D:
 		MargulonFx.burst(top, from, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
 			"life": 1.1, "explo": 1.0, "dir": dir, "spread": 35.0, "v": [120.0, 300.0], "damp": [300.0, 500.0],
 			"grav": Vector2(0, -20), "scale": [0.35, 0.6], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0,
-			"anim_offset": true, "cols": [Color(0.9, 0.88, 0.84, 0.0), Color(0.9, 0.88, 0.84, 0.6), Color(0.75, 0.75, 0.75, 0.0)],
-			"offs": [0.0, 0.08, 1.0]})
+			"anim_offset": true, "cols": [Color(0.9, 0.88, 0.84, 0.0), Color(0.9, 0.88, 0.84, 0.4), Color(0.85, 0.85, 0.85, 0.4), Color(0.75, 0.75, 0.75, 0.0)],
+			"offs": [0.0, 0.08, 0.5, 1.0]})
 		for j in 10:
 			spawn({"p": from, "v": (dir + side * randf_range(-0.45, 0.45)).normalized() * randf_range(380.0, 760.0),
 				"drag": 3.0, "acc": Vector2(0, 300), "life": randf_range(0.2, 0.38), "tex": MargulonFx.tex("streak"),
@@ -1121,11 +1122,11 @@ class MgLayer extends Node2D:
 			"life": 0.55, "explo": 1.0, "dir": -dir, "spread": 18.0, "v": [450.0, 950.0], "damp": [900.0, 1300.0],
 			"scale": [0.45, 0.8], "curve": [[0.0, 0.5], [0.5, 1.1], [1.0, 1.4]], "angle": true, "anim": 1.0, "z": 2})
 		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 26,
-			"life": 2.6, "explo": 0.95, "dir": -dir, "spread": 28.0, "v": [250.0, 820.0], "damp": [280.0, 480.0],
+			"life": 1.4, "explo": 0.95, "dir": -dir, "spread": 28.0, "v": [250.0, 820.0], "damp": [280.0, 480.0],
 			"grav": Vector2(0, -22), "scale": [0.7, 1.3], "curve": [[0.0, 0.35], [0.25, 1.0], [1.0, 2.0]], "angle": true,
 			"spin": 25.0, "anim": 0.0, "anim_offset": true,
-			"cols": [Color(1.0, 0.8, 0.55, 0.0), Color(0.86, 0.84, 0.8, 0.85), Color(0.62, 0.61, 0.6, 0.55), Color(0.55, 0.55, 0.55, 0.0)],
-			"offs": [0.0, 0.05, 0.45, 1.0]})
+			"cols": [Color(1.0, 0.8, 0.55, 0.0), Color(0.86, 0.84, 0.8, 0.4), Color(0.62, 0.61, 0.6, 0.4), Color(0.55, 0.55, 0.55, 0.0)],
+			"offs": [0.0, 0.05, 0.5, 1.0]})
 		for j in 14:   # hot grit and burning bits flung out of the back
 			spawn({"p": back, "v": (-dir + side * randf_range(-0.35, 0.35)).normalized() * randf_range(300.0, 820.0),
 				"drag": 2.4, "acc": Vector2(0, 420), "life": randf_range(0.3, 0.7), "tex": MargulonFx.tex("streak"),
@@ -1140,7 +1141,7 @@ class MgLayer extends Node2D:
 				var dp := feet - dir * randf_range(40.0, 120.0) + side * randf_range(-60.0, 60.0)
 				spawn({"p": dp, "v": (-dir * randf_range(160.0, 380.0) + side * randf_range(-120.0, 120.0)) * Vector2(1.0, 0.6),
 					"drag": 2.2, "life": randf_range(0.9, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
-					"frame": randi() % 8, "s0": 40.0, "s1": 120.0, "c0": Color(0.68, 0.6, 0.48, 0.55),
+					"frame": randi() % 8, "s0": 40.0, "s1": 120.0, "c0": Color(0.68, 0.6, 0.48, 0.4),
 					"c1": Color(0.6, 0.55, 0.45, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 0})
 		world.shake_at(from, 13.0)
 
@@ -1252,7 +1253,7 @@ class MgLayer extends Node2D:
 			for j in 2:
 				spawn({"p": sp + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": Vector2(randf_range(-40, 40), randf_range(-50, -10)),
 					"drag": 1.0, "life": randf_range(1.0, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
-					"frame": randi() % 8, "s0": 34.0, "s1": 90.0, "c0": Color(0.86, 0.84, 0.8, 0.6),
+					"frame": randi() % 8, "s0": 34.0, "s1": 90.0, "c0": Color(0.86, 0.84, 0.8, 0.4),
 					"c1": Color(0.7, 0.7, 0.7, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 1})
 
 	## A dust kick at his boots (k = strength): a skid, a stagger step, a heavy landing.
@@ -2099,17 +2100,17 @@ class OrdLook extends RefCounted:
 		if not is_instance_valid(sm):
 			var homing := not o.steered
 			sm = MargulonFx.burst(lay, tail, {"one_shot": false, "tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2),
-				"amount": 170, "life": 1.8, "explo": 0.0, "spread": 180.0, "v": [5.0, 35.0], "grav": Vector2(0, -20),
+				"amount": 120, "life": 1.2, "explo": 0.0, "spread": 180.0, "v": [5.0, 35.0], "grav": Vector2(0, -20),
 				"scale": [0.45, 0.7], "curve": [[0.0, 0.3], [0.25, 1.0], [1.0, 2.2]], "angle": true, "spin": 35.0,
 				"anim": 0.0, "anim_offset": true,
-				"cols": ([Color(1.0, 0.82, 0.55, 0.95), Color(0.84, 0.82, 0.8, 0.8), Color(0.62, 0.62, 0.62, 0.45), Color(0.55, 0.55, 0.55, 0.0)] if homing else
-					[Color(1.0, 0.8, 0.5, 0.95), Color(0.74, 0.72, 0.7, 0.8), Color(0.5, 0.5, 0.5, 0.45), Color(0.45, 0.45, 0.45, 0.0)]),
+				"cols": ([Color(1.0, 0.82, 0.55, 0.55), Color(0.84, 0.82, 0.8, 0.4), Color(0.62, 0.62, 0.62, 0.4), Color(0.55, 0.55, 0.55, 0.0)] if homing else
+					[Color(1.0, 0.8, 0.5, 0.55), Color(0.74, 0.72, 0.7, 0.4), Color(0.5, 0.5, 0.5, 0.4), Color(0.45, 0.45, 0.45, 0.0)]),
 				"offs": [0.0, 0.05, 0.5, 1.0], "z": -1})
 			st["smoke"] = sm
 			o.tree_exiting.connect(func() -> void:
 				if is_instance_valid(sm) and sm.is_inside_tree():
 					sm.emitting = false
-					sm.get_tree().create_timer(2.0, false).timeout.connect(sm.queue_free))
+					sm.get_tree().create_timer(1.4, false).timeout.connect(sm.queue_free))
 		sm.global_position = tail
 		# a short hot fire tail and the odd spark spitting out of the nozzle
 		var rg: float = float(st.get("ring", 0.0)) - delta
