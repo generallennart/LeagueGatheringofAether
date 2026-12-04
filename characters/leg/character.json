@@ -512,21 +512,21 @@
   "r": {
    "name": "White Beam",
    "short_description": "The leg spends all its aura on a slowly turning white beam that deals {0.0625 * counter('leg_stat_sum')} true damage per second. Needs more than 80 aura.",
-   "description": "Cooldown: 120 / 100 / 80s. Needs more than 80 aura.\nThe leg spends all its aura on a white beam that lasts 1s per 20 aura (5s at 100) and turns slowly. It deals true damage per second equal to 0.0625 for every point of every stat the leg has. The beam's range is 0.075 per stat point, 1.2 times its damage per second.",
+   "description": "Cooldown: 120 / 100 / 80s. Needs more than 80 aura.\nThe leg spends all its aura on a white beam that lasts 1s per 20 aura (5s at 100) and turns slowly. It deals true damage per second equal to 0.0625 for every point of every stat the leg has. The beam's range is 0.225 per stat point, 3.6 times its damage per second.",
    "cooldown": [
     120,
     100,
     80
    ],
    "targeting": "direction",
-   "range": "0.075 * counter('leg_stat_sum')",
+   "range": "0.225 * counter('leg_stat_sum')",
    "requires": "counter('leg_aura') > 80",
    "effects": [
     {
      "type": "turning_beam",
      "duration": "counter('leg_aura') / 20.0",
      "width": 150,
-     "length": "0.075 * counter('leg_stat_sum')",
+     "length": "0.225 * counter('leg_stat_sum')",
      "dps": "0.0625 * counter('leg_stat_sum')",
      "interval": 0.25,
      "turn_rate": 45,

@@ -70,11 +70,13 @@ const EFFECT_TYPES := [
 	"shield_break", "fire_event", "passive_cooldown", "reveal", "level_up", "xp", "bond_of_life",
 	"empower_point",
 	"tether", "taunt", "guard", "disarm",
-	"busy", "camera", "animation", "no_summoners", "sight",
+	"busy", "camera", "animation", "no_summoners", "sight", "pin",
 ]
-const NESTED_KEYS := ["effects", "on_hit", "on_end", "on_expire", "on_death", "options", "on_complete", "on_break"]
+const NESTED_KEYS := ["effects", "on_hit", "on_end", "on_expire", "on_death", "options", "on_complete", "on_break", "on_wall"]
 ## Optional basic-attack keys evaluated when the attack happens (numbers or expressions).
 const ATTACK_EXTRA_KEYS := ["damage", "damage_type", "pierce", "pierce_range", "pierce_width", "leap", "leap_speed"]
+## Optional basic-attack keys for how an attack feels (plain values, see MODDING.md "How a basic attack feels").
+const ATTACK_FEEL_KEYS := ["windup_ratio", "lunge", "hitstop", "knock", "impact", "punch"]
 const ITEM_RARITIES := ["basic", "epic", "legendary", "mythic", "boots", "starter", "consumable", "jungle", "transform"]
 
 
@@ -409,6 +411,7 @@ static func build_character(pack: Dictionary, errors: PackedStringArray):
 	for k in ATTACK_EXTRA_KEYS:
 		if atk.has(k):
 			def.attack[k] = atk[k]
+	_attack_feel(atk, def.attack, id, errors)
 	_validate(def.attack.on_hit, id + " attack.on_hit", errors)
 
 	var passive = raw.get("passive", null)
@@ -450,7 +453,11 @@ static func build_character(pack: Dictionary, errors: PackedStringArray):
 	# Engine rules for characters with a kit (see Kits, e.g. AvaKit): read by the kit, ignored otherwise.
 	def.rules = raw.get("rules", {}) if raw.get("rules") is Dictionary else {}
 	def.portrait = texture(def, raw.get("portrait", "portrait.png"), true)
-	def.sprite = _sprite(raw.get("sprite"), def, errors)
+	var sprite_spec = raw.get("sprite")
+	# "sprite": "sprite.json" keeps the sprite block in its own file (written by a render pipeline).
+	if sprite_spec is String and sprite_spec.get_extension().to_lower() == "json":
+		sprite_spec = parse_json(files.get(sprite_spec), id + "/" + sprite_spec, errors)
+	def.sprite = _sprite(sprite_spec, def, errors)
 	# Sprites for a character's summons (looked up by Content.summon_sprite).
 	def.summon_sprites = {}
 	var ss = raw.get("summon_sprites", {})
@@ -460,6 +467,31 @@ static func build_character(pack: Dictionary, errors: PackedStringArray):
 			if info != null:
 				def.summon_sprites[str(k)] = info
 	return def
+
+
+## The attack "feel" keys (plain values): windup_ratio (share of the attack period spent winding up),
+## lunge (a number, or {max, max_vertical, bite}: the sprite leans toward the target so the weapon meets it),
+## hitstop (s both sprites freeze on a hit), knock (px the victim's sprite is shoved), impact (vfx style
+## at the contact point, e.g. "contact") and punch (px the attacker's camera is punched toward the hit).
+static func _attack_feel(raw: Dictionary, out: Dictionary, id: String, errors: PackedStringArray) -> void:
+	for k in ["windup_ratio", "hitstop", "knock", "punch"]:
+		if raw.has(k):
+			if raw[k] is float or raw[k] is int:
+				out[k] = maxf(float(raw[k]), 0.0)
+			else:
+				errors.append("%s attack.%s: must be a number" % [id, k])
+	if out.has("windup_ratio"):
+		out.windup_ratio = clampf(float(out.windup_ratio), 0.05, 0.9)
+	if raw.has("impact"):
+		out.impact = str(raw.impact)
+	var l = raw.get("lunge")
+	if l is float or l is int:
+		out.lunge = {"max": maxf(float(l), 0.0), "max_vertical": maxf(float(l), 0.0), "bite": 10.0}
+	elif l is Dictionary:
+		var mx := maxf(float(l.get("max", 40.0)), 0.0)
+		out.lunge = {"max": mx, "max_vertical": maxf(float(l.get("max_vertical", mx)), 0.0), "bite": float(l.get("bite", 10.0))}
+	elif l != null:
+		errors.append("%s attack.lunge: a number or {max, max_vertical, bite}" % id)
 
 
 ## A buff's "attack" override: the basic-attack keys it sets (same names as a character's
@@ -487,6 +519,7 @@ static func attack_override(raw: Dictionary, char_id: String) -> Dictionary:
 			_:
 				if str(k) in ATTACK_EXTRA_KEYS:
 					out[str(k)] = v
+	_attack_feel(raw, out, char_id, PackedStringArray())
 	return out
 
 
@@ -514,22 +547,24 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 	ab.icon = texture(def, a.icon) if a.has("icon") else null
 	# "icon_marked": shown instead of "icon" while the slot carries a kit mark (Champion.slot_marks, e.g. empowered).
 	ab.icon_marked = texture(def, a.icon_marked) if a.has("icon_marked") else null
-	if not ab.targeting in ["direction", "point", "self", "unit", "ally", "vector"]:
-		errors.append("%s %s: unknown targeting '%s' (use direction, point, self, unit, ally or vector)" % [def.id, slot, ab.targeting])
+	if not ab.targeting in ["direction", "point", "self", "unit", "ally", "champion", "vector"]:
+		errors.append("%s %s: unknown targeting '%s' (use direction, point, self, unit, ally, champion or vector)" % [def.id, slot, ab.targeting])
 	_validate(effects, "%s %s (%s)" % [def.id, slot.to_upper(), ab.name], errors)
 	if a.has("start_effects"):
 		var se = a.start_effects
 		ab.start_effects = se if se is Array else [se]
 		_validate(ab.start_effects, "%s %s (%s) start_effects" % [def.id, slot.to_upper(), ab.name], errors)
-	# Indicator hint: radius of the first area/zone effect, if any.
+	# Indicator hint: radius of the first area/zone effect, if any. An "indicator" object overrides the
+	# guess (abilities made of kit effects): {"shape": "line" / "cone" / "circle" / "self" / "dash", "radius", ...}.
 	ab.indicator_radius = _find_radius(effects)
 	ab.indicator = _indicator(effects)
 	if a.get("indicator") is Dictionary:   # an explicit preview, e.g. {"shape": "custom", "draw": "mg_q"} (Kits.add_indicator)
 		ab.indicator = a.indicator
 	# Cast out of range: targeted spells and ground-targeted areas walk into range first; skillshots
 	# and spells that move the caster (dashes, blinks) go off right away, clamped to their range.
-	ab.approach = bool(a.get("approach", ab.targeting in ["unit", "ally"] or (ab.targeting == "point" and not _moves_caster(effects))))
+	ab.approach = bool(a.get("approach", ab.targeting in ["unit", "ally", "champion"] or (ab.targeting == "point" and not _moves_caster(effects))))
 	# A recast is a second ability on the same slot, usable for a while after casting this one.
+	# A list of recasts is a chain: each recast casts the next entry (Link's three-strike Q).
 	ab.erase("recast")
 	if a.get("recast") is Dictionary and slot in SLOTS:
 		var rc := _ability(a.recast, slot, def, errors)
@@ -538,8 +573,23 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 		if not a.recast.has("auto_rank"):
 			rc.auto_rank = ab.auto_rank
 		ab.recast = rc
+	elif a.get("recast") is Array and not a.recast.is_empty() and slot in SLOTS:
+		var chain := []
+		for entry in a.recast:
+			if not (entry is Dictionary):
+				errors.append("%s %s: every entry of a \"recast\" list must be an ability { ... }" % [def.id, slot])
+				continue
+			var rc := _ability(entry, slot, def, errors)
+			rc.erase("recast")
+			rc.cooldown = entry.get("cooldown", 0.5)
+			if not entry.has("auto_rank"):
+				rc.auto_rank = ab.auto_rank
+			chain.append(rc)
+		if not chain.is_empty():
+			ab.recast = chain[0]
+			ab.recast_chain = chain
 	elif a.has("recast"):
-		errors.append("%s %s: \"recast\" must be an ability { ... } on q, w, e or r" % [def.id, slot])
+		errors.append("%s %s: \"recast\" must be an ability { ... } (or a list of them) on q, w, e or r" % [def.id, slot])
 	# An empowered version: the same ability with the keys listed under "empowered" replaced.
 	ab.erase("empowered")
 	if a.get("empowered") is Dictionary and slot in SLOTS:
@@ -708,7 +758,7 @@ static func _validate(list, where: String, errors: PackedStringArray) -> void:
 
 
 ## Animations that loop unless they say otherwise.
-const LOOPING_ANIMS := ["idle", "walk", "run", "guard", "stun", "recall"]
+const LOOPING_ANIMS := ["idle", "walk", "run", "guard", "stun", "recall", "fall"]
 
 
 ## Builds a character's sprite: {frames (SpriteFrames), clips {name: [clip, ...]}, scale, offset, ...}.
@@ -724,7 +774,8 @@ static func _sprite(spec, def: Dictionary, errors: PackedStringArray):
 	if frames.has_animation("default"):
 		frames.remove_animation("default")
 	var info := {"frames": frames, "clips": {}, "scale": 1.0, "offset": Vector2.ZERO, "faces_left": false, "dirs": 1,
-		"first_dir": 0.0, "blend": 0.0, "linear": false, "procedural": true, "shadow": true, "top": 0.0, "sets": []}
+		"first_dir": 0.0, "blend": 0.0, "linear": false, "procedural": true, "shadow": true, "top": 0.0, "sets": [],
+		"turn_rate": 0.0, "blend_out": 0.0, "socket_names": [], "socket_index": {}}
 	if spec is String:
 		var tex := texture(def, spec)
 		if tex == null:
@@ -762,6 +813,10 @@ static func _sprite(spec, def: Dictionary, errors: PackedStringArray):
 	if not info.clips.has("idle"):
 		errors.append(def.id + ": sprite needs at least an 'idle' animation")
 		return null
+	# Every clip name in a fixed order: a cast's named clip ("anim") is sent to clients as its index here.
+	var names: Array = info.clips.keys()
+	names.sort()
+	info.names = names
 	var idle: Dictionary = info.clips.idle[0]
 	info.scale = float(spec.get("scale", CHAMPION_ART_HEIGHT / idle.h))
 	var off = spec.get("offset", [0, 0])
@@ -774,6 +829,12 @@ static func _sprite(spec, def: Dictionary, errors: PackedStringArray):
 	info.procedural = bool(spec.get("procedural_motion", dirs == 1))
 	info.shadow = bool(spec.get("shadow", true))
 	info.top = float(spec.get("top", idle.anchor_y))
+	# "turn_rate" (degrees/s): the shown direction turns toward the facing at this rate (0 = snaps).
+	info.turn_rate = deg_to_rad(maxf(float(spec.get("turn_rate", 0.0)), 0.0))
+	# "blend_out": cross-fade when walking cuts an action short (default: "blend").
+	info.blend_out = maxf(float(spec.get("blend_out", info.blend)), 0.0)
+	if spec.get("sockets") is String:
+		_load_sockets(info, def, str(spec.sockets), errors)
 	# "forms": alternate animation sets (e.g. a weapon stance) that replace some of the animations
 	# while a "sprite_form" hook on the unit names them. Each becomes a full sprite info of its own.
 	var forms = spec.get("forms", {})
@@ -816,6 +877,62 @@ static func summon_sprite(char_id: String, name: String):
 	return null
 
 
+## "sockets": "sockets.json": 2D points on the character in every frame of every clip and direction (sprite pixels
+## relative to the clip's anchor, y down, z toward the camera), see characters/MODDING.md "Sockets". Each clip gets
+## "sockets": {"d": [PackedFloat32Array per direction]} and optionally "blade": {"sub", "from", "to", "d": [...]}
+## (a dense path of the blade tip and base for trails).
+static func _load_sockets(info: Dictionary, def: Dictionary, file: String, errors: PackedStringArray) -> void:
+	var raw = parse_json(def.pack.files.get(file), def.id + "/" + file, errors)
+	if not (raw is Dictionary):
+		return
+	if not (raw.get("names") is Array) or not (raw.get("clips") is Dictionary):
+		errors.append("%s/%s: needs \"names\" and \"clips\"" % [def.id, file])
+		return
+	var names: Array = raw.names
+	var index := {}
+	for i in names.size():
+		index[str(names[i])] = i
+	var nn := names.size() * 3
+	var dirs: int = info.dirs
+	for anim_name in info.clips:
+		var list: Array = info.clips[anim_name]
+		for i in list.size():
+			var key: String = anim_name if i == 0 else "%s#%d" % [anim_name, i]
+			var s = raw.clips.get(key)
+			if not (s is Dictionary):
+				continue
+			var clip: Dictionary = list[i]
+			var d = _socket_dirs(s.get("d"), dirs, clip.frames * nn)
+			if d.is_empty():
+				errors.append("%s/%s: clip '%s' needs %d arrays of %d values" % [def.id, file, key, dirs, clip.frames * nn])
+				continue
+			clip.sockets = {"d": d}
+			var b = s.get("blade")
+			if b is Dictionary:
+				var sub := maxi(int(b.get("sub", 1)), 1)
+				var from := clampi(int(b.get("from", 0)), 0, clip.frames - 1)
+				var to := clampi(int(b.get("to", clip.frames - 1)), from, clip.frames - 1)
+				var bd = _socket_dirs(b.get("d"), dirs, ((to - from) * sub + 1) * 6)
+				if bd.is_empty():
+					errors.append("%s/%s: clip '%s' has a malformed \"blade\" block" % [def.id, file, key])
+				else:
+					clip.blade = {"sub": sub, "from": from, "to": to, "d": bd}
+	info.socket_names = names
+	info.socket_index = index
+
+
+## One PackedFloat32Array per direction, each `size` long ([] if the data doesn't fit).
+static func _socket_dirs(d, dirs: int, size: int) -> Array:
+	if not (d is Array) or d.size() != dirs:
+		return []
+	var out := []
+	for row in d:
+		if not (row is Array) or row.size() != size:
+			return []
+		out.append(PackedFloat32Array(row))
+	return out
+
+
 ## One animation of a sprite sheet. Its frames are a row of the sheet ("row", from column
 ## "start"); with several directions, each direction is the next row.
 static func _sprite_clip(frames: SpriteFrames, key: String, a: Dictionary, spec: Dictionary, dirs: int, def: Dictionary,
@@ -853,15 +970,33 @@ static func _clip_info(key: String, a: Dictionary, fw: int, fh: int, n: int, loo
 	if a.get("anchor") is Array and a.anchor.size() == 2:
 		anchor = Vector2(float(a.anchor[0]), float(a.anchor[1]))
 	var fps := maxf(float(a.get("fps", 8.0)), 0.1)
+	var hit := mini(int(a.get("hit", -1)), n - 1)
+	var strike := int(a.get("strike", -1))
 	return {
 		"name": key, "frames": n, "fps": fps, "loop": bool(a.get("loop", loops)),
 		"loop_from": clampi(int(a.get("loop_from", 0)), 0, n - 1), "loop_fps": maxf(float(a.get("loop_fps", fps)), 0.1),
 		"pingpong": bool(a.get("pingpong", false)),
-		"hit": mini(int(a.get("hit", -1)), n - 1), "land": mini(int(a.get("land", -1)), n),
+		"ignore_cc": bool(a.get("ignore_cc", false)),
+		"hit": hit, "land": mini(int(a.get("land", -1)), n),
+		# "strike": first frame of the fast part of the action (see Unit._windup_frame).
+		"strike": strike if strike > 0 and strike < hit else -1,
+		"trail": _trail_spec(a.get("trail"), n),
+		"move_variant": str(a.get("move_variant", "")),
+		"while_moving": bool(a.get("while_moving", false)),
 		"speed": maxf(float(a.get("speed", 0.0)), 0.0),
 		"afterimage": _afterimage_color(a.get("afterimage")),
 		"shift": Vector2(fw * 0.5, fh * 0.5) - anchor, "h": fh, "anchor_y": anchor.y,
+		"sockets": {}, "blade": {},
 	}
+
+
+## A clip's "trail": {"from", "to", "fade", "width"} (frames the blade trail is drawn over, see BladeTrails).
+static func _trail_spec(t, n: int) -> Dictionary:
+	if not (t is Dictionary):
+		return {}
+	var from := clampi(int(t.get("from", 0)), 0, n - 1)
+	return {"from": from, "to": clampi(int(t.get("to", n - 1)), from, n - 1), "fade": clampf(float(t.get("fade", 0.12)), 0.02, 2.0),
+		"width": clampf(float(t.get("width", 1.0)), 0.1, 4.0)}
 
 
 static func _afterimage_color(v) -> Color:

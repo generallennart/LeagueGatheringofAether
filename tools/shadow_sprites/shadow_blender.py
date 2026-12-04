@@ -6,7 +6,7 @@ Frames go to <out dir>/base/<anim>/d<dir>_f<frame>.png (320 px). tools/shadow_sp
 Edgy to the point of cringe, played completely straight: a long black hooded coat (hood down) with far too many
 belts, buckles and chains, spiky white hair with one red streak covering one eye, the other eye glowing red,
 a half mask, a torn red scarf that blows in a wind nobody else feels, a tanto in a reverse grip that never stops
-dripping blood, a huge katana on his back he never draws, and black feathers that keep falling although he has
+dripping blood, a huge back katana drawn for empowered strikes, and black feathers that keep falling although he has
 no wings. A crimson rim light keeps the black-on-black readable on the battlefield.
 """
 import math
@@ -42,7 +42,7 @@ BASE.update({
     "coat_FL2": (0.0, 0.0, 0.0), "coat_FR2": (0.0, 0.0, 0.0), "coat_BL2": (0.0, 0.0, 0.0), "coat_BR2": (0.0, 0.0, 0.0),
     "hips_z": 0.0, "hips_y": 0.0, "root_x": 0.0, "root_y": 0.0, "root_z": 0.0, "root_fy": 0.0, "spin": 0.0, "turn": 0.0,
     "glow": 0.0, "dark": 0.0, "burst": 0.0, "gather": 0.0, "tear": -1.0, "tanto": 1.0, "sheathe": 0.0,
-    "heart": 0.0, "fx_t": 0.0,
+    "heart": 0.0, "fx_t": 0.0, "katana": 0.0,
 })
 
 
@@ -181,17 +181,24 @@ def build_shadow():
     # The hood, down: bunched up behind the neck.
     part("sphere", "hood", (0.3, 0.16, 0.16), (0, 0.13, 0.27), chest, coat, subd=1)
     part("torus", "hood_rim", (0.26, 0.12, 0.08), (0, 0.15, 0.3), chest, lining, rot=(70, 0, 0), r2=0.12, verts=20)
-    # A huge katana on his back he never draws: saya from the right shoulder to the left hip.
-    kt = empty("katana", (-0.03, 0.18, 0.02), chest, rot=(0, -38, 0))
+    # The sheath stays on the back; its hilt can travel into the right hand.
+    kt = FX["katana"] = empty("katana", (-0.03, 0.18, 0.02), chest, rot=(0, -38, 0))
     part("cube", "saya", (0.06, 0.04, 1.2), (0, 0, -0.05), kt, coat_dk, bev=0.012)
     part("cube", "saya_tip", (0.065, 0.045, 0.07), (0, 0, -0.65), kt, redtrim, bev=0.01)
     for k in range(4):
         part("cube", "saya_wrap%d" % k, (0.068, 0.048, 0.025), (0, 0, 0.42 - 0.2 * k), kt, redtrim, bev=0.004)
-    part("cyl", "tsuba", (0.15, 0.15, 0.02), (0, 0, 0.56), kt, iron, verts=8)
-    part("cube", "tsuka", (0.045, 0.04, 0.34), (0, 0, 0.74), kt, leather, bev=0.008)
+    hilt = FX["katana_hilt"] = empty("katana_hilt", (0, 0, 0.56), kt)
+    part("cyl", "tsuba", (0.15, 0.15, 0.02), (0, 0, 0), hilt, iron, verts=8)
+    part("cube", "tsuka", (0.045, 0.04, 0.34), (0, 0, 0.18), hilt, leather, bev=0.008)
     for k in range(5):
-        part("cube", "tsuka_x%d" % k, (0.05, 0.045, 0.02), (0, 0, 0.6 + 0.07 * k), kt, scarf, rot=(0, 0, 45), bev=0.004)
-    part("sphere", "kashira", (0.055, 0.05, 0.04), (0, 0, 0.92), kt, iron, verts=10)
+        part("cube", "tsuka_x%d" % k, (0.05, 0.045, 0.02), (0, 0, 0.04 + 0.07 * k), hilt, scarf, rot=(0, 0, 45), bev=0.004)
+    part("sphere", "kashira", (0.055, 0.05, 0.04), (0, 0, 0.36), hilt, iron, verts=10)
+    FX["katana_blade"] = [
+        part("cube", "katana_blade", (0.05, 0.025, 1.05), (0, 0, -0.55), hilt, blade, bev=0.004),
+        part("cube", "katana_edge", (0.012, 0.027, 1.02), (0.03, 0, -0.55), hilt, blade_edge),
+        part("cone", "katana_point", (0.05, 0.025, 0.12), (0, 0, -1.13), hilt, blade,
+             rot=(180, 0, 0), r2=0, verts=4),
+    ]
 
     neck = empty("neck", (0, 0, 0.25), chest)
     part("cyl", "neckm", (0.09, 0.09, 0.1), (0, 0, 0.03), neck, skin)
@@ -425,6 +432,15 @@ def apply_k(p, yaw_):
     show = p["tanto"] > 0.5
     for c in FX["tanto"].children:
         c.hide_render = not show
+    bpy.context.view_layer.update()
+    back = FX["katana"].matrix_world @ Matrix.Translation((0, 0, 0.56))
+    hand = J["wrist_R"].matrix_world @ Matrix.Translation((0, 0, -0.04))
+    draw = p["katana"]
+    FX["katana_hilt"].matrix_world = Matrix.LocRotScale(
+        back.translation.lerp(hand.translation, draw),
+        back.to_quaternion().slerp(hand.to_quaternion(), draw), Vector((1, 1, 1)))
+    for blade_part in FX["katana_blade"]:
+        blade_part.hide_render = draw < 0.05
     FX["tear"].hide_render = p["tear"] < 0.0
     if p["tear"] >= 0.0:
         FX["tear"].location = (-0.06, -0.1, 0.1 - 0.09 * p["tear"])
@@ -537,18 +553,20 @@ def a_attack2(t):
 
 
 def a_attack_finisher(t):
-    # R's empowered attack: he drops onto the target out of the dark, tanto held backwards over his head.
-    rise = P(**STANCE)
-    rise.update(thigh_L=(-60.0, -8.0, 0), knee_L=(90.0, 0, 0), thigh_R=(-40.0, 8.0, 0), knee_R=(100.0, 0, 0), hips_z=-0.2,
-                shoulder_R=(-170.0, 20.0, 0), elbow_R=(-30.0, 0, 0), shoulder_L=(-120.0, -40.0, 0), dark=0.6, glow=0.8)
-    air = dict(rise, root_z=0.42, root_fy=0.35, spine=(30.0, 0, 0), hips_z=-0.1, dark=0.8)
-    slam = P(**STANCE)
-    slam.update(root_fy=0.55, spine=(52.0, 0, 0), thigh_L=(-80.0, -8.0, 0), knee_L=(100.0, 0, 0), thigh_R=(30.0, 8.0, 0),
-                knee_R=(110.0, 0, 0), hips_z=-0.35, shoulder_R=(-40.0, 10.0, 0), elbow_R=(-6.0, 0, 0), shoulder_L=(30.0, -60.0, 0),
-                burst=0.5, glow=1.0, dark=0.4)
-    p = keyed(t, [(0.0, P(**STANCE)), (0.18, rise), (0.42, air), (0.55, slam), (0.62, dict(slam, burst=0.8)),
-                  (0.85, dict(slam, burst=1.0, dark=0.1)), (1.0, dict(P(**STANCE), root_fy=0.0))])
-    return coat_follow_legs(flutter(p, t, 1.0, 0.8))
+    # Four independently timed views of this sheet: draw, flight, tear-out, resheathe.
+    reach = P(shoulder_R=(-155, 0, -15), elbow_R=(-115, 0, 0), tanto=0, glow=0.4)
+    ready = P(shoulder_R=(-90, 10, 0), elbow_R=(-8, 0, 0), shoulder_L=(-20, -35, 0),
+              spine=(12, 0, 0), katana=1, tanto=0, glow=0.5)
+    flight = dict(ready, spine=(25, 0, 0), hips_z=-0.12, root_z=0.08,
+                  thigh_L=(-35, -5, 0), knee_L=(70, 0, 0), thigh_R=(20, 5, 0), knee_R=(55, 0, 0))
+    embedded = dict(ready, spine=(30, 0, 0), hips_z=-0.15, shoulder_R=(-95, 5, 0))
+    rip = dict(embedded, chest=(0, 0, -55), shoulder_R=(-80, -65, -20),
+               wrist_R=(0, 0, -25), shoulder_L=(15, -45, 0), glow=0.8)
+    p = keyed(t * 23, [(0, P()), (1, reach), (3, dict(reach, katana=0.45)), (5, ready),
+                       (6, flight), (7, flight), (8, embedded), (10, dict(embedded, chest=(0, 0, -15))),
+                       (12, rip), (15, rip), (16, rip), (18, ready),
+                       (20, dict(reach, katana=1)), (22, reach), (23, P())])
+    return coat_follow_legs(flutter(p, t, 1.0, 0.25))
 
 
 def a_cast_q(t):
@@ -571,16 +589,14 @@ def a_cast_w(t):
                glow=1.0, dark=0.4)
     sweep0 = P(**STANCE)
     sweep0.update(shoulder_R=(-80.0, 80.0, 0), elbow_R=(-10.0, 0, 0), chest=(0, 0, 50.0), glow=1.0)
-    sweep1 = P(**STANCE)
-    sweep1.update(shoulder_R=(-80.0, -75.0, 0), elbow_R=(-10.0, 0, 0), chest=(0, 0, -55.0), hips_y=-0.08, glow=1.0)
     flip0 = dict(P(), root_z=0.35, root_fy=0.0, root_x=-160.0, thigh_L=(-90.0, -8.0, 0), knee_L=(120.0, 0, 0),
                  thigh_R=(-90.0, 8.0, 0), knee_R=(120.0, 0, 0), shoulder_R=(-150.0, 30.0, 0), shoulder_L=(-150.0, -30.0, 0), burst=0.4)
     flip1 = dict(flip0, root_z=0.2, root_fy=0.0, root_x=-300.0, burst=0.8)
     land = P(thigh_L=(-85.0, -12.0, 0), knee_L=(100.0, 0, 0), thigh_R=(10.0, 12.0, 0), knee_R=(115.0, 0, 0), ankle_R=(40.0, 0, 0),
              hips_z=-0.42, spine=(40.0, 0, 0), head=(36.0, 0, 0), shoulder_L=(-50.0, -20.0, 0), elbow_L=(-4.0, 0, 0),
              shoulder_R=(30.0, 50.0, 0), elbow_R=(-30.0, 0, 0), root_fy=0.0, burst=1.0, root_x=-360.0)
-    p = keyed(t, [(0.0, P()), (0.22, raise_), (0.36, sweep0), (0.46, sweep1), (0.56, flip0), (0.68, flip1),
-                  (0.78, land), (0.9, land), (1.0, dict(P(), root_x=-360.0))])
+    p = keyed(t, [(0.0, P()), (0.12, raise_), (0.24, sweep0), (0.4, flip0), (0.54, flip1),
+                  (0.7, land), (0.88, land), (1.0, dict(P(), root_x=-360.0))])
     if p["root_x"] <= -359.0:
         p["root_x"] = 0.0
     return coat_follow_legs(flutter(p, t, 1.0, 0.9 if 0.45 < t < 0.8 else 0.3))
@@ -678,7 +694,7 @@ def a_death(t):
 
 K_ANIMS = {
     "idle": (16, a_idle, True), "fidget": (18, a_fidget, False), "walk": (16, a_walk, True), "run": (14, a_run, True),
-    "attack": (14, a_attack, False), "attack2": (14, a_attack2, False), "attack_finisher": (16, a_attack_finisher, False),
+    "attack": (14, a_attack, False), "attack2": (14, a_attack2, False), "attack_finisher": (24, a_attack_finisher, False),
     "cast_q": (14, a_cast_q, False), "cast_w": (18, a_cast_w, False), "cast_w_recast": (12, a_cast_w_recast, False),
     "cast_e": (16, a_cast_e, False), "cast_r": (16, a_cast_r, False), "cast_r_recast": (16, a_cast_r_recast, False),
     "hurt": (12, a_hurt, False), "stun": (12, a_stun, False), "recall": (16, a_recall, False), "spawn": (16, a_spawn, False),
@@ -753,8 +769,8 @@ def kmain():
     for name, (n, fn, loop) in K_ANIMS.items():
         if ONLY and name not in ONLY:
             continue
-        # Give the somersault extra canvas without changing pixels per world unit.
-        width, height = (RES, 384) if name == "cast_w" else (RES, RES)
+        # Keep the flip and drawn katana inside the canvas without changing world scale.
+        width, height = (384, 448) if name == "attack_finisher" else (RES, 384) if name == "cast_w" else (RES, RES)
         s.render.resolution_x, s.render.resolution_y = width, height
         s.camera.data.sensor_fit = "HORIZONTAL"
         s.camera.data.ortho_scale = ORTHO["shadow"] * width / RES

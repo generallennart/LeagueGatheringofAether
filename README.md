@@ -16,61 +16,47 @@ Godot 4.7 (tested with 4.7.1), GDScript, Compatibility renderer.
 - Open the folder in Godot 4.7 and press **F5**, or
 - `godot --path .` from this folder
 
+After pulling or merging new characters, close the running game and launch **Play.bat**
+once, or run `godot --headless --path . --import` before starting it again.
+This refreshes Godot's local script-class cache. Errors such as `Identifier "SniffKit"
+not declared` followed by missing `has_effect` or `run_command` calls indicate that
+new kit scripts have not been registered yet.
+
 **Practice** starts an offline lobby: add bots to either team, pick a map, start.
 The *Training Arena* map has dummies that show your DPS.
 
-### Current playtest fixes
-- Character assets are below **15,000,000 bytes per character**; current measurements and
-  rebuild notes are in [CHARACTER_SIZES.txt](CHARACTER_SIZES.txt). Sprites remain placeholders.
-- G. deals **40% less damage**, always lunges on Q (0.2s wind-up, 1800 speed, 45 minimum
-  distance), dashes faster on W (`max(1000, 2.5 * move speed)`) and spins at 40 animation FPS.
-- Lilly Q warns with its actual X after 0.15s and hits at 0.6s. Aiming and hovering show
-  the X, its stun center, and Shadowsniper W's actual crescent rather than a generic circle/dash.
-- Sleep interrupts actions like a stun; lane minions and damage over time do not wake it.
-- Darkrai W's maximum bonus speed is **120/140/160/180/200%** (previously 80/110/140/170/200%);
-  he sees its 1000-unit detection radius. E warns with its actual landing area before damage.
-- Hackan Q uses the clicked direction even after turning; range **560**, sweet spot **280-560**.
-- Maul's regenerated model has no clipping hair, narrower shoulder armor, a flared plate skirt
-  and a **15% smaller** visual scale. Base attack speed is **0.425**, growth **3.4%**;
-  ability audio also plays on misses.
-- Null's ability audio uses softer low-frequency tones, 11 dB quieter than before.
-- Melee champions' base attack ranges are **10% shorter**; ranged attacks and ability ranges
-  are unchanged apart from the ability changes listed above. Shadowsniper's bleed effects have
-  much lower emission and hard particle budgets.
-- Normal jungle countdowns require a team-witnessed camp death. Unknown camp locations remain
-  marked without alive/dead information; dragon and Baron timers remain public.
-
-Focused checks: `--selftest=playtest_fixes`, `godot --headless --path . res://tests/darkrai_feedback.tscn`
-and `godot --headless --path . res://tests/jungle_knowledge.tscn`.
-
 ### Shadowsniper rework
 - Upgrades unlock at **2 / 4 / 6 / 8 / 10** champion takedowns.
-- **Q:** cost **20/35/50/65/80**; dash damage **50/75/100/125/150 +75% bonus AD**
-  (about 17% lower). At 2 takedowns, also hold one **5-second** leaping basic attack with
-  **+25 range** and **double damage, including on-hit damage**; it can crit.
-  R's attack takes priority without combining multipliers or consuming Q. Q's timer still
-  ticks down, and a live timer above the hotbar shows the remaining time.
-- **W:** cooldown **17/16/15/14/13s**. Both hits always break shields, reduce healing by 40%
+- **Q:** cost **20/35/50/65/80**; dash damage **50/75/100/125/150 +75% bonus AD**.
+  At 2 takedowns, hold a **5-second** leaping basic attack with **+25 range** and
+  **150% damage, including on-hit damage**; it can crit. R takes priority without consuming Q.
+  The ability dash moves at **3000 speed**, followed by **0.2s recovery**.
+- **W:** cooldown **17/16/15/14/13s**; both hits break shields, reduce healing by 40%
   and slow by 25% for 3s. The crescent gains **60% AP**, the recast **100% AP**.
-  At 4 takedowns, initial cast range doubles **500 -> 1000** (same crescent size);
-  its sweep also silences for **0.7s** and slows **90% -> 25% over 1s**, then 25% for 2s.
-  The backward movement plays a full backflip.
+  At 4 takedowns, initial range becomes **1000**; the sweep silences for **0.7s**
+  and slows **90% -> 25% over 1s**, then 25% for 2s.
+  Backflip at **0.2s**, sweep at **0.35s**, then **0.25s landing recovery**.
 - **E:** cooldown **45/41/37/33/29s**, usable in combat. A **2-second invisible channel**
-  allows movement at **70% speed**. Eligible enemies are listed above the hotbar before casting,
-  without granting map vision. Pressing E warns eligible enemies immediately; only warned
-  enemies still eligible at completion receive the hunt. Recast E, attack, another cast,
-  Stop, recall, hard interruption or loss of channel stealth cancels without a cooldown refund.
-  The howl is softer and quieter; its caster-position visual is allied-only while invisible.
-- **R:** stealth begins after **0.4s**. The leaping attack has **400 range**, is **200% total AD**, can crit,
-  and has at least **0.25s startup and recovery**. Recast: **0.2s startup**, **360-unit dash**,
-  **480-wide path/landing hitbox**, **300-deep landing hitbox**, **0.2s recovery**.
-  Damage is **(150/275/400 +75% bonus AD) x (1 + 0.75 x target missing-health fraction)**.
+  permits movement at **70% speed**. Eligible enemies are listed before casting and warned
+  immediately when it starts; only warned enemies still eligible at completion are marked.
+  Recasting E, attacking, casting, Stop, recall or hard interruption cancels without refund.
+  The howl is quieter; the caster-position visual is allied-only while invisible.
+- **R:** stealth after **0.4s**. Empowered attack: **400 range**, **150% total AD**, can crit.
+  Draw the back sword for **0.5s**, remaining invisible until takeoff.
+  Recast: **0.35s startup**, **360-unit dash at 1200 speed**, **0.3s recovery**.
+  Damage: **(150/275/400 +75% bonus AD) x (1 + 0.75 x target missing-health fraction)**.
+- **Empowered Q/R attacks:** draw, home at **1600 speed**, embed, tear out for damage after
+  **0.18s**, follow through for **0.12s**, then resheathe for **0.35s**, including after a kill.
+  Ordinary CC, movement commands and target stealth cannot cancel them. Suppression, pins,
+  displacement, death or a target moving over **2000 units** away cancel before impact.
+  They cannot start while stunned or against untargetability; a target becoming untargetable
+  afterward is followed but takes no damage or on-hits while untargetable.
 - **Passive:** **10-30 by level +25% total AD +60% AP over 2s**, up to **3x at 10% HP**.
-  Minion/monster damage is reduced by **50% at level 1 -> 0% at level 18**.
-  Bleed ticks execute eligible non-champions/non-epics below the higher of **5% max HP**
-  or **10-250 HP at levels 1-21 (+12 per level)**. Structures and wards are excluded.
-  At 10 takedowns, bleed still doubles and becomes true damage.
-- Sprite hair is shorter with correctly tapered bangs, and the eye uses a less washed-out red.
+  Minion/monster damage reduction scales from **50% at level 1** to **0% at level 18**.
+  Bleed executes non-champion/non-epic enemies below the higher of **5% max HP** or
+  **10-250 HP at levels 1-21**. At 10 takedowns, bleed doubles and becomes true damage.
+- Shorter hair, a redder eye, a full W backflip and budgeted bleed effects.
+  The optimized character folder is approximately **6.35 MB**.
 
 Regression checks: `godot --headless --path . res://tests/shadowsniper_rework.tscn`.
 
@@ -140,25 +126,26 @@ units are gray. The HUD health bar and ground rings use the same palette.
 | | |
 |---|---|
 | Right mouse | move / attack (hold to keep moving). Turrets, inhibitors and the Nexus can't be clicked or attack-moved onto while they are still protected. |
-| Q W E R | quick cast on press by default. Hovering an ability on the bar shows its range and hit footprint toward the cursor, plus its range on the minimap. Settings also offers quick cast with an indicator on release and normal cast with left-click confirmation. Right-click cancels an armed cast. Targeted spells and ground-targeted areas cast out of range walk you into range first, then cast (like League); skillshots, dashes and blinks go off right away. |
+| Q W E R | quick cast on press by default. Hovering an ability on the bar shows its range and hit footprint toward the cursor, plus its range on the minimap. Settings also offers quick cast with an indicator on release and normal cast with left-click confirmation. Right-click cancels an armed cast. Targeted spells and ground-targeted areas cast out of range walk you into range first, then cast (like League); skillshots, dashes and blinks go off right away. Charged abilities (Link's Great Spin and Light Arrow, Sion's Q) always charge while you hold the key and fire when you let go; S cancels a charge. |
+| C | ability select, for abilities with several selectable versions (Link's gadgets): hold for a wheel at the cursor and flick toward one (or use the mouse wheel / 1-9 while holding), tap to swap back to the previous one. Also clickable in the tray above the ability. |
 | Ctrl + Q W E R | spend a skill point (or click the **+** above an ability) |
 | Alt + Q W E R | spend an empower point, for characters that have them (or click **UP**) |
 | Shift | show detailed ability numbers and scaling in champion select or while hovering the ability bar |
 | D / F | summoner spells (Flash, Ignite... picked in the lobby). Flash works while an ability charges or channels: the ability goes off from where you land. |
 | 1 2 3 5 6 7 | use item actives (aimed ones work like abilities). Drag an item onto another slot to move it - anywhere, not only in the shop. |
 | 4 | Trinket (swap it in the shop). **Stealth Ward** (default): 2 charges, recharging in 210-120 s by average level; wards turn invisible to enemies after 1 second, see 900 around them for 90-120 s and take 3 basic attacks; at most 3 per player. **Oracle Lens**: an 8 s sweep around you that reveals and blinds hidden enemy wards within 600 and shows stealthed enemies as outlines; recharges in 90-60 s. **Farsight Alteration** (level 9+): a visible ward up to 4000 away that sees 500 until killed (1 basic attack), at most 3; recharges in 198-99 s. A swapped-in trinket starts recharging (at most 60 s; ready at once in the first 90 s). Not available in ARAM. |
-| P | shop (in your fountain or while dead; anywhere in Practice). **Undo** (or Ctrl+Z) takes back your last buys/sells while you're still shopping. Click for details; right-click or double-click to buy, including from the build row. Right-click an item you can't afford yet to **quick buy** its parts: the combination of components that uses the most gold. Shift+right-click removes a build entry. |
+| P | shop (buy and sell at your base or while dead, including in Practice). **Undo** (or Ctrl+Z) takes back your last buys/sells while you're still shopping. Click for details; right-click or double-click to buy, including from the build row. Right-click an item you can't afford yet to **quick buy** its parts: the combination of components that uses the most gold. Shift+right-click removes a build entry. |
 | A | arm attack-move, then left-click to issue it. Settings can choose the nearest enemy to you instead of the cursor and bind a separate instant Attack Move Click key. |
 | Backtick (` or ^ on QWERTZ) | target only champions with direct clicks and targeted spells; does not filter attack-move. In the default hold mode, holding it works while held and a quick tap switches it on or off; Settings > Gameplay can make the key a pure toggle or always on. The **Champions only** button above the minimap toggles it too. |
 | S | stop |
-| B | recall to base (a 0.5s startup, then 8s; cancelled by damage or moving) |
+| B | recall to base (a 0.5s startup, then 8s; cancelled by damage, moving, placing a ward, or activating Oracle Lens) |
 | Y or Z | lock/unlock camera (edge-pan or arrow keys when unlocked; speed in Settings), hold Space = center on your champion. A locked camera stays exactly on your champion. |
 | Mouse wheel | zoom |
-| Tab | hold to show the scoreboard (with creep score); hover an item to inspect it |
+| Tab | hold to show the scoreboard (with creep score); release to close it. Hover an item to inspect it. |
 | Tab (jungle timers) | normal camp countdowns are shown only after your team witnessed the final monster die; otherwise their state is unknown. Dragons and major objectives remain public. Click a known countdown to ping it to your team ("Dragon spawns at 12:30"), which also shows in the kill feed. |
 | G / V / H | hold G for the tactical ping wheel, V for an immediate retreat ping, hold H for the vision wheel. Flick toward an option and release, or tap for Attention / Enemy Vision. Aim at the battlefield or minimap; only teammates see the markers. Artwork is temporary. |
 | Esc | menu (Resume / **Settings** / leave) |
-| F11 or Alt+Enter | fullscreen on/off anywhere (also Settings > Display; saved) |
+| F11 or Alt+Enter | fullscreen on/off anywhere (also Settings > Display; saved). Fullscreen keeps the cursor on the game screen for edge panning; Alt+Tab releases it. |
 | F1 / F2 / F3 / F4 | Practice only: level up / +1000 gold / reset cooldowns & mana / max ability ranks |
 | Minimap | left-click and drag to look around without changing camera lock; right-click to move there. Skillshots and ground-targeted abilities aim at the map spot under the cursor while it's over the minimap: quick cast with the cursor there, or arm the ability and left-click the minimap, and it fires in that direction (targeted abilities still need a target on the battlefield). |
 
@@ -166,15 +153,35 @@ units are gray. The HUD health bar and ground rings use the same palette.
 online) below. Kills appear underneath with the killer's portrait (smaller portraits for assists),
 crossed swords and the victim, in blue (your team) or red (enemies). The minimap shows champions as
 their portraits in blue or red circles (yours in gold) and draws the route you're walking as a white
-line. Your keystone rune sits on your portrait with its cooldown and stacks; keystones also play their own visuals when
-they go off (Electrocute lightning, Dark Harvest's scythe and soul, Demolish crystals, Comet, Aery, Glacial ice...).
+line. Critical damage numbers are larger and end in **!**. Your keystone rune sits on your portrait with its
+cooldown and stacks; keystones also play their own visuals when they go off (Electrocute lightning, Dark Harvest's
+scythe and soul, Demolish crystals, Comet, Aery, Glacial ice...).
 
 **Stealth:** you and your allies see a stealthed champion as a see-through violet shimmer with an outline. Enemies
 who reveal it (standing close, a Control Ward, reveal effects, or hitting it) only see a flashing outline.
+Basic attacks reveal the attacker to the target's team for 2 seconds, even from fog or stealth.
 
-**WASD mode** (Settings > Movement): W A S D walk, **left-click directly targets an enemy**
+**WASD mode** (Settings > Controls): W A S D walk, **left-click directly targets an enemy**
 (one attack, then you keep walking while you hold a direction), right-click still moves/attacks.
 Abilities move to Q E R F, summoner spells to Space / Shift, attack-move to X - all changeable.
+
+**Action mode** (Settings > Controls > Action, Genshin-style) plays like an action game: W A S D walk,
+the camera always stays on you, and attacks and skills **target automatically**, like Genshin Impact.
+Each goes to the enemy with the best score - 70% how close it is, 30% how close it is to where your
+mouse points - with enemy champions counting 1.5x, the enemy you're already fighting 1.2x, and only
+units on screen. A white arrow marks that enemy; pointing right at a unit picks it.
+
+| Action mode | |
+|---|---|
+| Left mouse | attack the marked enemy. **Hold** to keep fighting: moves on to the next enemy and switches to an enemy champion that shows up. Hold it **while walking** to attack whenever an attack is ready and keep walking in between. A tap is exactly one attack. |
+| E / R / F | your first three abilities, cast instantly at the marked enemy (leading moving targets). Heals and shields go to the most wounded ally (or you), dashes and blinks where you walk (else toward the mouse), wards where you point. With no enemy on screen, skills go toward the mouse. |
+| Q | ultimate (Genshin's "burst"); targeted ultimates never go to minions |
+| Shift / Space | summoner spells 1 / 2: Flash blinks where you walk; Ignite and Exhaust only pick champions |
+| Hold right mouse | aim yourself: attacks hit what you point at, skills go exactly to the mouse (Settings > Ability casting applies here) |
+
+Everything else works as above (Ctrl + E R F Q levels up, items 1 2 3 5 6 7, ward 4, B, P, Tab, G / V / H),
+and every key can be changed. Test it with
+`godot --headless --path . -- --auto=practice --map=arena --char=gizmo --action --fog=0 --bots_red=1 --actiontest`.
 
 Key bindings saved by an older version keep working; new actions (like the ward trinket) take their
 default key only if it's free, otherwise a spare one (the trinket then uses T).
@@ -218,34 +225,43 @@ a bot jungler swaps a summoner spell for Smite and starts with a jungle pet.
   that same brush to see in. You still see out. Basic attacks and targeted spells used from brush
   reveal you for 2 seconds; skillshots and area spells don't. Your own team shows faded while in
   brush. Brush works even with fog of war off.
-- **Camps** (from 1:30): Blue Sentinel, Gromp, Murk Wolves (blue's top side), Raptors, Red
-  Brambleback, Krugs (bot side), mirrored for red. Monsters fight whoever hits them (the whole camp),
+- **Camps** (from 1:30, except Gromp and Krugs at 1:42): Blue Sentinel, Gromp, Murk Wolves
+  (blue's top side), Raptors, Red Brambleback and Krugs (bot side), mirrored for red.
+  Monsters fight whoever hits them (the whole camp),
   return home and heal if pulled beyond their leash, grow with the average champion level and give
   gold and experience to the killer's team. Buffs respawn after 5:00, other camps after 2:15.
 - **Buffs:** Blue Sentinel grants Crest of Insight (2 min: ability haste, mana regen), Red Brambleback
   Crest of Cinders (2 min: attacks burn and slow, health regen). Killing a holder takes the buff over.
-- **Rift Scuttler** (river, from 3:30): doesn't fight; killing it leaves a speed shrine with vision.
+- **Rift Scuttler** (river, from 3:15): both sides spawn the first time. After both are killed,
+  one river gets the next Scuttler after 2:30. Killing it leaves a speed shrine with vision.
 - **Dragon** (from 5:00, every 5:00): elemental drakes give the whole team a permanent stacking
   bonus - Infernal (AD/AP), Mountain (armor/MR), Ocean (healing), Cloud (move speed). The 4th drake
   grants that element's Dragon Soul; afterwards the **Elder Dragon** spawns (Aspect of the Elder:
   your damage burns and executes champions below 20% health).
 - **Baron Nashor** (from 20:00, every 6:00): Hand of Baron for the living team (3 min: AD/AP,
   4-second recall, nearby minions empowered). Dragon and Baron telegraph breath / acid attacks.
+- **Jungle plants:** right-click a Blast Cone to launch nearby champions over terrain, a Scryer's
+  Bloom to reveal the area ahead for your team, or Honeyfruit to drop five healing and mana pickups.
 - The minimap shows camps (grey with a countdown while respawning), the top bar the drake count,
-  and your buffs plus your team's drakes are shown above the ability bar.
+  and jungle buffs and your team's drakes are shown above the stats panel. Temporary ability and
+  item buffs, including their remaining time and stacks, appear above the ability bar.
 
 - **Levels & abilities:** XP comes from nearby kills, not elapsed time. The level cap is 21.
   In solo lane, a regular wave plus one melee minion grants level 2. Like League, a lone champion
   gets 95% of a lane minion's XP and nearby allies split 124%.
   You start with one skill point and earn one per level up to 18; levels 19-21 only give stats. Q/W/E go to rank 5, R to rank 3
   (at levels 6/11/16).
-- **Minions** use League's stats (477 HP melee and 296 HP caster minions at the start, upgraded every
-  90 seconds; cannons from 912 HP; 325 movement speed, +25 every 5 minutes from 10:00 to 25:00), sizes
+- **Minions** get upgrades every 90 seconds. Melee, caster and cannon minions have 15% more max HP
+  than the earlier balance (548.55, 340.4 and 1048.8 HP at the start, respectively); supers and the
+  share of minion HP removed by turret shots are unchanged. On Rift, minions have a base speed of 325
+  and waves spawn every 30 seconds from 1:05. Other maps retain their own pacing. Minions use sizes
   (48 melee/caster, 65 cannon/super) and damage rules (half damage to champions, reduced damage to
   structures). They target like League's: the closest enemy minion first, then the closest champion -
   but a champion that hits an allied champion with a basic attack or a targeted spell (not a
   skillshot) draws every nearby minion, and minions also answer enemies attacking their allies.
   They keep a target until something more important shows up, and give up long chases.
+- **Homeguard:** from 20:00 on Aether Rift, leaving your fountain out of champion combat grants
+  a movement speed boost that decays over eight seconds.
 - **Stats & mana:** health, mana (casters only - abilities cost mana), attack damage, ability power,
   attack speed, armor, magic resist, crit, ability haste, penetration, life steal/omnivamp, tenacity,
   move speed... shown in the bottom-left panel.
@@ -330,7 +346,9 @@ traps, knockbacks, beams, zones...), passives and sprites. The bundled character
   blinks her around the target ten times in a second. 3D-rendered 8-direction sprites with a second
   animation set while her pistol is drawn, afterimages and a lightning-spear dash.
 - **G.** - axe bruiser who grows stronger with every kill and empowers abilities of his choice
-  at 50/100/150/200 stacks
+  at 50/100/150/200 stacks. In manual quick casting, hold Q to show its range and release to cast.
+- **Ava** - corrupted summoner with Jürgen and scarab companions, a parrying greatshield and
+  a temporary WEAPON stance.
 - **Zeri** - Summoner's Rift patch 16.23 recreation, with a separate right-click zap and aimed Q,
   terrain-powered W and E, and R chain lightning. Read the green battery bar below mana.
   Stat growth stops at 18 even on maps that allow levels 19-21.
@@ -340,6 +358,20 @@ traps, knockbacks, beams, zones...), passives and sprites. The bundled character
   Steer R with the cursor and press the R binding again to end the charge early. After death,
   Sion rises briefly; any ability key activates his one-use Death Surge. Uses original
   procedural art and CusOba's terrain, items, runes, and match rules.
+- **Nad** - support built on stuns, displacement and time manipulation: a point-and-click water jet
+  that slams enemies into walls for a share of their max health (more against high armor), a spectral wall
+  nobody can walk through (attacks and spells pass), a 3-second stun from across the screen, and an
+  ultimate that speeds up any champion she picks while shattering every enemy around her. Her passive
+  gives her 33% more gold, but items give her 10% less stats.
+- **Link** - The Legend of Zelda's Hero of Hyrule, a high-skill skirmisher (Top or Jungle). Master Sword
+  beams while he's above 90% health; a three-strike combo whose third strike is a Spin Attack (hold Q for a
+  Great Spin); a Hylian Shield whose Perfect Parry (the first 0.3 s) reflects projectiles and staggers melee
+  attackers; an Adventurer's Pouch of six gadgets with their own cooldowns, picked with the C wheel - Remote
+  Bomb, Boomerang, Hookshot, Cryonis, Stasis and Fairy Bottle - that combine with each other, the sword, the
+  shield and the terrain (bomb jumps over walls, shattering ice with a bomb, launching a bomb frozen in Stasis,
+  hookshotting onto his own ice pillar for a lookout, ricochets...); and a charged Light Arrow that crosses
+  the map. Both AD and AP builds work (the shop offers both). Bots never pick him. See
+  `characters/link/TEST.md` for what to try.
 
 Zeri's numbers are based on the [16.23 client data](https://raw.communitydragon.org/16.23/game/data/characters/zeri/zeri.bin.json).
 She uses CusOba's built-in visuals, older item pool, and collision rules. Wall abilities do not
@@ -365,7 +397,9 @@ godot --path . -- --auto=practice --map=arena --selftest --only=ember
 `maps/*.json`: size, walls, spawn, nexus, lanes (lists of points from blue to red),
 towers (lane + order: 0 = outermost) and minion wave settings. A tower entry can use
 `"kind": "inhibitor"` for a lane inhibitor or `"kind": "nexus_turret"` for a base turret.
-Turrets and the Nexus use larger, team-colored artwork; their collision and combat ranges are unchanged.
+Turrets and the Nexus use team-colored artwork. Turrets are drawn larger for visibility without changing
+their collision or combat range. On Two Lanes, wave routes pass beside the Nexus turrets. At the end
+of a lane, minions will advance on a vulnerable Nexus turret or Nexus even beyond their normal aggro range.
 `"waves": {"rift": true, ...}` enables cannon and super minions. With `"mirror": true` you only
 describe the blue half (copied left-right); `"mirror": "rotate"` copies it rotated 180 degrees
 around the centre (diagonal maps - mirrored turrets join the lane they land on). Optional `"tower_stats"`, `"nexus_stats"` and
@@ -375,17 +409,24 @@ character stats). Also `"fog": false` (no fog of war), `"start_gold"`, `"start_l
 
 Terrain and jungle (see `rift.json`):
 - `"walls"`: rectangles `[x, y, w, h]` or polygons `{"poly": [[x, y], ...]}`. Any wall, brush,
-  river or camp entry can add `"mirror": false` to appear only once (e.g. walls crossing the mirror line).
+  river, camp or plant entry can add `"mirror": false` to appear only once (e.g. walls crossing the mirror line).
 - `"brush"`: polygons `[[x, y], ...]` that hide units inside (`"brush_reveal"`: seconds an attacker
   in brush stays revealed, default 2). `"river"`: water polygons (visual; `"river_color"`).
+  Aether Rift uses brush along lane edges, at jungle entrances, by the river and in the two side-lane
+  alcoves. The layout rotates symmetrically for both teams.
 - `"camps"`: `{"kind": "blue" | "red" | "gromp" | "wolves" | "raptors" | "krugs" | "scuttle" | "dragon" | "baron",
   "pos": [x, y]}`, optional `"path"` (Scuttler route), `"first"` / `"respawn"` (seconds). Monster stats
   are in `scripts/units/monster.gd`, camp contents and rewards in `scripts/world/jungle.gd`.
+- `"plants"`: `{"plant": "blast_cone" | "scryers_bloom" | "honeyfruit", "pos": [x, y], "first": 75, "respawn": 300}`.
+  The times are in seconds. A missing `first` spawns at match start; a missing `respawn` means it does not regrow.
+- `"minion_move_speed"` overrides the default time-scaled minion speed on that map; individual
+  `"minion_stats"` overrides still take precedence. `"homeguard_start"` enables Homeguard at that
+  match time. `"single_scuttle_respawn": true` makes the Scuttler camps share one respawn.
 - `"shop"`: where the shop stall is drawn (buying works on the fountain platform). `"lane_width"`:
   drawn half width of the lanes. `"lane_order"`: lane per player slot of a team, `-1` = jungle;
   `"lane_names"` for the lanes.
 - `rift.json` is generated by `maps/tools/rift_gen.py` (Python with `shapely` and `pillow`): edit the
-  paths, clearings, brush and camps there and rerun it; it also writes a preview image.
+  paths, clearings, brush, camps and plants there and rerun it; it also writes a preview image.
 
 ### League-scale balance branch
 
@@ -404,10 +445,9 @@ then cancelable recovery. An out-of-range target cancels early windup or makes a
 miss. Spells with a cast time show a charge ring and a direction cue for aimed casts.
 The custom maps keep their own layouts: Two Lanes is 14,400 by 7,800 units,
 Bridge is 7,560 by 2,340, and Training Arena is 2,880 by 1,800. Aether Rift is 14,800 by 14,800 with
-structures, camps and pits at Summoner's Rift positions.
+familiar structure, camp and pit positions, but uses its own terrain geometry.
 
-Benchmarks include League's 477 HP melee minions and 296 HP casters (with League's growth every 90
-seconds), 750-range turrets, 4,000 HP inhibitors,
+Benchmarks include 90-second minion upgrades, 750-range turrets, 4,000 HP inhibitors,
 and a 5,500 HP Nexus. Two Lanes uses the classic 1:05 first wave, a 30-second wave interval, and
 cannons that become more frequent later in the match. The [League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/Minion)
 is a reference for scale, not a patch lock: custom spells, map layouts, minion growth, and the
@@ -448,6 +488,11 @@ animations, weapon trails and muzzle flashes). `clorinde_render.py` renders the 
 `clorinde_sheets.py` packs them into `characters/clorinde/sprites/` (lossy WebP) and updates the
 sprite block of her character.json. Godot ignores the `.py` files.
 
+Link's sprites, props, icons and portrait come the same way from an original model built, rigged and
+animated by Python scripts for Blender 4.5 (`characters/link/art/`, rebuild commands in its README); his
+sprite block is the generated `characters/link/sprite.json`. His sounds are named cues
+(`characters/link/sfx/README.md`) that fall back to synthesized stand-ins until audio files are added.
+
 All four lane minion types use Blender-rendered PNGs in [assets/minions](./assets/minions),
 with separate blue and red palettes. Lane minions use League's gameplay radii (48 for melee and
 caster minions, 65 for cannon and super minions) and their sprites scale with them. Edit the eight scenes in
@@ -470,6 +515,7 @@ The script regenerates both the Blender file and the PNGs, overwriting any manua
 - `scripts/content.gd` - loads character/map/item folders
 - `scripts/world/fog.gd` - fog of war (vision, wall occlusion, brush, fog rendering)
 - `scripts/ui/hud.gd`, `shop.gd`, `item_ui.gd` - in-match UI; `settings_menu.gd` + `scripts/controls.gd` - settings and key bindings
+- `scripts/action_aim.gd` - Action mode auto-targeting (target scores, which ally/enemy/direction each skill goes to, leading)
 
 The host simulates everything; clients send commands and receive ~20 snapshots per second.
 Practice mode is just a host without other players.
@@ -478,7 +524,7 @@ Testing helpers (command line, after `--`): `--auto=practice|host|join`, `--char
 `--bots_blue=N`, `--bots_red=N`, `--bot_difficulty=brick|normal|scripting` (or `--blue_difficulty=` /
 `--red_difficulty=`), `--blue_char=a,b` / `--red_char=a,b,c` (bot characters in order), `--autopilot[=difficulty]`,
 `--speed=4`, `--shots=5,10 --shot=prefix`, `--quit_at=20`, `--cam=x,y --zoom=0.5` (fixed camera for screenshots),
-`--fog=0`, `--wasd`, `--autobuy`, `--settings_at=2`, `--itemtest=...` (see MODDING.md).
+`--fog=0`, `--wasd`, `--action` (control scheme), `--autobuy`, `--settings_at=2`, `--itemtest=...` (see MODDING.md).
 AI tests: `--aitest=dodge --difficulty=scripting --char=sir_bonk --shooter=gizmo --slot=q` (how many perfectly
 led skillshots hit the bot) and `--aitest=watch` (bot stats and AI time per frame during a match).
 Settings and key bindings are saved in Godot's user folder (`settings.cfg`; on Windows

@@ -36,7 +36,7 @@ extends Node
 ##   time:S         set the match clock to S seconds     ally_minion   spawn an allied minion 500 units behind A
 ##   sum_minion:N   A uses summoner N on that allied minion        kill_ally_minion   it dies
 ##   summons        list A's living summons (kind, HP, distance to A, statuses)
-##   counter:ID=V   set A's counter ID to V (e.g. counter:g_stacks=50)   cmdarg:NAME=ARG   A runs a command with one argument
+##   counter:ID=V   set A's counter ID to V (e.g. counter:g_stacks=50)   cmdarg:NAME=ARG   A runs a command with ARG (several: "A/B")
 ##   kit            print A's counters and the HUD's kit state (slot_offers, slot_marks, slot_badges)
 ##   release:SLOT/DX   A releases a "press_cast" key with the cursor DX units right of the enemy (negative = left)
 ##   minions:N      spawn N enemy melee minions in a ring 120 units around the enemy   kill_minions   they die (A's credit)
@@ -49,6 +49,9 @@ extends Node
 ##   tp:X/Y / etp:X/Y   teleport A / the enemy to map point (X, Y) (e.g. next to a wall)   wall   print whether A stands in a wall
 ##   tips           print A's tooltips as the HUD fills them in (short and Shift versions, recasts too)
 ##   bar_mark       print the HP mark A's kit draws on B's health bar (Sniff's Assassinate kill line)
+##   cast_self:r / cast_ally:r   A casts on itself / on the ally ("ally" step first) - "ally" or "champion" targeting
+##   cast_beyond:w=D   A casts w at the spot D units past the enemy, seen from A (negative: in front of it)
+##   walls          list the temporary walls ("wall" effect) standing right now
 ##   vcast:q/DEG    A casts a "vector" ability: first point on the enemy, second point toward DEG degrees from it
 ##   cast_at:e/DX/DY   A casts at the point A + (DX, DY) (cooldown/mana reset)    cursor:DX/DY   A's cursor = A + (DX, DY)
 ##   ally_at:DX/DY  move the ally (spawned with "ally") to A + (DX, DY)     ahp:F   set the ally's HP fraction
@@ -128,6 +131,25 @@ func _ready() -> void:
 				a.mana = a.stats.max_mana
 				print("[itemtest] cast %s -> %s" % [arg, str(a.cast(arg, b.global_position, b.net_id))])
 				await _wait(1.5 if what == "cast" else 0.05)
+			"cast_self", "cast_ally":
+				var who2: Champion = ally if what == "cast_ally" and ally != null else a
+				a.cooldowns[arg] = 0.0
+				a.mana = a.stats.max_mana
+				print("[itemtest] cast %s on %s -> %s" % [arg, who2.display_name, str(a.cast(arg, who2.global_position, who2.net_id))])
+				await _wait(1.5)
+			"cast_beyond":
+				var kv4 := arg.split("=")
+				var at2: Vector2 = b.global_position + (b.global_position - a.global_position).normalized() * (float(kv4[1]) if kv4.size() > 1 else 0.0)
+				a.cooldowns[kv4[0]] = 0.0
+				a.mana = a.stats.max_mana
+				print("[itemtest] cast %s at %s -> %s" % [kv4[0], str(at2.round()), str(a.cast(kv4[0], at2, 0))])
+				await _wait(0.1)
+			"walls":
+				for wid in world.map.temp_walls:
+					var tw: Dictionary = world.map.temp_walls[wid]
+					print("[itemtest] wall %d center %s axis %s size %s cells %d" % [wid, str(Vector2(tw.center).round()), str(Vector2(tw.axis).snapped(Vector2(0.01, 0.01))),
+						str(Vector2(tw.half) * 2.0), tw.cells.size()])
+				print("[itemtest] walls: %d" % world.map.temp_walls.size())
 			"monster":
 				var at := b.global_position
 				b.teleport(at + Vector2(0, 3000))
@@ -163,7 +185,8 @@ func _ready() -> void:
 				# What a client would see: apply A's snapshot to a fresh puppet copy.
 				var p := Champion.new()
 				p.puppet = true
-				p.def = a.def
+				p.world = world
+				p.setup({"peer": a.peer, "team": a.team, "character": a.char_id, "pos": a.global_position})
 				p.apply_net_state(a.net_state())
 				print("[itemtest] net: hp %d/%d bond %.0f (host %.0f) level %d cds %s recast %s charges %s (host %s %s)" % [p.hp, p.stats.max_hp,
 					p.bond, a.bond, p.level, str(p.cooldowns.values().map(func(x): return snappedf(x, 0.1))),
@@ -343,7 +366,8 @@ func _ready() -> void:
 				print("[itemtest] counter %s = %s" % [kv2[0], str(a.counters[kv2[0]])])
 			"cmdarg":
 				var kv3 := arg.split("=")
-				a.command(kv3[0], [kv3[1] if kv3.size() > 1 else ""])
+				# Several arguments are separated by "/" (e.g. "select_variant=e/boomerang").
+				a.command(kv3[0], Array(kv3[1].split("/")) if kv3.size() > 1 and kv3[1].contains("/") else [kv3[1] if kv3.size() > 1 else ""])
 				await _wait(0.15)
 			"bar_mark":
 				# The HP mark A's kit draws on B's health bar (e.g. Sniff's Assassinate kill line).
@@ -544,7 +568,9 @@ func _ready() -> void:
 				await _wait(0.1)
 				print("[itemtest] fed %d kills: counters=%s empower_points=%d" % [int(v), str(a.counters), a.empower_points])
 			"empower":
-				print("[itemtest] empower %s -> %s (points left %d)" % [arg, str(a.empower(arg)), a.empower_points])
+				a.command("empower", [arg])
+				await _wait(0.1)
+				print("[itemtest] empower %s: points left %d counters=%s empowered=%s" % [arg, a.empower_points, str(a.counters), str(a.empowered)])
 			_:
 				print("[itemtest] UNKNOWN STEP ", what)
 	print("[itemtest] done")

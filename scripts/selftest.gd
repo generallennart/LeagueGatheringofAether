@@ -54,6 +54,9 @@ func _ready() -> void:
 	if Game.cmdline.get("selftest") == "classic_items":
 		await _test_classic_items()
 		return
+	if Game.cmdline.get("selftest") == "attack_items":
+		_test_attack_items()
+		return
 	if Game.cmdline.get("selftest") == "colorblind":
 		await _test_colorblind()
 		return
@@ -62,6 +65,24 @@ func _ready() -> void:
 		return
 	if Game.cmdline.get("selftest") == "playtest_fixes":
 		await _test_playtest_fixes()
+		return
+	if Game.cmdline.get("selftest") == "kits":
+		await _test_kits()
+		return
+	if Game.cmdline.get("selftest") == "nad":
+		await _test_nad()
+		return
+	if Game.cmdline.get("selftest") == "link_engine":
+		await _test_link_engine()
+		return
+	if Game.cmdline.get("selftest") == "link":
+		await _test_link()
+		return
+	if Game.cmdline.get("selftest") == "link_show":
+		await _link_show()
+		return
+	if Game.cmdline.get("selftest") == "link_net":
+		await _test_link_net()
 		return
 	for e in world.entities.values():
 		if e is Dummy:
@@ -111,9 +132,11 @@ func _ready() -> void:
 			c.statuses.clear()
 			before = dummy.total_taken
 			var n_before := world.entities.size()
-			var target := dummy
+			var target: Unit = dummy
 			if ab.targeting == "ally":
 				target = ally
+			elif ab.targeting == "champion":
+				target = c   # any champion: the dummies aren't champions, so the caster picks itself
 			world.aim_slot = slot
 			world.test_aim = target.global_position
 			await get_tree().create_timer(0.35).timeout
@@ -796,6 +819,16 @@ func _test_balance() -> void:
 	var inhibitor: Tower
 	var guards: Array[Tower] = []
 	var lane_turrets: Array[Tower] = []
+	var route_cannons: Array[Minion] = []
+	for team in 2:
+		for lane_id in world.map.lane_count():
+			var start: Vector2 = world.map.lane(team, lane_id)[0]
+			route_cannons.append(world.spawn("minion", {"team": team, "lane": lane_id, "type": "siege", "pos": start}))
+	await _frames(105)
+	for c in route_cannons:
+		var along := c.lane[0].direction_to(c.lane[1]).dot(c.global_position - c.lane[0])
+		ok = _check(along > 350.0, "team %d cannon clears the Nexus turret on lane %d" % [c.team, world.map.nearest_lane(c.lane[0])]) and ok
+		world.despawn(c)
 	for s in world.structures:
 		if s.team != 1:
 			continue
@@ -815,10 +848,14 @@ func _test_balance() -> void:
 	var lethal := 50000.0
 	ok = _check(is_zero_approx(inhibitor.take_damage(lethal, null, "true")), "lane turrets protect inhibitor") and ok
 	ok = _check(guards[0].is_protected() and base.is_protected(), "intact inhibitors protect base") and ok
+	var test_time := world.time
 	world.wave_count = 2
-	world._waves(world.wave_timer)
+	world.time = world.map.first_wave + 2.0 * world.map.wave_interval
+	world.next_wave_at = world.time
+	world._waves()
 	world.time += 6.0
 	world._run_scheduled()
+	world.time = test_time
 	var cannons := 0
 	var wave_units := 0
 	for u in world.units:
@@ -1042,6 +1079,87 @@ func _mayhem_result(ok: bool, prefix: String) -> void:
 	get_tree().quit(0 if ok else 1)
 
 
+## --auto=practice --map=arena --char=null --selftest=attack_items --autobuy=0 --fog=0
+func _test_attack_items() -> void:
+	var c := world.local_champion
+	if not _check(c.char_id == "null", "attack_items requires --char=null"):
+		get_tree().quit(1)
+		return
+	for u in world.units.duplicate():
+		if u is Dummy:
+			world.despawn(u)
+	c.rune_state = null
+	c.items.fill(null)
+	c._items_changed()
+	c.max_ranks()
+	c.base_stats.crit_chance = 1.0
+	c.base_stats.crit_damage = 2.0
+	c.recompute_stats()
+	c.teleport(Vector2(900, 750))
+	var target: Dummy = world.spawn("dummy", {"pos": c.global_position + Vector2(200, 0), "hp": 100000.0})
+	c.perform_attack(target, 0.0)
+	for shot in world.entities.values().filter(func(e): return e is Projectile):
+		shot._physics_process(1.0)
+	var ok := _check(is_equal_approx(target.total_taken, c.stats.attack_damage * 2.0),
+		"Null's guaranteed basic crit deals twice normal damage")
+	var numbers := world.fx_layer.get_children().filter(func(e): return e is Fx and e.kind == "num")
+	ok = _check(not numbers.is_empty() and numbers[-1].d.text.ends_with("!") and numbers[-1].d.big,
+		"basic crit damage has an emphasized critical number") and ok
+
+	c.mana = c.stats.max_mana
+	ok = _check(c.cast("w", c.global_position, 0), "Null can cast W for crit tests") and ok
+	c.recompute_stats()
+	var before := target.total_taken
+	c.trigger("attack", target, null, {"crit_hit": true, "onhit": true})
+	var w_damage: float = 80.0 + 0.2 * c.stats.ability_power
+	ok = _check(is_equal_approx(target.total_taken - before, w_damage * 2.0),
+		"Null W inherits the attack crit multiplier exactly once") and ok
+	numbers = world.fx_layer.get_children().filter(func(e): return e is Fx and e.kind == "num")
+	ok = _check(not numbers.is_empty() and numbers[-1].d.text.ends_with("!"),
+		"Null W critical on-hit damage is marked as a crit") and ok
+	before = target.total_taken
+	c.trigger("attack", target, null, {"crit_hit": false, "onhit": true})
+	numbers = world.fx_layer.get_children().filter(func(e): return e is Fx and e.kind == "num")
+	ok = _check(is_equal_approx(target.total_taken - before, w_damage) and not numbers[-1].d.text.ends_with("!"),
+		"Null W normal on-hit damage is not multiplied or marked critical") and ok
+	var mon: Monster = world.spawn("monster", {"kind": "red_brambleback", "pos": c.global_position + Vector2(0, 300),
+		"home": c.global_position + Vector2(0, 300), "camp": -1, "level": 11})
+	mon.base_stats.magic_resist = 0.0
+	mon.recompute_stats()
+	mon.hp = mon.stats.max_hp
+	before = mon.hp
+	c.trigger("attack", mon, null, {"crit_hit": true, "onhit": true})
+	ok = _check(is_equal_approx(before - mon.hp, 120.0), "Null W crits still respect the 120 monster cap") and ok
+	world.despawn(mon)
+
+	c.statuses.clear()
+	c.items[0] = c.new_instance("runaans_hurricane")
+	c._items_changed()
+	c.recompute_stats()
+	var others: Array[Dummy] = []
+	for offset in [Vector2(200, 100), Vector2(200, -100), Vector2(300, 0)]:
+		others.append(world.spawn("dummy", {"pos": c.global_position + offset, "hp": 100000.0}))
+	c.trigger("attack", target, null, {"crit_hit": true, "onhit": true})
+	ok = _check(world.entities.values().all(func(e): return not e is Projectile),
+		"replaying on-hit effects does not launch Runaan bolts") and ok
+	before = target.total_taken
+	c.perform_attack(target, 0.0)
+	var shots := world.entities.values().filter(func(e): return e is Projectile)
+	ok = _check(shots.size() == 3, "one ranged attack launches the main shot and exactly two Runaan bolts") and ok
+	for shot in shots:
+		shot._physics_process(1.0)
+	ok = _check(world.entities.values().all(func(e): return not e is Projectile),
+		"Runaan bolt on-hit events never create more bolts") and ok
+	ok = _check(is_equal_approx(target.total_taken - before, c.stats.attack_damage * 2.0 + 30.0),
+		"the primary target receives its attack and Peck exactly once") and ok
+	var bolt_damage: float = 0.4 * c.stats.attack_damage * 2.0 + 30.0
+	ok = _check(others.filter(func(u): return is_equal_approx(u.total_taken, bolt_damage)).size() == 2
+		and others.filter(func(u): return u.total_taken == 0.0).size() == 1,
+		"only two secondary targets receive a critical bolt and Peck once each") and ok
+	print("[attack_items] ", "passed" if ok else "failed")
+	get_tree().quit(0 if ok else 1)
+
+
 func _test_classic_items() -> void:
 	var player := world.local_champion
 	var start := Vector2(900, 750)
@@ -1085,6 +1203,11 @@ func _test_match_fixes() -> void:
 	var center := world.map.size * 0.5
 	var shop := world.hud.shop
 	player.gold = 500.0
+	var spawn := player.global_position
+	player.teleport(center)
+	var ok := _check(player.buy("boots") == player.shop_closed_reason() and not player.has_item("boots")
+		and is_equal_approx(player.gold, 500.0), "practice rejects an affordable purchase away from base")
+	player.teleport(spawn)
 	shop.toggle()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1096,15 +1219,21 @@ func _test_match_fixes() -> void:
 	click.global_position = click.position
 	get_viewport().push_input(click, true)
 	var purchased = player.item_def(0)
-	var ok := _check(purchased != null and purchased.id == "boots" and is_equal_approx(player.gold, 200.0),
-		"right-clicking the build row buys boots exactly once")
+	ok = _check(purchased != null and purchased.id == "boots" and is_equal_approx(player.gold, 200.0),
+		"right-clicking the build row at base buys boots exactly once") and ok
 	click.pressed = false
 	get_viewport().push_input(click, true)
 	shop.toggle()
-	world.hud.show_scores(true)
+	var focus_button := Button.new()
+	world.hud.ui_root.add_child(focus_button)
+	focus_button.grab_focus()
+	var scoreboard_key := Controls.event_from_code(Controls.code_of("scoreboard").get_slice("|", 0))
+	scoreboard_key.pressed = true
+	get_viewport().push_input(scoreboard_key)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var scores := world.hud.scores
+	ok = _check(scores.visible and focus_button.has_focus(), "the scoreboard key opens scores without changing GUI focus") and ok
 	var motion := InputEventMouseMotion.new()
 	motion.position = scores.get_global_transform_with_canvas() * Vector2(486, 72)
 	motion.global_position = motion.position
@@ -1112,7 +1241,25 @@ func _test_match_fixes() -> void:
 	var item_id := scores._get_tooltip(Vector2(486, 72))
 	ok = _check(get_viewport().gui_get_hovered_control() == scores and item_id == "boots"
 		and scores._get_tooltip(Vector2(522, 72)) == "", "scoreboard receives hover and only occupied slots show items") and ok
-	world.hud.show_scores(false)
+	scoreboard_key.pressed = false
+	get_viewport().push_input(scoreboard_key)
+	ok = _check(not scores.visible, "releasing the scoreboard key closes scores") and ok
+	focus_button.queue_free()
+
+	var buff := {"type": "buff", "id": "test_guard", "target": "self", "duration": 3.0, "max_stacks": 3}
+	Effects.run(buff, {"caster": player})
+	Effects.run(buff, {"caster": player})
+	Effects.run({"type": "buff", "id": "test_hidden", "target": "self", "duration": 9.0, "hidden": true}, {"caster": player})
+	var buffs := player.hotbar_buffs()
+	ok = _check(buffs.size() == 1 and buffs[0][0] == "Test Guard" and buffs[0][2] == 2
+		and absf(float(buffs[0][1]) - world.time - 3.0) < 0.01, "only the visible buff appears with its refreshed expiry and stacks") and ok
+	world._rpc_hotbar_buffs(buffs)
+	player.puppet = true
+	ok = _check(player.hotbar_buffs() == buffs, "a guest reads the owner's replicated buff row rather than local statuses") and ok
+	player.puppet = false
+	player._update_statuses(3.1)
+	ok = _check(player.hotbar_buffs().is_empty() and not player.find_status("test_hidden").is_empty(), "expired buffs leave the hotbar") and ok
+	player.remove_status_id("test_hidden")
 
 	for u in world.units.duplicate():
 		if u is Dummy:
@@ -1266,8 +1413,68 @@ func _test_rift() -> void:
 		ok = _check(_reachable(l[0], l[l.size() - 1]), "%s lane connects both bases" % m.lane_name(i)) and ok
 	for c in m.camps:
 		ok = _check(not m.is_wall(c.pos) and _reachable(m.spawn_point(0), c.pos), "%s camp (side %d) is reachable" % [c.kind, c.side]) and ok
+	var alcoves_ok := true
+	for rotate in [false, true]:
+		var pocket := Vector2(1020, 1010)
+		var door_a := Vector2(1290, 3400)
+		var door_b := Vector2(3400, 1290)
+		if rotate:
+			pocket = m.mirror_point(pocket)
+			door_a = m.mirror_point(door_a)
+			door_b = m.mirror_point(door_b)
+		alcoves_ok = alcoves_ok and not m.blocked_at(pocket, 135.0) and m.brush_at(pocket) > 0
+		alcoves_ok = alcoves_ok and not m.blocked_at(door_a, 190.0) and not m.blocked_at(door_b, 190.0)
+		alcoves_ok = alcoves_ok and _reachable(door_a, pocket) and _reachable(pocket, door_b)
+	ok = _check(alcoves_ok, "both alcoves have concealed pockets and two playable exits") and ok
+
+	var first_blue := _camp("blue", 0)
+	var saved_time := world.time
+	var physics_enabled := world.is_physics_processing()
+	world.set_physics_process(false)
+	world.time = 64.999
+	world._waves()
+	ok = _check(world.wave_count == 0, "first wave does not spawn early") and ok
+	world.time = 65.0
+	world._waves()
+	ok = _check(world.wave_count == 1 and world.next_wave_at == 95.0 and world.units.filter(func(u): return u is Minion).size() == 6,
+		"first minion spawns on each route at 1:05 without an extra simulation tick") and ok
+	world.time = 65.792
+	world._run_scheduled()
+	ok = _check(world.units.filter(func(u): return u is Minion).size() == 12, "second minion uses the exact wave-relative spawn time") and ok
+	world.time = 70.0
+	world._run_scheduled()
+	for u in world.units.duplicate():
+		if u is Minion:
+			world.despawn(u)
+	world.time = 90.0
+	world.hud.show_scores(true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok = _check(not world.hud._score_boxes.any(func(b): return b[2][1] == first_blue.pos),
+		"an unwitnessed normal camp remains unknown even at its initial spawn deadline") and ok
+	world.hud.show_scores(false)
+	world.time = saved_time
+	world.set_physics_process(physics_enabled)
 
 	# ---- brush
+	var usable_brush := true
+	for patch in m.brushes:
+		var center := Vector2.ZERO
+		for p in patch:
+			center += p
+		center /= patch.size()
+		var brush_id := m.brush_at(center)
+		usable_brush = usable_brush and brush_id > 0 and _reachable(m.spawn_point(0), center)
+		for k in 8:
+			var inside := center + Vector2.from_angle(TAU * k / 8.0) * 120.0
+			usable_brush = usable_brush and not m.is_wall(inside) and m.brush_at(inside) == brush_id
+	ok = _check(usable_brush, "every brush patch is reachable and has room to maneuver while concealed") and ok
+	var covered_routes := true
+	for p in [Vector2(1030, 3650), Vector2(980, 5300), Vector2(2370, 2080),
+			Vector2(11350, 13855), Vector2(10330, 13200), Vector2(6270, 6550),
+			Vector2(8060, 8530), Vector2(4270, 6340), Vector2(8050, 10500)]:
+		covered_routes = covered_routes and m.brush_at(p) > 0 and m.brush_at(m.size - p) > 0
+	ok = _check(covered_routes, "both sides have brush for lane ambushes, jungle entries and river rotations") and ok
 	var red: Champion = world.spawn("champion", {"peer": 4242, "team": 1, "character": blue.char_id, "name": "Red", "pos": m.size * 0.5})
 	var b: PackedVector2Array = m.brushes[0]
 	var spot := Vector2.ZERO
@@ -1301,7 +1508,7 @@ func _test_rift() -> void:
 	red.flags = red._compute_flags()
 	_vision()
 	ok = _check(world.can_see(red, 0), "a basic attack from brush reveals the attacker") and ok
-	red._update_statuses(World.BRUSH_REVEAL + 0.1)
+	red._update_statuses(World.COMBAT_REVEAL + 0.1)
 	red.flags = red._compute_flags()
 	_vision()
 	ok = _check(not world.can_see(red, 0), "the brush reveal wears off") and ok
@@ -1311,14 +1518,28 @@ func _test_rift() -> void:
 	red.flags = red._compute_flags()
 	_vision()
 	ok = _check(not world.can_see(red, 0), "with fog of war off, stealth still hides champions outside brush") and ok
+	blue.teleport(red.global_position + red.global_position.direction_to(m.size * 0.5) * 350.0)
+	red.perform_attack(blue, 0.0)
+	red.flags = red._compute_flags()
+	_vision()
+	ok = _check(m.brush_at(red.global_position) == 0 and world.can_see(red, blue.team) and red.has_status("stealth"),
+		"a basic attack in the open reveals a stealthed attacker without removing stealth") and ok
+	red._update_statuses(World.COMBAT_REVEAL + 0.1)
+	red.flags = red._compute_flags()
+	_vision()
+	ok = _check(not world.can_see(red, blue.team), "the attacker is hidden again after the reveal wears off") and ok
 	red.statuses.clear()
 	red.flags = red._compute_flags()
 	_vision()
 	ok = _check(world.can_see(red, 0), "with fog of war off, champions outside brush are visible") and ok
 	world.fog.dark = true
 	red.teleport(m.spawn_point(1))
+	ok = _test_rift_plants(blue, red) and ok
 
 	# ---- jungle camps
+	world.time = 89.999
+	jg.tick(0.01)
+	ok = _check(jg.camps.all(func(camp): return camp.alive.is_empty()), "no regular camp or objective spawns before 1:30") and ok
 	world.time = 90.0
 	jg.tick(0.01)
 	var bc := _camp("blue", 0)
@@ -1327,6 +1548,14 @@ func _test_rift() -> void:
 	if sentinel == null:
 		get_tree().quit(1)
 		return
+	var gromp := _camp("gromp", 0)
+	var krugs := _camp("krugs", 0)
+	world.time = 101.999
+	jg.tick(0.01)
+	ok = _check(gromp.alive.is_empty() and krugs.alive.is_empty(), "Gromp and Krugs do not spawn with the other camps") and ok
+	world.time = 102.0
+	jg.tick(0.01)
+	ok = _check(gromp.alive.size() == 1 and krugs.alive.size() == 2, "Gromp and Krugs first spawn at 1:42") and ok
 	blue.teleport(sentinel.home + Vector2(0, 250))
 	sentinel.take_damage(50.0, blue, "physical", {"attack": true})
 	ok = _check(sentinel.attack_target == blue, "a monster fights back when hit") and ok
@@ -1372,9 +1601,17 @@ func _test_rift() -> void:
 	red.teleport(m.spawn_point(1))
 
 	# ---- Rift Scuttler, Drakes, Elder, Baron
-	world.time = 210.0
+	var top_crab := _camp("scuttle", 0)
+	var other_crab := _camp("scuttle", 1)
+	world.time = 194.999
 	jg.tick(0.01)
-	var crab: Monster = _camp("scuttle", 0).alive[0]
+	ok = _check(top_crab.alive.is_empty() and other_crab.alive.is_empty(), "no Scuttlers before 3:15") and ok
+	world.time = 195.0
+	jg.tick(0.01)
+	if not _check(top_crab.alive.size() == 1 and other_crab.alive.size() == 1, "both initial Scuttlers spawn at 3:15"):
+		get_tree().quit(1)
+		return
+	var crab: Monster = top_crab.alive[0]
 	blue.teleport(crab.global_position + Vector2(0, 150))
 	crab.take_damage(1.0e6, blue, "true")
 	var shrine: Summon = null
@@ -1383,6 +1620,17 @@ func _test_rift() -> void:
 			shrine = e
 	shrine.flags = shrine._compute_flags() if shrine != null else 0
 	ok = _check(shrine != null and not shrine.targetable(), "killing the Rift Scuttler leaves an untargetable vision shrine") and ok
+	ok = _check(is_inf(float(top_crab.next)) and float(other_crab.next) < 0.0, "first Scuttler death waits for the other river") and ok
+	world.time = 200.0
+	other_crab.alive[0].take_damage(1.0e6, blue, "true")
+	var next_crab: Array = [top_crab, other_crab].filter(func(c): return is_finite(float(c.next)))
+	ok = _check(next_crab.size() == 1 and float(next_crab[0].next) == 350.0,
+		"only one river is scheduled 2:30 after the second Scuttler dies") and ok
+	var replicated := Jungle.new(world)
+	replicated.apply_state(jg.state(world.local_team))
+	ok = _check(replicated.camps[top_crab.id].known_next[world.local_team] == jg.known_deadline(top_crab.id, world.local_team) \
+		and replicated.camps[other_crab.id].known_next[world.local_team] == jg.known_deadline(other_crab.id, world.local_team),
+		"guest Scuttler timers preserve only that team's known schedule") and ok
 	world.time = 300.0
 	jg.tick(0.01)
 	var ally: Champion = world.spawn("champion", {"peer": 4243, "team": 0, "character": blue.char_id, "name": "Ally", "pos": m.spawn_point(0)})
@@ -1421,8 +1669,51 @@ func _test_rift() -> void:
 	ok = _check(is_equal_approx(blue.recall_timer, 4.0 + Champion.RECALL_STARTUP), "Hand of Baron empowers recall (4s after the startup)") and ok
 	blue._cancel_recall()
 	var mn: Minion = world.spawn("minion", {"team": 0, "lane": 1, "type": "melee", "pos": blue.global_position + Vector2(80, 0)})
+	ok = _check(is_equal_approx(mn.stats.move_speed, 325.0), "late Rift minions retain the same movement speed as the first wave") and ok
 	jg._auras()
 	ok = _check(mn.statuses.any(func(s): return s.key == "baron_aura"), "Hand of Baron empowers nearby minions") and ok
+	var fountain := m.spawn_point(0)
+	world.time = 1199.999
+	ally.teleport(fountain)
+	ally._tick_homeguard()
+	ally.teleport(fountain + Vector2(m.fountain_radius + 100.0, 0))
+	ally._tick_homeguard()
+	ok = _check(ally.find_status("homeguard").is_empty(), "leaving the fountain before 20:00 grants no Homeguard") and ok
+	world.time = 1200.0
+	ally.teleport(fountain)
+	ally._tick_homeguard()
+	ally.teleport(fountain + Vector2(m.fountain_radius + 100.0, 0))
+	ally._tick_homeguard()
+	ally.recompute_stats()
+	var departure_speed: float = ally.stats.move_speed
+	ally._update_statuses(4.0)
+	ally.recompute_stats()
+	var midway_speed: float = ally.stats.move_speed
+	ally._update_statuses(4.01)
+	ally.recompute_stats()
+	ok = _check(departure_speed > midway_speed and midway_speed > ally.stats.move_speed and ally.find_status("homeguard").is_empty(),
+		"late fountain departure grants Homeguard and it decays to normal") and ok
+
+	var lane_end: Vector2 = m.lane(0, 0)[-1]
+	var base: Tower
+	var remaining_guard: Tower
+	for t: Tower in world.structures:
+		if t.team != 1:
+			continue
+		if t.is_nexus:
+			base = t
+		elif t.is_nexus_turret and (remaining_guard == null or lane_end.distance_squared_to(t.global_position)
+				> lane_end.distance_squared_to(remaining_guard.global_position)):
+			remaining_guard = t
+	for t: Tower in world.structures:
+		if t.team == 1 and t != base and t != remaining_guard:
+			t.die()
+	remaining_guard.set_physics_process(false)
+	var siege: Minion = world.spawn("minion", {"team": 0, "lane": 0, "type": "siege", "pos": lane_end})
+	world.next_wave_at = world.time + m.wave_interval
+	await _frames(220)
+	ok = _check(base.is_protected() and siege.attack_target == remaining_guard and remaining_guard.hp < remaining_guard.stats.max_hp,
+		"minions push beyond the lane endpoint and damage the last standing Nexus turret") and ok
 	print("[rift] ", "passed" if ok else "failed")
 	await get_tree().create_timer(1.0, true, false, true).timeout
 	get_tree().quit(0 if ok else 1)
@@ -1433,6 +1724,87 @@ func _camp(kind: String, side: int) -> Dictionary:
 		if c.kind == kind and (side < 0 or int(c.side) == side):
 			return c
 	return {}
+
+
+func _test_rift_plants(blue: Champion, red: Champion) -> bool:
+	var m := world.map
+	var ok := true
+	var saved_time := world.time
+	var blue_at := blue.global_position
+	var red_at := red.global_position
+	var accessible := m.plants.size() == 12 and m.plants.all(func(p):
+		return not m.blocked_at(p.pos, 120.0) and _reachable(m.spawn_point(0), p.pos))
+	ok = _check(accessible, "all twelve plant sites are accessible") and ok
+	world.time = 74.999
+	world._run_scheduled()
+	ok = _check(not world.units.any(func(u): return u is JunglePlant), "first Blast Cones do not grow before 1:15") and ok
+	world.time = 75.0
+	world._run_scheduled()
+	var cone := _rift_plant("blast_cone")
+	if not _check(cone != null, "first Blast Cone grows at 1:15"):
+		return false
+	var cone_at := cone.global_position
+	blue.teleport(cone_at + Vector2(-130, 0))
+	_vision()
+	ok = _check(cone.take_damage(100.0, blue, "magic", {"spell": true}) == 0.0
+		and world.pick_unit(cone_at, blue.team, true, 14.0, true, false, true) == cone
+		and not world.query(cone_at, 60.0, blue.team).has(cone), "spells ignore a plant but it can be right-clicked") and ok
+	blue.land_attack(cone, 50.0)
+	var launched := blue.forced != null and bool(blue.forced.get("phase", false))
+	if launched:
+		blue._forced_process(0.55)
+		world.time = 75.61
+		world._run_scheduled()
+	ok = _check(cone.dead and launched and blue.global_position.x < 1300.0 and not m.blocked_at(blue.global_position, blue.pathing_radius()),
+		"Blast Cone launches the attacker over the jungle wall and onto the lane") and ok
+	world.time = 180.0
+	world._run_scheduled()
+	var bloom := _rift_plant("scryers_bloom")
+	if not _check(bloom != null, "Scryer's Bloom grows at 3:00"):
+		return false
+	blue.teleport(bloom.global_position + Vector2(-230, 230))
+	red.teleport(bloom.global_position + Vector2(550, -550))
+	blue.land_attack(bloom, 50.0)
+	ok = _check(not red.find_status("scryers_bloom_0").is_empty() and world.fog._sights(blue.team).size() >= 3
+		and world.fog._sights(red.team).is_empty(), "Scryer's Bloom reveals units and terrain only for the attacker team") and ok
+	red.remove_status_id("scryers_bloom_0")
+	world.time = 360.0
+	world._run_scheduled()
+	var honey := _rift_plant("honeyfruit")
+	if not _check(honey != null, "Honeyfruit grows at 6:00"):
+		return false
+	blue.teleport(honey.global_position + Vector2(-180, 0))
+	var old_hp := blue.hp
+	var old_mana := blue.mana
+	blue.hp = blue.stats.max_hp * 0.5
+	blue.mana = 0.0
+	blue.land_attack(honey, 50.0)
+	var fruit := _rift_plant("fruit")
+	ok = _check(fruit != null and world.units.filter(func(u): return u is JunglePlant and u.plant_type == "fruit").size() == 5,
+		"Honeyfruit drops five pickups") and ok
+	if fruit != null:
+		blue.teleport(fruit.global_position)
+		var hp_before := blue.hp
+		fruit._think(0.0)
+		ok = _check(not world.entities.has(fruit.net_id) and blue.hp > hp_before and blue.mana > 0.0 and blue.has_status("slow"),
+			"walking over a fruit restores health and mana, slows, and consumes it") and ok
+	blue.hp = old_hp
+	blue.mana = old_mana
+	world.time = 375.0
+	world._run_scheduled()
+	ok = _check(world.units.any(func(u): return u is JunglePlant and u.plant_type == "blast_cone" and u.global_position == cone_at),
+		"Blast Cone regrows at its configured site and time") and ok
+	world.time = saved_time
+	blue.teleport(blue_at)
+	red.teleport(red_at)
+	return ok
+
+
+func _rift_plant(type: String) -> JunglePlant:
+	for u in world.units:
+		if u is JunglePlant and u.plant_type == type:
+			return u
+	return null
 
 
 func _reachable(a: Vector2, b: Vector2) -> bool:
@@ -1493,10 +1865,12 @@ func _test_feedback() -> void:
 
 	c.teleport(center)
 	c.mana = c.stats.max_mana
-	c.cooldowns.w = 0.0
+	c.cooldowns.w = 0.12
 	var spot := center - Vector2(800, 0)
 	c.command("cast", ["w", spot, 0])
-	checks["a trap aimed beyond its range is not dropped at max range"] = c.pending_cast != null and c.cooldowns.w == 0.0
+	checks["a standard ability buffers a press just before its cooldown ends"] = c.pending_cast == null and c._buffered != null
+	await _frames(12)
+	checks["a buffered trap retains the walk-into-range order"] = c.pending_cast != null and c.cooldowns.w == 0.0
 	await _frames(70)
 	var trap_ok := false
 	for e in world.entities.values():
@@ -1579,8 +1953,8 @@ func _test_feedback() -> void:
 	world.despawn(outer)
 	world.despawn(inner)
 
-	# Minions: League stats, size and damage.
-	var expect := {"melee": [477.0, 12.0, 48.0, 21.0], "ranged": [296.0, 24.0, 48.0, 14.0], "siege": [912.0, 41.0, 65.0, 60.0], "super": [1600.0, 230.0, 65.0, 60.0]}
+	# Minions: raised standard HP; other stats and turret shot fractions are unchanged.
+	var expect := {"melee": [548.55, 12.0, 48.0, 21.0], "ranged": [340.4, 24.0, 48.0, 14.0], "siege": [1048.8, 41.0, 65.0, 60.0], "super": [1600.0, 230.0, 65.0, 60.0]}
 	var stats_ok := true
 	for type in expect:
 		var m: Minion = world.spawn("minion", {"team": 1, "type": type, "pos": Vector2(2400, 1600)})
@@ -1590,9 +1964,12 @@ func _test_feedback() -> void:
 		if type == "melee":
 			checks["minions deal half damage to champions"] = is_equal_approx(m.attack_damage_against(c), 6.0)
 		world.despawn(m)
-	checks["minions have League's health, damage, size, gold and speed"] = stats_ok
+	checks["standard minions have 15% more HP with damage, size, gold, speed and super HP unchanged"] = stats_ok
 	var late: Minion = world.spawn("minion", {"team": 1, "type": "melee", "pos": Vector2(2400, 1600), "upgrades": 5})
-	checks["minions grow every 90 seconds (sixth upgrade: 601.75 HP)"] = is_equal_approx(late.stats.max_hp, 601.75)
+	checks["minions grow every 90 seconds and keep the 15% HP bonus"] = is_equal_approx(late.stats.max_hp, 692.0125)
+	var test_turret: Tower = world.spawn("tower", {"team": 0, "pos": Vector2(2600, 1600)})
+	checks["turret shots still take 45% of a melee minion's health"] = is_equal_approx(test_turret.attack_damage_against(late), late.stats.max_hp * 0.45)
+	world.despawn(test_turret)
 	world.despawn(late)
 
 	# Minion targeting: minions first, unless a champion hurts an allied champion (call for help).
@@ -1628,6 +2005,7 @@ func _test_feedback() -> void:
 	world.time = old_time
 
 	# Quick buy: right-click an item you can't afford to buy the parts that use the most gold.
+	c.teleport(world.map.spawn_point(c.team))
 	for i in Champion.ITEM_SLOTS:
 		c.items[i] = null
 	c._items_changed()
@@ -1651,8 +2029,15 @@ func _test_feedback() -> void:
 
 	# Ward trinket.
 	c.teleport(center)
+	c.trinket_charges = 0
+	c.command("recall", [])
+	c.command("trinket", [center + Vector2(300, 0)])
+	checks["a trinket without a charge does not interrupt recall"] = c.recall_timer > 0.0
+	await _frames(2)
 	c.trinket_charges = 4
-	checks["placing a Stealth Ward uses a charge"] = c.use_trinket(center + Vector2(300, 0)) and c.trinket_charges == 3
+	c.command("trinket", [center + Vector2(300, 0)])
+	checks["placing a Stealth Ward uses a charge and interrupts recall immediately"] = c.trinket_charges == 3 \
+		and c.recall_timer == 0.0 and int(c.net_state()[5]) & Unit.F_RECALL == 0
 	var wards := world.units.filter(func(u): return u is Summon and u.is_ward and u.owner_unit == c)
 	checks["the ward has 3 health and 900 sight"] = wards.size() == 1 and is_equal_approx(wards[0].stats.max_hp, 3.0) and is_equal_approx(wards[0].stats.vision, 900.0)
 	await _frames(70)
@@ -1667,22 +2052,38 @@ func _test_feedback() -> void:
 	await _frames(70)
 	hidden.flags = hidden._compute_flags()
 	var hidden_before := world.can_see(hidden, c.team)
+	c.teleport(world.map.spawn_point(c.team))
 	c.trinket_kind = "ward"
 	checks["swapping to Oracle Lens works in the shop"] = c.swap_trinket("oracle") == "" and c.trinket_kind == "oracle" and c.trinket_max() == 1
+	c.teleport(center)
 	c.trinket_charges = 1
-	checks["Oracle Lens starts a sweep"] = c.use_trinket(c.global_position) and c.trinket_charges == 0 and c.oracle_until > world.time
+	c.command("recall", [])
+	checks["Oracle Lens starts a sweep and interrupts recall"] = c.recall_timer > 0.0 and c.use_trinket(c.global_position) \
+		and c.recall_timer == 0.0 and c.trinket_charges == 0 and c.oracle_until > world.time
 	await _frames(20)
 	hidden.flags = hidden._compute_flags()
 	checks["Oracle Lens reveals and blinds hidden enemy wards"] = not hidden_before and world.can_see(hidden, c.team) and hidden.stats.vision == 0.0
+	c.teleport(world.map.spawn_point(c.team))
 	c.level = 5
 	checks["Farsight Alteration needs level 9"] = c.swap_trinket("farsight") != "" and c.trinket_kind == "oracle"
 	c.level = 9
 	c.swap_trinket("farsight")
 	c.trinket_charges = 1
 	var far_at := c.global_position + Vector2(2500, 0)
-	checks["Farsight places a visible one-hit ward far away"] = c.use_trinket(far_at) and world.units.any(func(u): return u is Summon and not u.dead \
-		and u.display_name == "Farsight Ward" and u.owner_unit == c and is_equal_approx(u.stats.max_hp, 1.0) and not u.has_status("stealth"))
+	c.command("recall", [])
+	checks["Farsight interrupts recall and places a visible one-hit ward far away"] = c.recall_timer > 0.0 \
+		and c.use_trinket(far_at) and c.recall_timer == 0.0 and world.units.any(func(u):
+			return u is Summon and not u.dead and u.global_position.distance_to(far_at) < 50.0 \
+				and u.display_name == "Farsight Ward" and u.owner_unit == c and is_equal_approx(u.stats.max_hp, 1.0) and not u.has_status("stealth"))
 	c.trinket_kind = "ward"
+
+	var ward_slot := c._free_slot()
+	c.items[ward_slot] = c.new_instance("control_ward")
+	c.command("recall", [])
+	checks["placing a Control Ward consumes the item and interrupts recall"] = c.recall_timer > 0.0 \
+		and c.use_item(ward_slot, c.global_position + Vector2(250, 0), 0) and c.recall_timer == 0.0 \
+		and c.items[ward_slot] == null and world.units.any(func(u):
+			return u is Summon and not u.dead and u.owner_unit == c and u.display_name == "Control Ward")
 
 	# Dynamic item suggestions.
 	var sugg := ItemAdvisor.suggest(c, 3)
@@ -1793,4 +2194,1778 @@ func _test_feedback() -> void:
 			push_error("[feedback] " + label)
 			passed = false
 	print("[feedback] ", "passed" if passed else "failed")
+	get_tree().quit(0 if passed else 1)
+
+
+## godot --headless --path . -- --auto=practice --map=arena --char=g --selftest=kits
+func _test_kits() -> void:
+	var c := world.local_champion
+	if c == null or c.char_id != "g":
+		push_error("[kits] requires --char=g")
+		get_tree().quit(1)
+		return
+	c.max_ranks()
+	var checks := {}
+	c.counters.g_stacks = 49.0
+	GKit.tick(c, 0.0)
+	checks["no empower choice before 50 stacks"] = c.slot_offers.is_empty() and not GKit.can_empower(c, "q")
+	c.counters.g_stacks = 50.0
+	GKit.tick(c, 0.0)
+	checks["50 stacks offer all four abilities"] = c.slot_offers.size() == 4 and GKit.points(c) == 1
+	Game.prefs.move_mode = "click"
+	Game.prefs.cast_mode = "quick"
+	Controls.bind("ability_q", Controls.to_code("Q"))
+	var key := InputEventKey.new()
+	key.keycode = KEY_Q
+	key.physical_keycode = KEY_Q
+	key.pressed = true
+	key.alt_pressed = true
+	world._unhandled_input(key)
+	checks["Alt+Q spends the kit choice without casting"] = GKit.is_empowered(c, "q") and GKit.points(c) == 0 \
+		and c.cooldowns.q == 0.0 and c.slot_marks.has("q")
+	c.command("empower", ["q"])
+	checks["an empowered slot cannot consume another choice"] = GKit.points(c) == 0
+	c.counters.g_stacks = 200.0
+	GKit.tick(c, 0.0)
+	checks["200 stacks leave three distinct choices"] = GKit.points(c) == 3 and c.slot_offers.size() == 3
+	checks["G Q uses release casting in quick mode"] = world._casts_on_release("q")
+	key.alt_pressed = false
+	world._unhandled_input(key)
+	checks["holding Q arms its indicator instead of casting"] = world.aim_slot == "q" and c.cooldowns.q == 0.0
+	key.pressed = false
+	world._unhandled_input(key)
+	checks["releasing Q clears its indicator"] = world.aim_slot == ""
+	Game.prefs.cast_mode = "normal"
+	checks["normal casting keeps click confirmation"] = not world._casts_on_release("q")
+
+	var old_aram := world.aram
+	var peer := 3000
+	for id in ["g", "ava", "zeri", "sion"]:
+		peer += 1
+		var host: Champion = world.spawn("champion", {"peer": peer, "team": 0, "character": id, "pos": Vector2(700, 700)})
+		peer += 1
+		var copy: Champion = world.spawn("champion", {"peer": peer, "team": 0, "character": id, "pos": Vector2(700, 700)})
+		copy.puppet = true
+		host.cs = 17
+		host.trinket_charges = 2
+		host.empower_points = 2
+		host.empowered.e = true
+		host.passive_display = 123.0
+		host.aram_shop_locked = true
+		for aram in [false, true]:
+			world.aram = aram
+			copy.apply_net_state(host.net_state())
+			checks["%s snapshot preserves HUD and kit fields (ARAM %s)" % [id, aram]] = copy.cs == 17 \
+				and copy.trinket_charges == 2 and copy.empower_points == 2 and copy.empowered.e \
+				and copy.passive_display == 123.0 and (not aram or copy.aram_shop_locked)
+		world.aram = old_aram
+		world.despawn(copy)
+		world.despawn(host)
+		world.champions.erase(peer)
+		world.champions.erase(peer - 1)
+	var passed := true
+	for label in checks:
+		if checks[label]:
+			print("[kits] OK: ", label)
+		else:
+			push_error("[kits] " + label)
+			passed = false
+	await _frames(2)
+	print("[kits] ", "passed" if passed else "failed")
+	get_tree().quit(0 if passed else 1)
+
+
+## Nad (characters/nad/TEST.md has the scripted runs): Water's wall slam (terrain and her own wall), the wall
+## blocking walking but not attacks, "champion" targeting (herself, an ally, an enemy, never a minion), R's
+## cooldown cuts and extensions, spell shields, her passive and what bots read from her kit. Champions without
+## rune pages, so the numbers are exact:
+##   godot --headless --path . -- --auto=practice --map=arena --char=nad --selftest=nad
+func _test_nad() -> void:
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	var checks := {}
+	var map := world.map
+	var a: Champion = world.spawn("champion", {"peer": 4001, "team": 0, "character": "nad", "name": "Nad", "pos": Vector2(1000, 324)})
+	var b: Champion = world.spawn("champion", {"peer": 4002, "team": 1, "character": "sir_bonk", "name": "Foe", "pos": Vector2(1300, 324)})
+	var m: Champion = world.spawn("champion", {"peer": 4003, "team": 0, "character": "mender", "name": "Ally", "pos": Vector2(700, 1200)})
+	for c in [a, b, m]:
+		for k in 10:
+			c.cheat("level")
+		c.max_ranks()
+	world.local_champion.teleport(Vector2(300, 1500))
+	await _frames(3)
+	var magic: float = (80.0 + 0.2 * a.stats.ability_power) * b._mitigation(b.stats.magic_resist, a, false)
+	var arm: float = maxf(b.stats.armor, 0.0)
+	var slam: float = 0.12 * b.stats.max_hp * (1.0 + arm / 100.0) * (1.0 + arm / 200.0) * b._mitigation(b.stats.armor, a, true)
+
+	# Q into the arena's center wall, then in the open.
+	var hp0 := b.hp
+	_nad_ready(a)
+	checks["Water casts on an enemy"] = a.cast("q", b.global_position, b.net_id)
+	await _knocked(b)
+	checks["Water into terrain deals magic + slam (%.1f, expected %.1f)" % [hp0 - b.hp, magic + slam]] = absf(hp0 - b.hp - magic - slam) < 5.0
+	checks["the slam stops the target at the wall (x %.0f)" % b.global_position.x] = absf(b.global_position.x - 1345.0) < 3.0
+	a.teleport(Vector2(900, 750))
+	b.teleport(Vector2(1050, 750))
+	await _frames(2)
+	hp0 = b.hp
+	_nad_ready(a)
+	a.cast("q", b.global_position, b.net_id)
+	await _knocked(b)
+	checks["Water in the open: no slam (%.1f)" % (hp0 - b.hp)] = absf(hp0 - b.hp - magic) < 5.0 and b.global_position.x > 1400.0
+
+	# W: blocks pathing and walking, Water slams into it, attacks fly through it, it falls after 4 s.
+	b.teleport(Vector2(1050, 750))
+	await _frames(2)
+	_nad_ready(a)
+	checks["Spectral Wall casts at a spot"] = a.cast("w", Vector2(1200, 750), 0)
+	var wall_t := world.time
+	await _frames(2)
+	var cell := map.cell_of(Vector2(1200, 750))
+	checks["the wall blocks pathing"] = map.temp_walls.size() == 1 and map.astar.is_point_solid(cell)
+	hp0 = b.hp
+	_nad_ready(a)
+	a.cast("q", b.global_position, b.net_id)
+	await _knocked(b)
+	checks["Water slams into the wall (%.1f at x %.0f)" % [hp0 - b.hp, b.global_position.x]] = absf(hp0 - b.hp - magic - slam) < 5.0 \
+		and absf(b.global_position.x - 1135.0) < 3.0
+	b.teleport(Vector2(1400, 750))
+	await _frames(2)
+	hp0 = b.hp
+	a.attack_target = b
+	await get_tree().create_timer(1.6).timeout
+	a.attack_target = null
+	checks["basic attacks fly through the wall"] = b.hp < hp0 - 10.0
+	a.teleport(Vector2(900, 750))
+	a.move_goal = Vector2(1500, 750)
+	await get_tree().create_timer(1.2).timeout
+	checks["walking goes around the wall (at %s)" % str(a.global_position.round())] = absf(a.global_position.y - 750.0) > 150.0 \
+		and not map.in_temp_wall(a.global_position, a.pathing_radius() - 1.0)
+	a.move_goal = null
+	await get_tree().create_timer(maxf(4.3 - (world.time - wall_t), 0.1)).timeout
+	checks["the wall falls after 4 s and frees its cells"] = map.temp_walls.is_empty() and not map.astar.is_point_solid(cell)
+	a.teleport(Vector2(900, 750))
+	b.teleport(Vector2(1050, 750))
+	await _frames(2)
+	_nad_ready(a)
+	a.cast("w", b.global_position, 0)
+	await _frames(2)
+	checks["a wall rising on a unit moves it out to a side (x %.0f)" % b.global_position.x] = \
+		absf(b.global_position.x - 1050.0) >= 30.0 + b.pathing_radius() and not map.in_temp_wall(b.global_position, b.pathing_radius() - 1.0)
+
+	# R on herself: her running cooldowns halve (not R's own), enemies are hurt, stunned, slowed and shattered.
+	a.teleport(Vector2(900, 750))
+	b.teleport(Vector2(1300, 750))
+	m.teleport(Vector2(900, 900))
+	b.hp = b.stats.max_hp
+	await _frames(2)
+	_nad_ready(a)
+	a.cooldowns.q = 6.0
+	b.cooldowns.q = 4.0
+	b.cd_total.q = 4.0
+	hp0 = b.hp
+	checks["R can pick Nad herself"] = a.cast("r", a.global_position, a.net_id)
+	var r_full: float = a.cooldowns.r
+	await get_tree().create_timer(0.4).timeout
+	var r_dmg: float = 350.0 * b._mitigation(b.stats.magic_resist, a, false)
+	checks["R on herself: Q cooldown halved (%.2f), R's own not (%.1f of %.1f)" % [a.cooldowns.q, a.cooldowns.r, r_full]] = \
+		a.cooldowns.q > 2.5 and a.cooldowns.q < 3.0 and a.cooldowns.r > r_full - 0.5
+	checks["R on herself: haste and half cooldowns for 5 s"] = not a.find_status("nad_r_haste").is_empty() and is_equal_approx(a.stats.cooldown_mult, 0.5)
+	checks["R hits the enemy (%.1f, expected %.1f)" % [hp0 - b.hp, r_dmg]] = absf(hp0 - b.hp - r_dmg) < 5.0 and b.has_status("stun") \
+		and b.has_status("slow") and not b.find_status("nad_r_shattered").is_empty() and is_equal_approx(b.stats.cooldown_mult, 1.5)
+	checks["R lengthens the enemy's running cooldowns by 50%% (%.2f, sweep %.2f)" % [b.cooldowns.q, b.cd_total.q]] = \
+		b.cooldowns.q > 5.2 and b.cooldowns.q < 5.7 and b.cd_total.q >= b.cooldowns.q
+
+	# R on an ally, on an enemy, through a spell shield, and never on a minion.
+	_nad_ready(a)
+	b.statuses.clear()
+	b.stats_dirty = true
+	await _frames(2)
+	hp0 = b.hp
+	checks["R can pick an ally"] = a.cast("r", m.global_position, m.net_id)
+	await get_tree().create_timer(0.4).timeout
+	checks["R on an ally: the ally is hasted, the enemy shattered"] = not m.find_status("nad_r_haste").is_empty() \
+		and not b.find_status("nad_r_shattered").is_empty() and hp0 - b.hp > 100.0
+	_nad_ready(a)
+	b.statuses.clear()
+	b.cooldowns.q = 4.0
+	b.stats_dirty = true
+	await _frames(2)
+	hp0 = b.hp
+	checks["R can pick an enemy"] = a.cast("r", b.global_position, b.net_id)
+	await get_tree().create_timer(0.4).timeout
+	checks["R on an enemy: it is hasted and its cooldowns halve, unhurt (%.2f)" % b.cooldowns.q] = not b.find_status("nad_r_haste").is_empty() \
+		and b.find_status("nad_r_shattered").is_empty() and absf(hp0 - b.hp) < 5.0 and b.cooldowns.q < 2.0
+	_nad_ready(a)
+	b.statuses.clear()
+	b.add_status({"type": "spellshield", "time": 10.0}, b)
+	b.cooldowns.q = 4.0
+	b.stats_dirty = true
+	await _frames(2)
+	hp0 = b.hp
+	a.cast("r", a.global_position, a.net_id)
+	await get_tree().create_timer(0.4).timeout
+	checks["a spell shield blocks all of R on that enemy (cooldown %.2f)" % b.cooldowns.q] = not b.has_status("spellshield") \
+		and b.find_status("nad_r_shattered").is_empty() and b.cooldowns.q < 3.8 and absf(hp0 - b.hp) < 5.0
+	_nad_ready(a)
+	var minion = world.spawn("minion", {"team": 1, "lane": 0, "type": "melee", "pos": Vector2(1100, 600), "scale": 1.0})
+	await _frames(2)
+	checks["R can't pick a minion"] = not a.cast("r", minion.global_position, minion.net_id) and a.cooldowns.r == 0.0
+	world.despawn(minion)
+
+	# Curse of Greed: more gold from income, items give 90% of their stats.
+	var g0 := a.gold
+	a.add_gold(100.0)
+	checks["+33%% gold from income (%.1f)" % (a.gold - g0)] = is_equal_approx(a.gold - g0, 133.0)
+	var old_time := world.time
+	world.time = 200.0
+	var ga := a.gold
+	var gm := m.gold
+	world._trickle(1.0)
+	world.time = old_time
+	checks["+33%% passive gold (%.3f vs %.3f)" % [a.gold - ga, m.gold - gm]] = m.gold > gm and is_equal_approx((a.gold - ga) / (m.gold - gm), 1.33)
+	var ap_a: float = a.stats.ability_power
+	var ap_m: float = m.stats.ability_power
+	for c in [a, m]:
+		c.items[0] = c.new_instance("needlessly_large_rod")
+		c._items_changed()
+		c.recompute_stats()
+	checks["items give Nad 90%% of their stats (%.1f vs %.1f AP)" % [a.stats.ability_power - ap_a, m.stats.ability_power - ap_m]] = \
+		is_equal_approx(a.stats.ability_power - ap_a, 54.0) and is_equal_approx(m.stats.ability_power - ap_m, 60.0)
+
+	var kit := BotKit.char_kit(a.def)
+	checks["bots read W as a wall and R as any-champion targeting"] = str(kit.w.shape) == "wall" and str(kit.r.targeting) == "champion"
+	var passed := true
+	for label in checks:
+		if checks[label]:
+			print("[nad] OK: ", label)
+		else:
+			push_error("[nad] " + label)
+			passed = false
+	await _frames(2)
+	print("[nad] ", "passed" if passed else "failed")
+	get_tree().quit(0 if passed else 1)
+
+
+func _nad_ready(c: Champion) -> void:
+	for s in Champion.SLOTS:
+		c.cooldowns[s] = 0.0
+	c.mana = c.stats.max_mana
+
+
+## Waits until `u` is knocked back and lands (at most about two seconds).
+func _knocked(u: Unit) -> void:
+	for i in 60:
+		if u.forced != null:
+			break
+		await get_tree().physics_frame
+	for i in 60:
+		if u.forced == null:
+			break
+		await get_tree().physics_frame
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+## Gives champion `c` (only this one) the ability `raw` in `slot`, built like a character.json ability.
+func _inject(c: Champion, slot: String, raw: Dictionary, label := "link_engine") -> void:
+	var errs := PackedStringArray()
+	var d: Dictionary = c.def.duplicate()
+	d.abilities = d.abilities.duplicate()
+	d.abilities[slot] = Content._ability(raw, slot, d, errs)
+	c.def = d
+	c.ranks[slot] = maxi(int(c.ranks.get(slot, 0)), 1)
+	c._init_select()
+	for e in errs:
+		push_error("[%s] content: %s" % [label, e])
+
+
+static func _true_area(amount) -> Array:
+	return [{"type": "area", "at": "self", "radius": 600, "effects": [{"type": "damage", "amount": amount, "damage_type": "true"}]}]
+
+
+## Engine features first used by Link (see characters/MODDING.md): recast chains, charged abilities, "select"
+## abilities with one cooldown per variant, the pin status, "while_cc" and "buffer", projectile interception
+## and reflection, defender hooks, named sprite clips, hit-stop / arcs, curated builds and "bot_pick". The
+## abilities are injected into stock characters, so the checks don't depend on Link's numbers:
+##   godot --headless --path . -- --auto=practice --map=arena --char=link --selftest=link_engine
+func _test_link_engine() -> void:
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	var checks := {}
+	var a: Champion = world.spawn("champion", {"peer": 5001, "team": 0, "character": "gizmo", "name": "A", "pos": Vector2(1000, 1000)})
+	var b: Champion = world.spawn("champion", {"peer": 5002, "team": 1, "character": "sir_bonk", "name": "B", "pos": Vector2(1350, 1000)})
+	var dm: Dummy = world.spawn("dummy", {"pos": Vector2(1150, 1150), "hp": 1.0e7})
+	world.local_champion.teleport(Vector2(300, 1500))
+	for c in [a, b]:
+		for k in 10:
+			c.cheat("level")
+		c.max_ranks()
+	await _frames(3)
+
+	# Recast chains: three casts, each a different entry, then the full cooldown.
+	_inject(a, "q", {"name": "Chain 1", "cooldown": 8, "targeting": "self", "auto_rank": false, "effects": _true_area(10),
+		"recast": [{"name": "Chain 2", "cooldown": 0.1, "window": 3, "effects": _true_area(20)},
+			{"name": "Chain 3", "cooldown": 0.1, "effects": _true_area(30)}]})
+	var t0 := dm.total_taken
+	checks["chain: the first cast"] = a.cast("q", a.global_position, 0)
+	var d1 := dm.total_taken - t0
+	checks["chain: then the 2nd entry with 2 recasts left (%s)" % a.active_ability("q").name] = a.active_ability("q").name == "Chain 2" \
+		and a.recast_charges.q == 2
+	await _wait(0.15)
+	t0 = dm.total_taken
+	a.cast("q", a.global_position, 0)
+	var d2 := dm.total_taken - t0
+	checks["chain: then the 3rd entry"] = a.active_ability("q").name == "Chain 3" and a.recast_stage.q == 1
+	await _wait(0.15)
+	t0 = dm.total_taken
+	a.cast("q", a.global_position, 0)
+	var d3 := dm.total_taken - t0
+	checks["chain: 10 / 20 / 30 damage (%.0f / %.0f / %.0f)" % [d1, d2, d3]] = is_equal_approx(d1, 10.0) and is_equal_approx(d2, 20.0) \
+		and is_equal_approx(d3, 30.0)
+	checks["chain: after the last entry the full cooldown runs (%.2f)" % a.cooldowns.q] = a.active_ability("q").name == "Chain 1" \
+		and a.cooldowns.q > 7.0 and not a.recasts.has("q")
+
+	# Charged abilities.
+	_inject(a, "r", {"name": "Charged", "cooldown": 20, "targeting": "direction", "range": "500 + 500 * charge", "auto_rank": false,
+		"charge": {"min": 0.3, "max": 1.0, "auto": 2.0, "slow": 0.5, "anim_set": "test", "cancel_refund": 0.75, "interrupt_cooldown": 2},
+		"effects": _true_area("100 + 100 * charge")})
+	var ms0: float = a.stats.move_speed
+	t0 = dm.total_taken
+	checks["charge: casting starts a charge"] = a.cast("r", dm.global_position, 0) and a.charging != null and a.charge_slot == "r"
+	await _frames(2)
+	checks["charge: slowed (%.0f -> %.0f), no attacks, no other ability, its anim set" % [ms0, a.stats.move_speed]] = \
+		a.stats.move_speed < ms0 * 0.75 and not a.can_attack() and not a.cast("w", dm.global_position, 0) and a.anim_set == "test"
+	checks["charge: nothing fired yet"] = is_equal_approx(dm.total_taken, t0)
+	await _wait(0.5)
+	a.command("charge_release", ["r", dm.global_position])
+	var dmg := dm.total_taken - t0
+	await _frames(2)
+	checks["charge: a release at ~55%% fires with that charge (%.0f damage, cooldown %.1f)" % [dmg, a.cooldowns.r]] = dmg > 140.0 \
+		and dmg < 175.0 and a.charging == null and a.cooldowns.r > 15.0 and a.anim_set == ""
+	a.cooldowns.r = 0.0
+	t0 = dm.total_taken
+	a.cast("r", dm.global_position, 0)
+	a.command("charge_release", ["r", dm.global_position])
+	checks["charge: a tap waits for the minimum charge"] = a.charging != null
+	await _wait(0.45)
+	dmg = dm.total_taken - t0
+	checks["charge: ... and then fires at the minimum (%.0f)" % dmg] = a.charging == null and dmg >= 128.0 and dmg <= 137.0
+	a.cooldowns.r = 0.0
+	t0 = dm.total_taken
+	a.cast("r", dm.global_position, 0)
+	await _wait(2.2)
+	dmg = dm.total_taken - t0
+	checks["charge: fires by itself after \"auto\" at full charge (%.0f)" % dmg] = a.charging == null and is_equal_approx(dmg, 200.0)
+	a.cooldowns.r = 0.0
+	a.cast("r", dm.global_position, 0)
+	await _frames(2)
+	a.command("stop", [])
+	checks["charge: Stop cancels it and refunds 75%% of the cooldown (%.2f)" % a.cooldowns.r] = a.charging == null \
+		and absf(a.cooldowns.r - 5.0) < 0.1
+	a.cooldowns.r = 0.0
+	a.cast("r", dm.global_position, 0)
+	await _frames(2)
+	Effects.run([{"type": "stun", "duration": 0.3}], {"caster": b, "team": 1, "target": a})
+	checks["charge: a stun interrupts it (cooldown %.2f)" % a.cooldowns.r] = a.charging == null and absf(a.cooldowns.r - 2.0) < 0.1
+	await _wait(0.4)
+
+	# "select" abilities: one cooldown per variant plus a shared lockout.
+	_inject(a, "e", {"name": "Pouch", "targeting": "self", "auto_rank": false, "effects": [],
+		"select": {"order": ["x", "y", "z"], "default": "x", "lockout": 1.0},
+		"variants": {"x": {"name": "X", "cooldown": 10, "effects": _true_area(1)},
+			"y": {"name": "Y", "cooldown": 6, "effects": _true_area(2)},
+			"z": {"name": "Z", "cooldown": 4, "no_lockout": true, "effects": _true_area(3)}}})
+	checks["select: the default variant"] = a.selected.e == "x" and a.active_ability("e").name == "X"
+	checks["select: X casts"] = a.cast("e", a.global_position, 0)
+	checks["select: X has its own cooldown (%.2f)" % a.cooldowns.e] = absf(a.cooldowns.e - 10.0) < 0.05
+	a.command("select_variant", ["e", "y"])
+	checks["select: Y waits for the shared lockout (%.2f)" % a.cooldowns.e] = a.selected.e == "y" and a.cooldowns.e > 0.9 \
+		and a.cooldowns.e <= 1.0 and not a.cast("e", a.global_position, 0)
+	a.command("select_variant", ["e", "z"])
+	checks["select: Z ignores the lockout"] = a.cooldowns.e == 0.0 and a.cast("e", a.global_position, 0)
+	a.command("select_variant", ["e", "@prev"])
+	checks["select: @prev swaps back (%s)" % a.selected.e] = a.selected.e == "y"
+	var snap := a._ext_state()
+	a.selected.e = "z"
+	a._apply_ext_state(snap, 0)
+	checks["select: the selection survives a snapshot round trip"] = a.selected.e == "y"
+	await _wait(1.05)
+	checks["select: Y once the lockout is over"] = a.cast("e", a.global_position, 0)
+	a.command("select_variant", ["e", "x"])
+	var x_left: float = a.banks.e.x
+	a.change_cooldown("e", 2.0, false)
+	checks["select: cooldown cuts reach every variant (%.2f -> %.2f)" % [x_left, a.banks.e.x]] = absf(x_left - 2.0 - a.banks.e.x) < 0.05 \
+		and absf(a.cooldowns.e - a.banks.e.x) < 0.01
+	a.command("select_variant", ["e", "@next"])
+	checks["select: @next cycles (%s)" % a.selected.e] = a.selected.e == "y"
+	a.cheat("cd")
+	checks["select: a reset clears every variant"] = a.banks.e.x == 0.0 and a.banks.e.y == 0.0 and a.lockout.e == 0.0
+
+	# Pin: no walking, dashing, blinking or being pushed; attacks and spells still work.
+	var bpos := b.global_position
+	Effects.run([{"type": "pin", "duration": 1.0}], {"caster": a, "team": 0, "target": b, "src_slot": "e"})
+	b.move_goal = b.global_position + Vector2(300, 0)
+	await _wait(0.25)
+	checks["pin: can't move but can attack (moved %.1f)" % b.global_position.distance_to(bpos)] = b.has_status("pin") \
+		and not b.can_move() and b.can_attack() and b.global_position.distance_to(bpos) < 2.0 and b.flags & Unit.F_ROOT != 0
+	Effects.run([{"type": "dash", "to": "direction", "distance": 300}], {"caster": b, "team": 1, "dir": Vector2.RIGHT,
+		"pos": b.global_position + Vector2(300, 0)})
+	checks["pin: dashes fail"] = b.forced == null
+	b.summoners = ["flash", "ignite"]
+	b.sum_cd = [0.0, 0.0]
+	checks["pin: Flash fails and keeps its cooldown"] = not b.use_summoner(0, b.global_position + Vector2(300, 0), 0) and b.sum_cd[0] == 0.0
+	b.knockback(Vector2(200, 0), 0.2)
+	checks["pin: knockbacks don't move it"] = b.forced == null
+	b.cleanse(true)
+	checks["pin: cleanse removes it"] = not b.has_status("pin")
+	b.move_goal = null
+
+	# "while_cc" and "buffer".
+	_inject(a, "w", {"name": "Free", "cooldown": 1, "targeting": "self", "while_cc": true, "effects": [{"type": "cleanse", "target": "self", "cc_only": true}]})
+	Effects.run([{"type": "stun", "duration": 1.0}], {"caster": b, "team": 1, "target": a})
+	checks["while_cc: castable while stunned (and it cleanses)"] = a.has_status("stun") and a.cast("w", a.global_position, 0) and not a.has_status("stun")
+	a.cooldowns.w = 0.0
+	Effects.run([{"type": "stun", "duration": 1.0, "suppress": true}], {"caster": b, "team": 1, "target": a})
+	checks["while_cc: not while suppressed"] = a.has_status("stun") and not a.cast("w", a.global_position, 0)
+	a.statuses = a.statuses.filter(func(s): return s.type != "stun")
+	a.add_status({"type": "no_cast", "time": 1.0}, b)
+	checks["while_cc: not under no_cast"] = not a.cast("w", a.global_position, 0)
+	a.statuses = a.statuses.filter(func(s): return s.type != "no_cast")
+	_inject(a, "w", {"name": "Buffered", "cooldown": 1, "buffer": 0.3, "targeting": "self", "auto_rank": false, "effects": _true_area(5)})
+	a.cooldowns.w = 0.0
+	a.cast("w", a.global_position, 0)
+	await _wait(0.5)
+	checks["buffer: a press 0.5s early is not kept"] = not a.cast("w", a.global_position, 0) and a._buffered == null
+	await _wait(0.3)
+	t0 = dm.total_taken
+	checks["buffer: a press 0.2s early is kept"] = not a.cast("w", a.global_position, 0) and a._buffered != null
+	await _wait(0.35)
+	checks["buffer: ... and cast as soon as it's ready (%.0f)" % (dm.total_taken - t0)] = is_equal_approx(dm.total_taken - t0, 5.0) \
+		and a._buffered == null
+	_inject(a, "w", {"name": "Buffered Vector", "cooldown": 1, "range": 500, "targeting": "vector", "effects": _true_area(5)})
+	a.cooldowns.w = 0.1
+	var vector_start := a.global_position + Vector2(100, 0)
+	a.command("cast", ["w", vector_start, 0, vector_start + Vector2(0, 150)])
+	await _frames(12)
+	checks["buffer: retries a vector cast with its original direction"] = world.bot_casts.any(func(c):
+		return c.c == a and c.slot == "w" and c.pos.is_equal_approx(vector_start) and c.dir.is_equal_approx(Vector2.DOWN))
+
+	# Projectile interception: a hook that sends everything back.
+	b.teleport(Vector2(1400, 1000))
+	a.teleport(Vector2(1000, 1000))
+	a.base_stats.ability_power = 0.0
+	b.base_stats.ability_power = 250.0
+	for c in [a, b]:
+		c.recompute_stats()
+		c.hp = c.stats.max_hp
+	await _frames(2)
+	a.hooks["intercept"] = func(u: Unit, p: Projectile) -> bool:
+		p.reflect(u, -p.dir)
+		return true
+	var ha := a.hp
+	var hb := b.hp
+	Effects.run([{"type": "projectile", "speed": 2500, "range": 900, "radius": 20, "on_hit": [{"type": "damage", "amount": "2 * ap", "damage_type": "true"}]}],
+		{"caster": b, "team": 1, "origin": b.global_position, "dir": Vector2.LEFT, "pos": a.global_position, "src_slot": "q", "char": "sir_bonk", "rank": 1, "range": 900})
+	await _wait(0.6)
+	checks["reflect: the projectile came back with its thrower's numbers (A -%.0f, B -%.0f)" % [ha - a.hp, hb - b.hp]] = \
+		ha - a.hp < 0.5 and absf(hb - b.hp - 500.0) < 5.0 and b.last_champion_hit == a
+	ha = a.hp
+	hb = b.hp
+	var shot: Projectile = world.spawn("projectile", {"pos": b.global_position, "dir": Vector2.LEFT, "team": 1, "radius": 6.0, "color": Color.WHITE})
+	shot.init_attack(b, a, 80.0, 2500.0)
+	await _wait(0.6)
+	checks["reflect: a basic attack goes back as damage from the reflector (B -%.0f)" % (hb - b.hp)] = ha - a.hp < 0.5 \
+		and hb - b.hp > 20.0 and b.last_champion_hit == a
+	a.hooks.erase("intercept")
+
+	# Defender hooks.
+	a.hooks["incoming_damage"] = func(_u: Unit, _src, amount: float, _dtype: String, _hit: Dictionary) -> float: return amount * 0.5
+	ha = a.hp
+	a.take_damage(100.0, b, "true", {})
+	checks["incoming_damage: a hook halves a hit (%.0f)" % (ha - a.hp)] = absf(ha - a.hp - 50.0) < 0.5
+	a.hooks.erase("incoming_damage")
+	a.hooks["incoming_status"] = func(_u: Unit, s: Dictionary, _src) -> bool: return not s.type in ["stun", "knockback"]
+	Effects.run([{"type": "stun", "duration": 1.0}, {"type": "knockback", "distance": 200}], {"caster": b, "team": 1, "target": a,
+		"origin": b.global_position})
+	checks["incoming_status: a hook refuses a stun and a knockback"] = not a.has_status("stun") and a.forced == null
+	a.hooks.erase("incoming_status")
+
+	# Named clips, hit-stop and arcs (visual only).
+	var k: Champion = world.spawn("champion", {"peer": 5003, "team": 0, "character": "clorinde", "name": "K", "pos": Vector2(700, 600)})
+	await _frames(2)
+	k.play_clip("cast_e_recast", 0.0, true)
+	var ks := k.net_state()
+	checks["named clip: plays and is sent as its index"] = k.anim_clip == "cast_e_recast" and k._action_clip() != null \
+		and int(ks[25]) == k.sprite_info.names.find("cast_e_recast") + 1 and int(ks[25]) > 0
+	var kpos := k.global_position
+	world.fx("arc", {"v": k.net_id, "d": 0.4, "h": 100.0})
+	world.fx("hitstop", {"v": [k.net_id], "d": 0.1, "p": k.global_position})
+	await _wait(0.2)
+	checks["arc: the body rises (lift %.0f) but the unit stays put" % k.lift] = k.lift > 80.0 and k.global_position.distance_to(kpos) < 1.0
+	await _wait(0.4)
+	checks["arc: and lands again (lift %.0f)" % k.lift] = k.lift < 1.0
+
+	# Feel features (opt-in): strike timing, attack feel keys, lean-in, sockets, blade trails, visual turning,
+	# no-skate, while_moving, time warp and its slow-motion presentation. Sprite checks use the local Link (on screen).
+	var sw := {"hit": 6, "strike": 4, "fps": 24.0}
+	var ant := 0.5 - 2.0 / 24.0
+	var half_f := Unit.windup_frame(sw, ant * 0.5, 0.5)
+	checks["strike: the anticipation coils fast, then creeps (frame %.2f at half time)" % half_f] = half_f > 3.0 and half_f < 4.0
+	checks["strike: the swing plays at the clip's speed and ends on the hit"] = is_equal_approx(Unit.windup_frame(sw, ant, 0.5), 4.0) \
+		and is_equal_approx(Unit.windup_frame(sw, ant + 1.0 / 24.0, 0.5), 5.0) and is_equal_approx(Unit.windup_frame(sw, 0.5, 0.5), 6.0)
+	checks["strike: without a mark the windup is spread evenly"] = is_equal_approx(Unit.windup_frame({"hit": 6, "fps": 24.0}, 0.25, 0.5), 3.0)
+	var lk: Champion = world.local_champion
+	lk.teleport(Vector2(300, 1500))
+	await _frames(3)
+	checks["attack feel: windup_ratio and lunge from character.json (stock characters keep theirs)"] = is_equal_approx(lk.attack_windup_ratio(), 0.25) \
+		and (lk.attack_def.get("lunge", {}) as Dictionary).has("bite") and is_equal_approx(a.attack_windup_ratio(), 0.32)
+	var lp0 := lk.global_position
+	lk.lunge(Vector2(40, 0), 0.1, 0.08, 0.1, 0.1)
+	await _wait(0.13)
+	checks["lunge: the sprite leans in (%.0f px), the unit stays put" % lk.lean.x] = lk.lean.x > 30.0 and lk.global_position.distance_to(lp0) < 0.5
+	await _wait(0.35)
+	checks["lunge: and springs back (%.1f)" % lk.lean.length()] = lk.lean.length() < 0.5
+	lk.hit_react(0.0, 1.0, 20.0)
+	checks["knock: a hit shoves the sprite at least that far (%.0f)" % lk.kick.length()] = lk.kick.length() >= 19.9
+	var atk: Dictionary = lk.sprite_info.clips.attack[0]
+	var tip0 := lk.socket_offset(atk, int(atk.hit), 0, "sword_tip")
+	checks["sockets: the blade tip in an attack's hit frame (%s)" % str(tip0)] = tip0 != Vector3.INF and Vector2(tip0.x, tip0.y).length() > 50.0
+	checks["sockets: unknown names and characters without sockets give INF"] = lk.socket_offset(atk, 0, 0, "nope") == Vector3.INF \
+		and a.socket("sword_tip") == Vector2.INF
+	var q1c: Dictionary = lk.sprite_info.clips.q1[0]
+	var bp: Array = lk.blade_path(q1c, 0, float(q1c.trail.from), float(q1c.trail.to))
+	checks["trail: blade samples over the trail frames (%d)" % bp.size()] = bp.size() >= 4
+	lk.play_clip("q1", 0.15)
+	await _wait(0.26)
+	checks["trail: a swing leaves a ribbon behind the blade (%d points)" % lk._trail.size()] = lk._trail.size() >= 3
+	lk.face(lk.global_position + Vector2(100, 0))
+	await _wait(0.3)
+	lk.face(lk.global_position + Vector2(-100, 0))
+	await _frames(1)
+	var turning := absf(angle_difference(lk._vis_face, lk.face_angle))
+	await _wait(0.25)
+	checks["turning: the sprite turns through the rows in between (%.2f rad behind, then %.2f)" % [turning, absf(angle_difference(lk._vis_face, lk.face_angle))]] = \
+		turning > 0.2 and absf(angle_difference(lk._vis_face, lk.face_angle)) < 0.01
+	lk.set_anim_lock(Unit.ANIM_CAST, 0.25)
+	lk.windup_left = 0.0
+	lk.velocity = Vector2(300, 0)
+	lk._update_anim()
+	var skate_ok := lk.anim == Unit.ANIM_WALK and lk.anim_lock <= 0.0
+	lk.set_anim_lock(Unit.ANIM_CAST, 0.25)
+	lk.windup_left = 0.2
+	lk._update_anim()
+	checks["no-skate: a finished cast's pose gives way to walking, not during its windup"] = skate_ok and lk.anim == Unit.ANIM_CAST
+	lk.windup_left = 0.0
+	lk.velocity = Vector2.ZERO
+	lk.anim_lock = 0.0
+	checks["while_moving: such clips aren't cut by walking"] = not lk._action_cancelled({"while_moving": true, "hit": 2, "land": -1, "fps": 24.0, "frames": 8})
+	lk.warp(0.1, 0.0)
+	lk.start_arc(0.4, 100.0)
+	await _wait(0.5)
+	var warped_lift := lk.lift
+	checks["warp: the jump arc runs at the warped clock (lift %.0f after 0.5s of a 0.4s arc)" % warped_lift] = warped_lift > 15.0
+	checks["warp: the local player gets the slow-motion look (%.2f)" % world.slowmo] = world.slowmo > 0.8 and world._lowpass != null
+	lk.warp(1.0, 0.2)
+	await _wait(0.9)
+	checks["warp: back to normal speed, the arc lands (lift %.0f), the look fades (%.2f)" % [lk.lift, world.slowmo]] = \
+		is_equal_approx(lk.time_warp, 1.0) and lk.lift < 1.0 and world.slowmo < 0.01 and world._lowpass == null
+
+	# Curated builds and characters bots don't pick.
+	var bd := {"rules": {"builds": {"A": ["boots", "no_such_item", "plated_steelcaps"], "B": ["sorcerers_shoes"]}}}
+	checks["builds: the first curated build is recommended (unknown items skipped)"] = Champion.recommended_build(bd) == ["boots", "plated_steelcaps"]
+	checks["builds: pick the second one"] = Champion.recommended_build(bd, false, 1) == ["sorcerers_shoes"]
+	checks["bot_pick: random bots never get Link"] = Game.characters.has("link") and not Game.bot_character_ids().has("link") \
+		and Game.bot_character_ids().size() == Game.characters.size() - 1
+
+	var passed := true
+	for label in checks:
+		if checks[label]:
+			print("[link_engine] OK: ", label)
+		else:
+			push_error("[link_engine] " + label)
+			passed = false
+	await _frames(2)
+	print("[link_engine] ", "passed" if passed else "failed")
+	get_tree().quit(0 if passed else 1)
+
+
+# ------------------------------------------------------------------- Link ---
+
+## Link back to a clean start: full health, nothing on cooldown, no shield, leap, perch or statuses; his
+## objects gone. `beams`: false puts him at 85% health so sword beams stay off.
+func _lk_ready(c: Champion, beams := true) -> void:
+	for e in world.entities.values():
+		if (e is LinkBomb or e is LinkBoomerang or e is LinkHookshot or e is LinkShot or e is LinkPillar) and int(e.owner_id) == c.net_id:
+			world.despawn(e)
+	var st := LinkKit.state(c)
+	if int(st.perch) != 0:
+		LinkKit._unperch(c, st, false)
+	LinkKit.lower_shield(c)
+	c.cancel_charge()
+	for s in ["q", "w", "e", "r"]:
+		if c.recasts.has(s):
+			c._close_recast(s)
+	c.casting = null
+	c.forced = null
+	c.statuses = []
+	c.stats_dirty = true
+	c.recompute_stats()
+	c.cheat("cd")
+	c.hp = c.stats.max_hp * (1.0 if beams else 0.85)
+	c.track_aim = false
+	c.attack_target = null
+	c.move_goal = null
+	st.plunge = {}
+	st.zip = {}
+	st.focus = {}
+	st.focused = false
+	st.step = {}
+	st.rings = []
+	st.flights = []
+	c.warp(1.0, 0.0)
+	c.command("select_variant", ["e", "bomb"])
+
+
+## An enemy test champion: placed at `p`, healthy, free of statuses and movement.
+func _lk_enemy(u: Champion, p: Vector2) -> void:
+	u.forced = null
+	u.statuses = []
+	u.stats_dirty = true
+	u.recompute_stats()
+	u.teleport(p)
+	u.hp = u.stats.max_hp
+	u.attack_target = null
+	u.move_goal = null
+	u.damage_watchers.clear()
+
+
+func _lk_count(kind: String, owner_id: int) -> int:
+	var n := 0
+	for e in world.entities.values():
+		if e is LinkShot and e.shot == kind and e.owner_id == owner_id and not e.done:
+			n += 1
+	return n
+
+
+func _lk_use(c: Champion, gadget: String, at: Vector2) -> bool:
+	c.command("select_variant", ["e", gadget])
+	c.lockout.e = 0.0
+	c._sync_select_cd("e")
+	return c.cast("e", at, 0)
+
+
+## Link (characters/link, LinkKit): the Master Sword passive, Hero's Blade, the Hylian Shield and its parry,
+## every gadget, the Light Arrow and the interactions between them:
+##   godot --headless --path . -- --auto=practice --map=arena --char=link --selftest=link
+func _test_link() -> void:
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	var checks := {}
+	world.local_champion.teleport(Vector2(300, 1650))
+	var L: Champion = world.spawn("champion", {"peer": 6001, "team": 0, "character": "link", "name": "Link", "pos": Vector2(1000, 1000)})
+	var b: Champion = world.spawn("champion", {"peer": 6002, "team": 1, "character": "gizmo", "name": "B", "pos": Vector2(1500, 1000)})
+	var m: Champion = world.spawn("champion", {"peer": 6003, "team": 1, "character": "sir_bonk", "name": "M", "pos": Vector2(2400, 1000)})
+	for c in [L, b, m]:
+		for k in 17:
+			c.cheat("level")
+		c.max_ranks()
+	for c in [b, m]:
+		c.base_stats.max_hp = 200000.0
+		c.recompute_stats()
+		c.hp = c.stats.max_hp
+	await _frames(3)
+	var st := LinkKit.state(L)
+	var home := Vector2(1000, 1000)
+
+	# --- The Master Sword: beams at 90% health or more.
+	_lk_ready(L)
+	L.teleport(home)
+	await _frames(3)
+	checks["passive: beams ready at full health (everyone sees it)"] = bool(st.beam) and bool(LinkKit.vis.get(L.net_id, {}).get("b", false))
+	L.cast("q", home + Vector2(0, 400), 0)
+	await _wait(0.2)
+	checks["passive: a strike fires a beam"] = _lk_count("beam", L.net_id) == 1
+	_lk_ready(L, false)
+	await _frames(3)
+	L.cast("q", home + Vector2(0, 400), 0)
+	await _wait(0.2)
+	checks["passive: no beam below 90% health"] = not bool(st.beam) and _lk_count("beam", L.net_id) == 0
+	L.hp = L.stats.max_hp
+	await _frames(2)
+	checks["passive: beams come back at 90%"] = bool(st.beam)
+	# Beams still hit a target at point-blank range: the two strikes' steps forward carry Link right onto it (as in the
+	# balance runs). They are drawn from the blade tip but fly from close in front of him. Link on screen, so his
+	# sprite animates every frame like a player's: the beam's path must not depend on where his drawn blade is.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(150, 0))
+	world.cam_locked = false
+	world.edge_pan = false
+	world.camera.global_position = home + Vector2(75, 0)
+	await _frames(2)
+	var beam_hits := [0]
+	b.damage_watchers["lk_beam"] = func(_v: Unit, _src, _dealt: float, dt: String, _hit: Dictionary) -> void: beam_hits[0] += 1 if dt == "magic" else 0
+	L.cast("q", b.global_position, 0)
+	await _wait(0.45)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.5)
+	b.damage_watchers.erase("lk_beam")
+	world.cam_locked = true
+	checks["passive: both strikes' beams hit a target right in front (%d of 2, Link %.0f px from it)" % [beam_hits[0], L.global_position.distance_to(b.global_position)]] = \
+		beam_hits[0] == 2
+	checks["basic attack: sword reach (range %.0f), no slash sprite, a snappy windup (%.2f)" % [L.stats.attack_range, L.attack_windup_ratio()]] = \
+		is_equal_approx(L.stats.attack_range, 60.0) and str(L.attack_def.get("hit_vfx", "")) == "none" \
+		and is_equal_approx(L.attack_windup_ratio(), 0.25) and (L.attack_def.get("lunge", {}) as Dictionary).has("max")
+
+	# --- Hero's Blade: three strikes, stronger each time; the third spins (tap) or charges (hold).
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(240, 0))
+	await _frames(2)
+	var hb := b.hp
+	var p0 := L.global_position
+	checks["q1: cast"] = L.cast("q", b.global_position, 0)
+	await _wait(0.3)
+	var q1 := hb - b.hp
+	checks["q1: hits in front (%.0f) after a step forward (%.0f)" % [q1, L.global_position.distance_to(p0)]] = q1 > 50.0 \
+		and absf(L.global_position.distance_to(p0) - 60.0) < 15.0
+	checks["q1: the next strike is the Reverse Slash"] = L.active_ability("q").name == "Reverse Slash"
+	await _wait(0.1)
+	hb = b.hp
+	L.cast("q", b.global_position, 0)
+	await _wait(0.45)
+	var q2 := hb - b.hp
+	checks["q2: stronger (%.0f vs %.0f) and slows" % [q2, q1]] = q2 > q1 * 1.05 and b.has_status("slow")
+	hb = b.hp
+	L.cast("q", b.global_position, 0)
+	L.command("charge_release", ["q", b.global_position])
+	await _wait(0.55)
+	var q3 := hb - b.hp
+	checks["q3: a tap spins at once (%.0f) and the full cooldown starts (%.1f)" % [q3, L.cooldowns.q]] = q3 > q1 * 1.25 \
+		and L.cooldowns.q > 4.0 and not L.recasts.has("q") and L.charging == null
+	var sclip = LinkKit._spin_clip(L, false)
+	var pass_r := LinkKit._blade_pass(L, sclip, L.sprite_row(0.0), 0.0)
+	var pass_l := LinkKit._blade_pass(L, sclip, L.sprite_row(0.0), PI)
+	checks["spin: each enemy is hit as the blade sweeps past it (%.2fs right, %.2fs left)" % [pass_r, pass_l]] = \
+		absf(pass_r - pass_l) > 0.08 and maxf(pass_r, pass_l) < 0.6
+	# A tap pressed a little early (still buffered) is still a tap, not a full charge.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(260, 0))
+	await _frames(2)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.4)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.05)
+	hb = b.hp
+	L.cast("q", b.global_position, 0)
+	L.command("charge_release", ["q", b.global_position])
+	await _wait(0.6)
+	checks["q3: an early tap is kept and spins as a tap (%.0f)" % (hb - b.hp)] = L.charging == null and not L.recasts.has("q") \
+		and hb - b.hp > q2 and hb - b.hp < q3 * 2.2
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(260, 0))
+	await _frames(2)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.4)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.45)
+	hb = b.hp
+	L.cast("q", b.global_position, 0)
+	checks["great spin: holding Q charges it"] = L.charging != null and L.charge_slot == "q"
+	var sab: Dictionary = L.charging.ab if L.charging != null else {}
+	var sr0 := Effects.num(sab.get("effects", [{}])[0].get("radius"), {"caster": L, "rank": 5, "charge": 0.0}, 0.0)
+	var sr1 := Effects.num(sab.get("effects", [{}])[0].get("radius"), {"caster": L, "rank": 5, "charge": 1.0}, 0.0)
+	checks["great spin: its area grows to 130%% with the charge (%.0f -> %.0f)" % [sr0, sr1]] = sr0 > 50.0 and absf(sr1 / sr0 - 1.3) < 0.01
+	await _wait(1.0)
+	checks["great spin: still growing after 1s (%.2f)" % L.charge_amount] = L.charging != null and L.charge_amount > 0.6 and L.charge_amount < 0.75
+	await _wait(0.52)
+	checks["great spin: full after 1.5s, with a pling and a sparkle (%.2f)" % L.charge_amount] = L.charging != null \
+		and L.charge_amount >= 0.999 and bool(st.full_sent)
+	var gp := b.global_position
+	await _wait(0.14)
+	checks["great spin: then it goes off by itself"] = L.charging == null and not L.recasts.has("q")
+	await _wait(0.5)
+	var gs := hb - b.hp
+	checks["great spin: much stronger than the tap (%.0f vs %.0f), knocks back (%.0f) as the blade passes" % [gs, q3, b.global_position.distance_to(gp)]] = \
+		gs > q3 * 1.3 and b.global_position.distance_to(gp) > 60.0
+
+	# --- Hylian Shield: guard, Perfect Parry, Counter, Shield Bash.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(m, home + Vector2(150, 0))
+	_lk_enemy(b, home + Vector2(500, 40))
+	await _frames(2)
+	L.cast("w", m.global_position, 0)
+	await _frames(1)
+	checks["shield: raised toward the cursor, Bash ready"] = LinkKit.shielding(L) and LinkKit.has(L, "link_shield") and L.track_aim \
+		and L.active_ability("w").name == "Shield Bash"
+	var hl := L.hp
+	L.take_damage(200.0, m, "physical", {"attack": true, "raw": true})
+	checks["parry: a melee hit in the window does nothing (%.0f)" % (hl - L.hp)] = absf(L.hp - hl) < 0.5
+	checks["parry: the attacker is staggered"] = m.has_status("stun")
+	checks["parry: Counter is ready"] = not L.find_status("link_counter").is_empty()
+	Effects.run([{"type": "stun", "duration": 1.0}], {"caster": b, "team": 1, "target": L, "src_slot": "q", "origin": b.global_position})
+	checks["parry: enemy crowd control from the front doesn't land"] = not L.has_status("stun")
+	hl = L.hp
+	L.take_damage(100.0, b, "physical", {"raw": true, "ability": "r", "from": b.global_position})
+	checks["parry: an ultimate only meets the guard (%.0f taken)" % (hl - L.hp)] = absf(hl - L.hp - 40.0) < 1.0
+	checks["shield: no basic attacks behind it"] = L.attack_cd > 0.0
+	await _wait(0.35)
+	hl = L.hp
+	L.take_damage(100.0, m, "physical", {"attack": true, "raw": true})
+	checks["guard: after the window, front hits lose 60%% (%.0f taken)" % (hl - L.hp)] = absf(hl - L.hp - 40.0) < 1.0
+	b.teleport(home - Vector2(300, 0))
+	hl = L.hp
+	L.take_damage(100.0, b, "physical", {"attack": true, "raw": true})
+	checks["guard: hits from behind don't (%.0f taken)" % (hl - L.hp)] = absf(hl - L.hp - 100.0) < 1.0
+	hl = L.hp
+	L.take_damage(100.0, m, "true", {"attack": true})
+	checks["guard: true damage goes through (%.0f taken)" % (hl - L.hp)] = absf(hl - L.hp - 100.0) < 1.0
+	_lk_enemy(m, L.global_position + Vector2(150, 0))
+	var hm := m.hp
+	var mp := m.global_position
+	L.cast("w", m.global_position, 0)
+	await _wait(0.3)
+	checks["bash: hits and pushes (%.0f, %.0f)" % [hm - m.hp, m.global_position.distance_to(mp)]] = hm - m.hp > 20.0 \
+		and m.global_position.distance_to(mp) > 40.0 and not LinkKit.shielding(L)
+	await _frames(3)
+	checks["parry: 60%% of the cooldown came back (%.1f of %.1f)" % [L.cooldowns.w, L.cd_total.w]] = L.cooldowns.w < L.cd_total.w * 0.5
+	# Counter: the next strike is instant.
+	_lk_enemy(m, L.global_position + Vector2(150, 0))
+	L.cooldowns.q = 0.0
+	L.cast("q", m.global_position, 0)
+	checks["counter: the strike after a parry has no windup"] = L.casting == null and L.find_status("link_counter").is_empty()
+	# Projectiles come back.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(500, 0))
+	_lk_enemy(m, Vector2(2400, 1500))
+	await _frames(2)
+	L.cast("w", b.global_position, 0)
+	await _frames(1)
+	hl = L.hp
+	hb = b.hp
+	Effects.run([{"type": "projectile", "speed": 3000, "range": 900, "radius": 20, "on_hit": [{"type": "damage", "amount": 300, "damage_type": "magic"}]}],
+		{"caster": b, "team": 1, "origin": b.global_position, "dir": Vector2.LEFT, "pos": L.global_position, "src_slot": "q", "char": "gizmo",
+		"rank": 1, "range": 900})
+	await _wait(0.5)
+	checks["reflect: a spell projectile flies back at its thrower (Link -%.0f, B -%.0f)" % [hl - L.hp, hb - b.hp]] = hl - L.hp < 0.5 \
+		and hb - b.hp > 50.0 and b.last_champion_hit == L
+	_lk_ready(L)
+	await _frames(1)
+	L.cast("w", b.global_position, 0)
+	await _frames(1)
+	hb = b.hp
+	var shot: Projectile = world.spawn("projectile", {"pos": b.global_position, "dir": Vector2.LEFT, "team": 1, "radius": 6.0, "color": Color.WHITE})
+	shot.init_attack(b, L, 120.0, 3000.0)
+	await _wait(0.5)
+	checks["reflect: a basic attack goes back too (B -%.0f)" % (hb - b.hp)] = hb - b.hp > 20.0
+
+	# --- The pouch.
+	_lk_ready(L)
+	checks["pouch: Bomb first"] = L.selected.e == "bomb"
+	L.command("select_variant", ["e", "boomerang"])
+	checks["pouch: picking the Boomerang"] = L.selected.e == "boomerang" and L.base_ability("e").name == "Boomerang"
+	L.command("select_variant", ["e", "@prev"])
+	checks["pouch: a tap goes back to the previous gadget"] = L.selected.e == "bomb"
+
+	# Remote Bomb.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(420, 0))
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(340, 0))
+	await _wait(0.2)
+	checks["bomb: a real wind-up before it leaves his hand"] = L.casting != null and LinkKit.bombs_of(L).is_empty()
+	await _wait(0.15)
+	var lobbed := LinkKit.bombs_of(L)
+	checks["bomb: thrown from his hand, it arcs through the air (h %.0f)" % (lobbed[0].height if not lobbed.is_empty() else -1.0)] = \
+		lobbed.size() == 1 and lobbed[0].phase == LinkBomb.LOB and lobbed[0].height > 20.0
+	await _wait(0.55)
+	var bombs := LinkKit.bombs_of(L)
+	checks["bomb: lobbed and resting"] = bombs.size() == 1 and bombs[0].phase == LinkBomb.REST
+	checks["bomb: E becomes Detonate"] = L.active_variant("e") == "detonate" and L.base_ability("e").name == "Detonate"
+	checks["bomb: other gadgets wait for the lockout, Detonate doesn't"] = L.lockout.e >= 0.0 and L.cooldowns.e == 0.0
+	hb = b.hp
+	var bp := b.global_position
+	L.cast("e", L.global_position, 0)
+	await _wait(0.35)
+	checks["bomb: the blast hurts and throws enemies away (%.0f, moved %.0f)" % [hb - b.hp, b.global_position.distance_to(bp)]] = \
+		hb - b.hp > 50.0 and b.global_position.distance_to(bp) > 80.0
+	checks["bomb: its cooldown starts after the blast (%.1f)" % float(L.banks.e.bomb)] = float(L.banks.e.bomb) > 5.0 and LinkKit.bombs_of(L).is_empty()
+	# Slammed into terrain.
+	_lk_ready(L, false)
+	L.teleport(Vector2(400, 384))
+	_lk_enemy(b, Vector2(728, 384))
+	await _frames(2)
+	_lk_use(L, "bomb", Vector2(610, 384))
+	await _wait(0.9)
+	L.cast("e", L.global_position, 0)
+	await _wait(0.35)
+	checks["bomb: an enemy blasted into a wall is stunned"] = b.has_status("stun")
+	# Bomb Jump and Shield Jump.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(2200, 1500))
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(12, 0))
+	await _wait(0.9)
+	hl = L.hp
+	L.cast("e", L.global_position, 0)
+	await _frames(2)
+	checks["bomb jump: Link is launched"] = L.forced != null and LinkKit.has(L, "link_air")
+	checks["bomb jump: it costs 4%% of his health (%.0f)" % (hl - L.hp)] = absf(hl - L.hp - hl * 0.04) < 2.0
+	await _wait(0.8)
+	var jump := L.global_position.distance_to(home)
+	checks["bomb jump: about 450 away (%.0f)" % jump] = absf(jump - 450.0) < 70.0
+	_lk_ready(L)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(40, 0))
+	await _wait(0.9)
+	L.cast("w", home + Vector2(300, 0), 0)
+	await _frames(1)
+	hl = L.hp
+	L.cast("e", L.global_position, 0)
+	await _wait(0.8)
+	checks["shield jump: guarding toward the bomb: free and farther (%.0f, -%.0f hp)" % [L.global_position.distance_to(home), hl - L.hp]] = \
+		hl - L.hp < 0.5 and L.global_position.distance_to(home) > jump + 60.0
+
+	# Jump Strike: a strike in mid-leap crashes down where he lands.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home - Vector2(450, 0))
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(12, 0))
+	await _wait(0.9)
+	L.cast("e", L.global_position, 0)
+	await _wait(0.1)
+	hb = b.hp
+	checks["jump strike: Q works in mid-leap"] = L.cast("q", b.global_position, 0) and not (st.plunge as Dictionary).is_empty()
+	await _wait(0.7)
+	checks["jump strike: it lands on the enemy below (%.0f)" % (hb - b.hp)] = hb - b.hp > 50.0 and (st.plunge as Dictionary).is_empty()
+
+	# Aerial Focus: drawing the bow in mid-leap eases into bullet time (the leap drifts on at a tenth of its speed),
+	# holds up to 2s (then the arrow flies by itself), and eases back out after the shot; he lands normally.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(800, 0))
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(12, 0))
+	await _wait(0.9)
+	L.cast("e", L.global_position, 0)
+	await _wait(0.1)
+	L.cast("r", b.global_position, 0)
+	await _wait(0.05)
+	checks["aerial focus: drawing the bow mid-leap starts it, aimed at the ground (%s, %s, '%s', %s)" % [str(st.focus.get("phase", "")),
+		str(LinkKit.has(L, "link_airbow")), L.anim_set, str(L.charging_ability().get("targeting", "")) if L.charging != null else "-"]] = \
+		str(st.focus.get("phase", "")) == "in" and LinkKit.has(L, "link_airbow") and L.anim_set == "airbow" \
+		and L.charging != null and str(L.charging.ab.targeting) == "point"
+	var lift0 := L.lift
+	var fa := L.global_position
+	await _wait(0.1)
+	var v_early := L.global_position.distance_to(fa) / 0.1
+	await _wait(0.4)
+	var fb := L.global_position
+	await _wait(0.4)
+	var v_slow := L.global_position.distance_to(fb) / 0.4
+	checks["aerial focus: the leap eases down to a drift, not a stop (%.0f -> %.0f px/s, warp %.2f)" % [v_early, v_slow, L.time_warp]] = \
+		v_early > v_slow * 3.0 and v_slow > 5.0 and L.time_warp < 0.15 and L.forced != null
+	checks["aerial focus: he stays up in the air, drifting slowly up or down too (lift %.0f -> %.0f) and charges 2.5x as fast (%.2f)" \
+		% [lift0, L.lift, L.charge_amount]] = L.lift > 40.0 and absf(L.lift - lift0) < 40.0 and L.charge_amount >= 0.999
+	await _wait(1.2)
+	checks["aerial focus: he can hold the shot for up to 2s"] = L.charging != null and L.forced != null and str(st.focus.get("phase", "")) == "hold"
+	hb = b.hp
+	await _wait(0.35)
+	checks["aerial focus: when the time runs out the arrow flies by itself"] = L.charging == null and not LinkKit.has(L, "link_airbow")
+	await _wait(0.6)
+	checks["aerial focus: it strikes down at the spot and explodes (B -%.0f)" % (hb - b.hp)] = hb - b.hp > 100.0 and _lk_count("arrow", L.net_id) == 0
+	await _wait(0.4)
+	checks["aerial focus: afterwards time speeds back up and he lands (warp %.2f)" % L.time_warp] = L.forced == null \
+		and (st.focus as Dictionary).is_empty() and L.time_warp > 0.99 and not LinkKit.has(L, "link_air")
+	# Released early: the leap speeds up again right after the shot.
+	_lk_ready(L)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(12, 0))
+	await _wait(0.9)
+	L.cast("e", L.global_position, 0)
+	await _wait(0.1)
+	L.cast("r", home + Vector2(800, 0), 0)
+	await _wait(0.5)
+	L.command("charge_release", ["r", home + Vector2(800, 0)])
+	await _wait(0.4)
+	checks["aerial focus: after an early shot it eases back out (%s, warp %.2f)" % [str(st.focus.get("phase", "")), L.time_warp]] = \
+		L.charging == null and str(st.focus.get("phase", "")) == "out" and L.time_warp > 0.15
+	await _wait(1.0)
+	checks["aerial focus: ... and he lands"] = L.forced == null and (st.focus as Dictionary).is_empty() and L.time_warp > 0.99
+
+	# Boomerang: out and back, slows, reveals; caught for a refund.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(450, 0))
+	await _frames(2)
+	hb = b.hp
+	_lk_use(L, "boomerang", b.global_position)
+	await _wait(0.2)
+	checks["boomerang: a real wind-up before it leaves his hand"] = L.casting != null and LinkKit._objects(L, "boomerang").is_empty()
+	await _wait(0.55)
+	checks["boomerang: hits on the way out (%.0f) and slows" % (hb - b.hp)] = hb - b.hp > 30.0 and b.has_status("slow")
+	checks["boomerang: shows the enemy (also in brush)"] = b.flags & (Unit.F_REVEAL0 << L.team) != 0
+	await _wait(1.0)
+	checks["boomerang: caught again (cooldown %.1f)" % float(L.banks.e.boomerang)] = LinkKit._objects(L, "boomerang").is_empty() \
+		and float(L.banks.e.boomerang) < float(L.bank_total.e.boomerang) - 2.0
+	checks["boomerang: he reaches out and catches it (%s)" % L.anim_clip] = L.anim_clip.begins_with("boomerang_catch")
+
+	# Boomerang carries the bomb to where it turns.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(800, 0))
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(260, 0))
+	await _wait(0.9)
+	hb = b.hp
+	_lk_use(L, "boomerang", home + Vector2(800, 0))
+	await _wait(0.6)
+	var carried: bool = not LinkKit.bombs_of(L).is_empty() and LinkKit.bombs_of(L)[0].phase == LinkBomb.CARRIED
+	await _wait(0.9)
+	checks["boomerang + bomb: picked up (%s) and delivered (%.0f)" % [str(carried), hb - b.hp]] = carried and LinkKit.bombs_of(L).is_empty() and hb - b.hp > 60.0
+
+	# Hookshot: to an enemy (he doesn't move), to terrain.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(600, 0))
+	await _frames(2)
+	hb = b.hp
+	bp = b.global_position
+	_lk_use(L, "hookshot", b.global_position)
+	await _wait(1.0)
+	checks["hookshot: pulls Link to the enemy (%.0f left), who stays put (%.0f)" % [L.global_position.distance_to(b.global_position), b.global_position.distance_to(bp)]] = \
+		L.global_position.distance_to(b.global_position) < 200.0 and b.global_position.distance_to(bp) < 10.0 and hb - b.hp > 20.0
+	_lk_ready(L, false)
+	L.teleport(Vector2(1440, 1000))
+	await _frames(2)
+	_lk_use(L, "hookshot", Vector2(1440, 1400))
+	await _wait(0.85)
+	checks["hookshot: grapples terrain (y %.0f)" % L.global_position.y] = L.global_position.y > 1250.0 and L.global_position.y < 1368.0
+	_lk_ready(L, false)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "hookshot", home + Vector2(0, -800))
+	await _wait(0.85)
+	checks["hookshot: a miss refunds 40%% (%.1f of %.1f)" % [float(L.banks.e.hookshot), float(L.bank_total.e.hookshot)]] = \
+		float(L.banks.e.hookshot) < float(L.bank_total.e.hookshot) * 0.6
+
+	# Stasis: pinned, stores hits, launched along them; the Hookshot pulls a frozen enemy in.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(400, 0))
+	await _frames(2)
+	_lk_use(L, "stasis", b.global_position)
+	await _wait(0.4)
+	checks["stasis: the enemy is pinned but can still attack"] = b.has_status("pin") and not b.can_move() and b.can_attack()
+	for i in 3:
+		b.take_damage(200.0, L, "physical", {"attack": true, "raw": true})
+	await _wait(0.15)
+	checks["stasis: hits are stored (%.0f)" % float(LinkKit.stasis.get(b.net_id, {}).get("total", 0.0))] = \
+		float(LinkKit.stasis.get(b.net_id, {}).get("total", 0.0)) >= 590.0
+	bp = b.global_position
+	hb = b.hp
+	await _wait(1.9)
+	checks["stasis: on release it is launched along the hits (%.0f to the right) and hurt (%.0f)" % [b.global_position.x - bp.x, hb - b.hp]] = \
+		b.global_position.x - bp.x > 300.0 and hb - b.hp > 50.0
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(500, 0))
+	await _frames(2)
+	_lk_use(L, "stasis", b.global_position)
+	await _wait(0.4)
+	var lp := L.global_position
+	_lk_use(L, "hookshot", b.global_position)
+	await _wait(0.95)
+	checks["hookshot + stasis: the frozen enemy is pulled to Link (%.0f away), Link stays (%.0f)" % [b.global_position.distance_to(L.global_position), L.global_position.distance_to(lp)]] = \
+		b.global_position.distance_to(L.global_position) < 200.0 and L.global_position.distance_to(lp) < 20.0
+
+	# Cryonis: a pillar that blocks like terrain, throws enemies aside, breaks after 3 basic attacks.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(450, 0))
+	await _frames(2)
+	hb = b.hp
+	var ice_at := b.global_position
+	_lk_use(L, "cryonis", ice_at)
+	await _wait(0.42)
+	var pls := LinkKit.pillars_of(L)
+	checks["cryonis: a pillar rises"] = pls.size() == 1 and world.map.in_temp_wall(ice_at) \
+		and world.map.astar.is_point_solid(world.map.cell_of(ice_at))
+	await _wait(0.7)
+	checks["cryonis: the enemy on the spot is thrown aside and hurt (%.0f)" % (hb - b.hp)] = hb - b.hp > 20.0 and not pls[0].contains(b.global_position)
+	pls[0].take_damage(500.0, b, "magic", {})
+	checks["cryonis: abilities don't hurt it"] = not pls[0].dead
+	for i in 3:
+		pls[0].take_damage(10.0, b, "physical", {"attack": true})
+	checks["cryonis: 3 basic attacks break it, and the way is free again"] = pls[0].dead and not world.map.in_temp_wall(ice_at)
+	await _wait(0.3)
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(2200, 1500))
+	await _frames(2)
+	for at in [home + Vector2(300, -200), home + Vector2(300, 200), home + Vector2(500, 0)]:
+		L.cheat("cd")
+		_lk_use(L, "cryonis", at)
+		await _wait(0.42)
+	pls = LinkKit.pillars_of(L)
+	checks["cryonis: at most two (%d), the oldest goes" % pls.size()] = pls.size() == 2 and not pls[0].contains(home + Vector2(300, -200))
+	L.cheat("cd")
+	_lk_use(L, "cryonis", home + Vector2(500, 0))
+	await _wait(0.42)
+	checks["cryonis: cast on his own pillar it shatters into shards (%d)" % _lk_count("shard", L.net_id)] = _lk_count("shard", L.net_id) == 8 \
+		and float(L.banks.e.cryonis) < float(L.bank_total.e.cryonis) * 0.6
+	# Cryonis under himself: Vantage; Q leaps down from there.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(350, 0))
+	await _frames(2)
+	_lk_use(L, "cryonis", home)
+	await _wait(0.42)
+	checks["vantage: a pillar under Link lifts him on top"] = int(st.perch) != 0 and LinkKit.has(L, "link_perch")
+	hb = b.hp
+	L.cast("q", b.global_position, 0)
+	await _wait(0.8)
+	checks["vantage: Q leaps down onto the enemy (%.0f moved, %.0f)" % [L.global_position.distance_to(home), hb - b.hp]] = int(st.perch) == 0 \
+		and L.global_position.distance_to(home) > 200.0 and hb - b.hp > 50.0
+	# Hookshot onto his pillar: Vantage. Boomerang ricochets off it.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(2200, 1500))
+	await _frames(2)
+	_lk_use(L, "cryonis", home + Vector2(450, 0))
+	await _wait(0.42)
+	_lk_use(L, "hookshot", home + Vector2(450, 0))
+	await _wait(0.9)
+	checks["hookshot + cryonis: zips up onto the pillar"] = int(st.perch) != 0 and L.global_position.distance_to(home + Vector2(450, 0)) < 5.0
+	_lk_ready(L, false)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "cryonis", home + Vector2(350, 0))
+	await _wait(0.42)
+	_lk_use(L, "boomerang", home + Vector2(800, 0))
+	await _wait(0.6)
+	var rang = LinkKit._objects(L, "boomerang")
+	checks["boomerang + cryonis: it bounces off the ice"] = not rang.is_empty() and rang[0].vel.x < 0.0 and rang[0].global_position.x < home.x + 330.0
+	# Bomb + Cryonis: the blast shatters the pillar into a cone of shards.
+	_lk_ready(L, false)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(800, 0))
+	await _frames(2)
+	_lk_use(L, "cryonis", home + Vector2(450, 0))
+	await _wait(0.42)
+	_lk_use(L, "bomb", home + Vector2(330, 0))
+	await _wait(0.9)
+	hb = b.hp
+	L.cast("e", L.global_position, 0)
+	await _frames(2)
+	checks["bomb + cryonis: the pillar shatters into 5 shards (%d)" % _lk_count("shard", L.net_id)] = LinkKit.pillars_of(L).is_empty() \
+		and _lk_count("shard", L.net_id) == 5
+	await _wait(0.4)
+	checks["bomb + cryonis: the shards fly on and hit (%.0f)" % (hb - b.hp)] = hb - b.hp > 20.0 and b.has_status("slow")
+	# Hookshot + bomb: zip to it, it goes off under him and vaults him onward without hurting him.
+	_lk_ready(L)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(400, 0))
+	await _wait(0.9)
+	hl = L.hp
+	_lk_use(L, "hookshot", home + Vector2(400, 0))
+	await _wait(0.76)
+	checks["hookshot + bomb: the bomb goes off and he vaults on (%.0f)" % L.global_position.x] = LinkKit.bombs_of(L).is_empty() and L.forced != null \
+		and LinkKit.has(L, "link_air")
+	await _wait(0.6)
+	checks["hookshot + bomb: far past the bomb, no health lost (x %.0f, -%.0f)" % [L.global_position.x, hl - L.hp]] = \
+		L.global_position.x > home.x + 750.0 and hl - L.hp < 0.5
+	# Sword + bomb: a strike bats it; a beam sets it off from afar.
+	_lk_ready(L, false)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(150, 0))
+	await _wait(0.9)
+	L.cast("q", home + Vector2(400, 0), 0)
+	await _wait(0.2)
+	bombs = LinkKit.bombs_of(L)
+	checks["sword + bomb: a strike bats the bomb away"] = bombs.is_empty() or bombs[0].phase == LinkBomb.FLYING
+	_lk_ready(L)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(480, 0))
+	await _wait(0.9)
+	L.cast("q", home + Vector2(480, 0), 0)
+	await _wait(0.45)
+	checks["beam + bomb: a sword beam sets it off"] = LinkKit.bombs_of(L).is_empty()
+	# Stasis + bomb: frozen, it takes in the strike's push and flies off when Stasis ends.
+	_lk_ready(L, false)
+	L.teleport(home)
+	await _frames(2)
+	_lk_use(L, "bomb", home + Vector2(200, 0))
+	await _wait(0.9)
+	_lk_use(L, "stasis", home + Vector2(200, 0))
+	await _wait(0.4)
+	bombs = LinkKit.bombs_of(L)
+	checks["stasis + bomb: the bomb is frozen"] = bombs.size() == 1 and bombs[0].phase == LinkBomb.FROZEN
+	L.cast("q", home + Vector2(200, 0), 0)
+	await _wait(0.3)
+	checks["stasis + bomb: a strike stores momentum (%.0f)" % (bombs[0].momentum.length() if not bombs.is_empty() else -1.0)] = \
+		not bombs.is_empty() and bombs[0].momentum.x > 100.0
+	await _wait(3.0)
+	checks["stasis + bomb: it flies off when Stasis ends"] = LinkKit.bombs_of(L).is_empty() or LinkKit.bombs_of(L)[0].phase == LinkBomb.FLYING
+
+	# Fairy Bottle: usable while stunned; cleanses and heals.
+	_lk_ready(L)
+	L.hp = L.stats.max_hp * 0.4
+	Effects.run([{"type": "stun", "duration": 2.0}], {"caster": b, "team": 1, "target": L, "src_slot": "q"})
+	hl = L.hp
+	checks["fairy: usable while stunned"] = L.has_status("stun") and _lk_use(L, "fairy", L.global_position)
+	checks["fairy: instant, the bottle doesn't hold him"] = L.casting == null and L.anim_clip == "fairy"
+	checks["fairy: cleanses and heals (+%.0f)" % (L.hp - hl)] = not L.has_status("stun") and L.hp - hl > 150.0 and L.has_status("hot")
+
+	# Light Arrow: charge, release, pierce, slow, reveal; cancel and interrupt.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(1200, 0))
+	_lk_enemy(m, home + Vector2(600, 0))
+	await _frames(2)
+	var ms0: float = L.stats.move_speed
+	L.cast("r", b.global_position, 0)
+	await _frames(2)
+	checks["light arrow: drawing slows Link (%.0f -> %.0f)" % [ms0, L.stats.move_speed]] = L.charging != null and L.stats.move_speed < ms0 * 0.75
+	await _wait(0.15)
+	L.command("charge_release", ["r", b.global_position])
+	await _frames(2)
+	checks["light arrow: an early release waits for the minimum draw"] = L.charging != null
+	hb = b.hp
+	hm = m.hp
+	await _wait(0.85)
+	checks["light arrow: stops at the first champion (M -%.0f, B behind it -%.0f)" % [hm - m.hp, hb - b.hp]] = hm - m.hp > 100.0 and hb - b.hp < 1.0
+	checks["light arrow: slows and reveals"] = m.has_status("slow") and m.flags & (Unit.F_REVEAL0 << L.team) != 0
+	checks["light arrow: full cooldown (%.0f)" % L.cooldowns.r] = L.cooldowns.r > 50.0
+	_lk_ready(L)
+	L.cast("r", b.global_position, 0)
+	await _wait(0.2)
+	L.command("stop", [])
+	var r_full := L.ability_cooldown(L.def.abilities.r)
+	checks["light arrow: Stop cancels and refunds 75%% (%.1f of %.1f)" % [L.cooldowns.r, r_full]] = L.charging == null \
+		and absf(L.cooldowns.r - r_full * 0.25) < 1.0
+	_lk_ready(L)
+	L.cast("r", b.global_position, 0)
+	await _wait(0.2)
+	Effects.run([{"type": "stun", "duration": 0.5}], {"caster": b, "team": 1, "target": L, "src_slot": "q"})
+	await _frames(2)
+	checks["light arrow: a stun interrupts it (cooldown %.1f)" % L.cooldowns.r] = L.charging == null and absf(L.cooldowns.r - 25.0) < 0.5
+	# Prism: through his ice pillar the arrow splits in three. It also sets off his bomb.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(2200, 1700))
+	_lk_enemy(m, Vector2(2400, 1700))
+	await _frames(2)
+	_lk_use(L, "cryonis", home + Vector2(400, 0))
+	await _wait(0.42)
+	L.cheat("cd")
+	_lk_use(L, "bomb", home + Vector2(200, 160))
+	await _wait(0.9)
+	L.cast("r", home + Vector2(1500, 0), 0)
+	await _wait(0.45)
+	L.command("charge_release", ["r", home + Vector2(1500, 0)])
+	await _wait(0.25)
+	checks["prism: the arrow splits in three at the ice (%d)" % _lk_count("arrow", L.net_id)] = _lk_count("arrow", L.net_id) == 3
+	L.cheat("cd")
+	L.cast("r", home + Vector2(200, 160), 0)
+	await _wait(0.45)
+	L.command("charge_release", ["r", home + Vector2(200, 160)])
+	await _wait(0.3)
+	checks["light arrow + bomb: the arrow sets it off"] = LinkKit.bombs_of(L).is_empty()
+	# Fully drawn, the arrow executes a champion it leaves low; a weaker draw doesn't.
+	var x: Champion = world.spawn("champion", {"peer": 6004, "team": 1, "character": "gizmo", "name": "X", "pos": home + Vector2(500, 0)})
+	await _frames(2)
+	_lk_ready(L)
+	L.teleport(home)
+	x.base_stats.max_hp = 6000.0
+	x.recompute_stats()
+	x.hp = 1000.0
+	await _frames(2)
+	L.cast("r", x.global_position, 0)
+	await _wait(0.5)
+	L.command("charge_release", ["r", x.global_position])
+	await _wait(0.5)
+	var hx := x.hp
+	checks["light arrow: a half-drawn arrow doesn't execute (%.0f left)" % hx] = not x.dead and hx > 1.0
+	_lk_ready(L)
+	x.hp = 1000.0
+	L.cast("r", x.global_position, 0)
+	await _wait(1.6)
+	L.command("charge_release", ["r", x.global_position])
+	await _wait(0.5)
+	checks["light arrow: fully drawn, it executes a champion left low"] = x.dead
+
+	# River ice (a test river): a bigger floe Link can step onto.
+	_lk_ready(L, false)
+	L.teleport(home)
+	world.map.rivers.append(PackedVector2Array([home + Vector2(200, -300), home + Vector2(700, -300), home + Vector2(700, 300), home + Vector2(200, 300)]))
+	await _frames(2)
+	_lk_use(L, "cryonis", home + Vector2(400, 0))
+	await _wait(0.42)
+	pls = LinkKit.pillars_of(L)
+	checks["river: Cryonis makes a bigger floe"] = pls.size() == 1 and pls[0].river and pls[0].half > 70.0
+	L.move_goal = home + Vector2(400, 0)
+	await _wait(1.0)
+	checks["river: Link steps onto it"] = int(st.perch) != 0
+	world.map.rivers.pop_back()
+	# Death stops everything in progress (no corpse floating on the ice).
+	L.take_damage(1.0e7, b, "true", {})
+	await _frames(3)
+	checks["death: no longer perched or shielded"] = L.dead and int(st.perch) == 0 and not LinkKit.shielding(L) and not LinkKit.has(L, "link_perch")
+
+	var passed := true
+	for label in checks:
+		if checks[label]:
+			print("[link] OK: ", label)
+		else:
+			push_error("[link] " + label)
+			passed = false
+	await _frames(2)
+	print("[link] ", "passed" if passed else "failed")
+	get_tree().quit(0 if passed else 1)
+
+
+func _snap(label: String) -> void:
+	await RenderingServer.frame_post_draw
+	var path := "%s_%s.png" % [str(Game.cmdline.get("shot", "user://link_show")), label]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("[link_show] ", path)
+
+
+## Screenshots of Link's kit in motion, for checking the visuals by eye (needs a window, not --headless):
+##   godot --path . -- --auto=practice --map=arena --char=link --selftest=link_show --shot=C:/tmp/show
+func _link_show() -> void:
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	var L: Champion = world.local_champion
+	var b: Champion = world.spawn("champion", {"peer": 6102, "team": 1, "character": "gizmo", "name": "Gizmo", "pos": Vector2(1560, 900)})
+	var m: Champion = world.spawn("champion", {"peer": 6103, "team": 1, "character": "sir_bonk", "name": "Bonk", "pos": Vector2(1500, 1080)})
+	for c in [L, b, m]:
+		for k in 17:
+			c.cheat("level")
+		c.max_ranks()
+	for c in [b, m]:
+		c.base_stats.max_hp = 200000.0
+		c.recompute_stats()
+		c.hp = c.stats.max_hp
+	world.cam_locked = false
+	world.edge_pan = false
+	world.camera.global_position = Vector2(1330, 930)
+	world.cam_zoom = 1.25
+	var home := Vector2(1200, 900)
+	_lk_ready(L)
+	L.teleport(home)
+	L.face(b.global_position)
+	await _wait(1.0)
+	await _snap("01_idle")
+	# A basic attack from the edge of its reach: the lean-in, the blade landing, contact sparks.
+	_lk_enemy(b, home + Vector2(178, 0))
+	b.attack_target = null
+	await _wait(0.2)
+	L.command("attack", [b.net_id])
+	await _wait(0.12)
+	await _snap_burst("02_attack", 8)
+	L.attack_target = null
+	L.move_goal = null
+	await _wait(0.5)
+	# Hero's Blade: the two slashes with their trails, then the Great Spin growing (the indicator only Link's
+	# player sees), the sparkle at full charge and the spin going off by itself.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, home + Vector2(230, 0))
+	await _wait(0.3)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.05)
+	await _snap_burst("03_q1", 6)
+	await _wait(0.35)
+	L.cast("q", b.global_position, 0)
+	await _wait(0.06)
+	await _snap_burst("04_q2", 6)
+	await _wait(0.4)
+	world.aim_slot = "q"
+	L.cast("q", b.global_position, 0)
+	await _wait(0.35)
+	await _snap("05_spin_charge_low")
+	await _wait(1.12)
+	await _snap("06_spin_charge_full")
+	await _wait(0.08)
+	await _snap_burst("07_great_spin", 8)
+	world.aim_slot = ""
+	await _wait(0.8)
+	# The shield: raised (its glint during the parry window), then a parried bolt.
+	_lk_ready(L)
+	_lk_enemy(b, Vector2(1560, 900))
+	L.teleport(home)
+	L.cast("w", b.global_position, 0)
+	Effects.run([{"type": "projectile", "speed": 1600, "range": 900, "radius": 16, "color": Color(1.0, 0.5, 0.3),
+		"on_hit": [{"type": "damage", "amount": 100, "damage_type": "magic"}]}],
+		{"caster": b, "team": 1, "origin": b.global_position, "dir": Vector2.LEFT, "pos": L.global_position, "src_slot": "q", "char": "gizmo",
+		"rank": 1, "range": 900})
+	await _wait(0.06)
+	await _snap("08_shield_raised")
+	await _wait(0.1)
+	await _snap("09_shield_parry")
+	await _wait(0.9)
+	# Throws: the bomb leaving his hand, the boomerang out and caught again, the Slate's rays.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(1560, 760))
+	await _wait(0.3)
+	_lk_use(L, "bomb", Vector2(1480, 1000))
+	await _wait(0.2)
+	await _snap_burst("10_bomb_throw", 6, 3)
+	await _wait(0.6)
+	_lk_use(L, "boomerang", Vector2(1900, 1120))
+	await _wait(0.22)
+	await _snap_burst("11_boomerang_throw", 4, 3)
+	for i in 300:
+		var rs := LinkKit._objects(L, "boomerang")
+		if rs.is_empty() or bool(rs[0]._reached):
+			break
+		await get_tree().process_frame
+	await _snap_burst("12_boomerang_catch", 6, 2)
+	await _wait(0.4)
+	_lk_use(L, "cryonis", Vector2(1420, 760))
+	await _wait(0.3)
+	await _snap("13_cryonis")
+	await _wait(0.3)
+	_lk_use(L, "stasis", b.global_position)
+	await _wait(0.3)
+	await _snap("14_stasis")
+	for i in 3:
+		b.take_damage(120.0, L, "physical", {"attack": true})
+		await _wait(0.1)
+	_lk_use(L, "hookshot", Vector2(1420, 760))
+	await _wait(0.4)
+	await _snap("15_hookshot")
+	await _wait(0.8)
+	await _snap("16_vantage")
+	L.cast("e", L.global_position, 0)
+	await _wait(0.05)
+	await _snap("17_bomb_blast")
+	await _wait(0.8)
+	# Aerial Focus: a Bomb Jump, then the bow in mid-air - bullet time.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(1900, 700))
+	await _wait(0.3)
+	_lk_use(L, "bomb", home + Vector2(-12, 0))
+	await _wait(0.9)
+	L.cast("e", L.global_position, 0)
+	await _wait(0.12)
+	L.cast("r", Vector2(1900, 700), 0)
+	await _wait(0.15)
+	await _snap("18_focus_in")
+	await _wait(0.6)
+	await _snap("19_focus_hold")
+	L.command("charge_release", ["r", Vector2(1900, 700)])
+	await _wait(0.1)
+	await _snap("20_focus_shot")
+	await _wait(0.5)
+	await _snap("21_focus_out")
+	await _wait(1.0)
+	# The Light Arrow from the ground.
+	_lk_ready(L)
+	L.teleport(home)
+	_lk_enemy(b, Vector2(1560, 900))
+	L.cast("r", Vector2(1900, 900), 0)
+	await _wait(1.6)
+	await _snap("22_bow_full")
+	L.command("charge_release", ["r", Vector2(1900, 900)])
+	await _wait(0.1)
+	await _snap("23_light_arrow")
+	await _wait(0.6)
+	_lk_ready(L)
+	L.teleport(home)
+	Input.action_press("ability_select")
+	world.select_wheel = {"slot": "e", "origin": get_viewport().get_visible_rect().size * 0.5, "t": 0.5}
+	await _wait(0.3)
+	await _snap("24_pouch_wheel")
+	Input.action_release("ability_select")
+	world.select_wheel = {}
+	L.hp = L.stats.max_hp * 0.5
+	_lk_use(L, "fairy", L.global_position)
+	await _wait(0.15)
+	await _snap("25_fairy_out")
+	await _wait(0.6)
+	await _snap("26_fairy_spiral")
+	print("[link_show] done")
+	get_tree().quit(0)
+
+
+## Screenshots `n` in a row, `gap` frames apart (label_a, label_b...): for moments faster than one shot.
+func _snap_burst(label: String, n: int, gap := 2) -> void:
+	for i in n:
+		await _snap("%s_%s" % [label, "abcdefghij"[i]])
+		for k in gap - 1:
+			await get_tree().process_frame
+
+
+# ---------------------------------------------------------------- Link over the network ---
+
+const LN_HOME := Vector2(1000, 1000)
+const LN_DUMMY := Vector2(0, 150)      # below him: the sword reaches less far up and down, so his attacks lean in
+
+var _ln := {}                          # link_net client: what this screen saw in each phase
+
+
+## Link over the network: a client plays Link with real commands (and the real Q key for the Great Spin's charge)
+## while the host only sets the scene (levels, ranks, a training dummy, cooldowns and health kept topped up). The
+## client checks that the feel reaches its screen: hit-stop, lean-in, the camera punch, blade trails, beams, the
+## growing spin indicator, the catch, the fairy and bullet time (warp, staying up, vignette and zoom, landing). The
+## host checks that its own screen never slows down. With a window and --shot the client also takes screenshots.
+##   host:   godot --headless --path . -- --auto=host --map=arena --char=gizmo --port=7791 --wait_char=link --selftest=link_net
+##   client: godot --path . -- --auto=join --char=link --port=7791 --selftest=link_net [--shot=C:/tmp/net]
+func _test_link_net() -> void:
+	for i in 100:
+		if world.local_champion != null and world.started:
+			break
+		await _wait(0.1)
+	if world.local_champion == null:
+		push_error("[link_net] no local champion")
+		get_tree().quit(1)
+		return
+	if world.is_server:
+		await _link_net_host()
+	else:
+		await _link_net_client()
+
+
+func _link_net_host() -> void:
+	var L: Champion = null
+	for i in 200:
+		for ch: Champion in world.champions.values():
+			if ch.peer > 1 and ch.char_id == "link":
+				L = ch
+		if L != null:
+			break
+		await _wait(0.1)
+	if L == null:
+		push_error("[link_net host] no client playing Link joined")
+		get_tree().quit(1)
+		return
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	world.local_champion.teleport(Vector2(300, 1650))
+	for k in 17:
+		L.cheat("level")
+	L.max_ranks()
+	L.teleport(LN_HOME)
+	var dm: Dummy = world.spawn("dummy", {"pos": LN_HOME + LN_DUMMY, "hp": 1000000.0})
+	print("[link_net host] Link (peer %d) is ready" % L.peer)
+	# Until the client is done and leaves: his cooldowns and health stay topped up (beams on), the dummy's too.
+	var slow := 0.0
+	var t := 0.0
+	while not multiplayer.get_peers().is_empty() and t < 120.0:
+		if is_instance_valid(L) and not L.dead:
+			L.cheat("cd")
+			L.hp = L.stats.max_hp
+		if is_instance_valid(dm):
+			dm.hp = dm.stats.max_hp
+		slow = maxf(slow, world.slowmo)
+		await _wait(0.1)
+		t += 0.1
+	var checks := {}
+	checks["the client played it through and left (%.0fs)" % t] = t < 120.0
+	checks["his bullet time never slows the host's own screen (slowmo %.2f)" % slow] = slow < 0.01
+	await _ln_report("link_net host", checks)
+
+
+func _link_net_client() -> void:
+	var c: Champion = world.local_champion
+	if c.char_id != "link":
+		push_error("[link_net client] this client plays %s, not Link" % c.char_id)
+		get_tree().quit(1)
+		return
+	var dm: Unit = null
+	for i in 150:
+		for e in world.entities.values():
+			if e is Dummy and e.global_position.distance_to(LN_HOME + LN_DUMMY) < 40.0:
+				dm = e
+		if dm != null and c.level >= 18 and c.global_position.distance_to(LN_HOME) < 40.0:
+			break
+		await _wait(0.1)
+	if dm == null or c.level < 18:
+		push_error("[link_net client] the host never set the scene (level %d, dummy %s)" % [c.level, str(dm != null)])
+		get_tree().quit(1)
+		return
+	await _wait(0.5)
+	var checks := {}
+	get_tree().process_frame.connect(_ln_sample)
+
+	# Basic attacks: the hit-stop and lean-in fx reach this screen, and its camera is punched along the hit.
+	_ln.phase = "attack"
+	world.send_command("attack", [dm.net_id])
+	await _wait(1.6)
+	world.send_command("stop")
+	await _wait(0.3)
+	var p := _ln_seen("attack")
+	checks["basic attacks: hit-stop, lean-in and a camera punch on this screen (stop %.2f s, lean %.0f px, punch %.0f)" \
+		% [float(p.stop), float(p.lean), float(p.punch)]] = float(p.stop) > 0.02 and float(p.lean) > 8.0 and float(p.punch) > 0.0
+
+	# Hero's Blade: both strikes with blade trails, and their sword beams (full health).
+	_ln.phase = "q"
+	world.send_command("cast", ["q", dm.global_position, 0])
+	await _wait(0.45)
+	world.send_command("cast", ["q", dm.global_position, 0])
+	await _wait(0.15)
+	await _ln_snap("q2")
+	await _wait(0.35)
+	p = _ln_seen("q")
+	checks["Hero's Blade: both strikes with blade trails and beams on this screen (trail %d, beams %d, %s)" \
+		% [int(p.trail), int(p.beams), str((p.clips as Dictionary).keys())]] = (p.clips as Dictionary).has("q1") \
+		and (p.clips as Dictionary).has("q2") and int(p.trail) > 2 and int(p.beams) >= 1
+
+	# The Great Spin, held with the real key: its indicator follows the charge the host sends back.
+	_ln.phase = "spin_hold"
+	_ln_key(KEY_Q, true)
+	await _wait(0.4)
+	var held := world.aim_slot == "q" and world._charge_key == "q" and c.charge_slot == "q"
+	var a1 := c.charge_amount
+	await _wait(0.5)
+	var a2 := c.charge_amount
+	await _ln_snap("spin_charge")
+	_ln.phase = "spin"
+	_ln_key(KEY_Q, false)
+	await _wait(1.0)
+	checks["Great Spin: holding Q shows its indicator, growing with the charge (%.2f -> %.2f)" % [a1, a2]] = \
+		held and a2 > a1 + 0.15 and world.aim_slot == "" and c.charge_slot == ""
+	p = _ln_seen("spin")
+	checks["Great Spin: letting go spins him with circular trails (trail %d, %s)" % [int(p.trail), str((p.clips as Dictionary).keys())]] = \
+		(p.clips as Dictionary).has("spin") and int(p.trail) > 2
+
+	# Boomerang: thrown from his hand and caught again.
+	_ln.phase = "boomerang"
+	world.send_command("select_variant", ["e", "boomerang"])
+	await _wait(0.1)
+	world.send_command("cast", ["e", c.global_position + Vector2(400, 0), 0])
+	await _wait(2.0)
+	p = _ln_seen("boomerang")
+	checks["Boomerang: thrown and caught on this screen (%s)" % str((p.clips as Dictionary).keys())] = \
+		(p.clips as Dictionary).has("boomerang_throw") and ((p.clips as Dictionary).has("boomerang_catch") \
+		or (p.clips as Dictionary).has("boomerang_catch_run"))
+
+	# Fairy: it spirals around him, on its own.
+	_ln.phase = "fairy"
+	world.send_command("select_variant", ["e", "fairy"])
+	await _wait(0.1)
+	world.send_command("cast", ["e", c.global_position, 0])
+	await _wait(0.35)
+	await _ln_snap("fairy")
+	checks["Fairy: it spirals around Link on this screen"] = \
+		LinkVisuals.node(world).fairies.any(func(f: Dictionary) -> bool: return int(f.v) == c.net_id)
+	await _wait(0.6)
+
+	# Aerial Focus: a bomb launches him, the bow eases his leap into bullet time, the shot eases it back out.
+	_ln.phase = "focus_in"
+	world.send_command("select_variant", ["e", "bomb"])
+	await _wait(0.1)
+	world.send_command("cast", ["e", c.global_position + Vector2(12, 0), 0])
+	await _wait(0.9)
+	world.send_command("cast", ["e", c.global_position, 0])
+	await _wait(0.1)
+	var aim := c.global_position + Vector2(800, 0)
+	world.send_command("cast", ["r", aim, 0])
+	await _wait(0.8)
+	_ln.phase = "focus_hold"
+	await _wait(0.4)
+	await _ln_snap("focus")
+	var pin := _ln_seen("focus_in")
+	p = _ln_seen("focus_hold")
+	checks["Aerial Focus: his leap eases into a drift on this screen and he stays up (warp %.2f, lift %.0f-%.0f, %s)" \
+		% [float(p.warp), float(p.lift_min), float(p.lift_max), str((pin.clips as Dictionary).keys())]] = float(p.warp) < 0.15 \
+		and float(p.lift_min) > 40.0 and ((pin.clips as Dictionary).has("enter@airbow") or (pin.clips as Dictionary).has("idle@airbow"))
+	checks["Aerial Focus: his player's screen slows down with him (slowmo %.2f, zoom x%.3f)" % [float(p.slowmo), float(p.zoom)]] = \
+		float(p.slowmo) > 0.6 and float(p.zoom) > 1.03
+	_ln.phase = "focus_out"
+	world.send_command("charge_release", ["r", aim])
+	await _wait(1.8)
+	p = _ln_seen("focus_out")
+	checks["Aerial Focus: after the shot time speeds back up and he lands (warp %.2f, slowmo %.2f, lift %.0f, %s)" \
+		% [c.time_warp, world.slowmo, c.lift, str((p.clips as Dictionary).keys())]] = c.time_warp > 0.99 and world.slowmo < 0.05 \
+		and c.lift < 2.0 and (p.clips as Dictionary).has("bow_fire_air") and (p.clips as Dictionary).has("land")
+
+	get_tree().process_frame.disconnect(_ln_sample)
+	await _ln_report("link_net client", checks, true)
+
+
+## Every frame of the client's run: the strongest feel effects this screen showed in the current phase.
+func _ln_sample() -> void:
+	var c: Champion = world.local_champion if world != null else null
+	var ph := str(_ln.get("phase", ""))
+	if c == null or not is_instance_valid(c) or ph == "":
+		return
+	var p := _ln_seen(ph)
+	p.stop = maxf(float(p.stop), c._stop)
+	p.lean = maxf(float(p.lean), c.lean.length())
+	p.trail = maxi(int(p.trail), c._trail.size())
+	p.punch = maxf(float(p.punch), world._punch.length() + world._punch_v.length())
+	if c.shown_clip is Dictionary:
+		(p.clips as Dictionary)[str(c.shown_clip.get("name", ""))] = true
+	p.warp = minf(float(p.warp), c.time_warp)
+	p.slowmo = maxf(float(p.slowmo), world.slowmo)
+	p.zoom = maxf(float(p.zoom), world.camera.zoom.x / maxf(world.cam_zoom, 0.01))
+	p.lift_min = minf(float(p.lift_min), c.lift)
+	p.lift_max = maxf(float(p.lift_max), c.lift)
+	var beams := 0
+	for e in world.entities.values():
+		if e is LinkShot and e.shot == "beam" and e.owner_id == c.net_id:
+			beams += 1
+	p.beams = maxi(int(p.beams), beams)
+
+
+func _ln_seen(phase: String) -> Dictionary:
+	if not _ln.has(phase):
+		_ln[phase] = {"stop": 0.0, "lean": 0.0, "trail": 0, "punch": 0.0, "clips": {}, "warp": 1.0, "slowmo": 0.0, "zoom": 0.0,
+			"lift_min": 1.0e9, "lift_max": 0.0, "beams": 0}
+	return _ln[phase]
+
+
+func _ln_key(code: Key, pressed: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+func _ln_snap(label: String) -> void:
+	# A minimized window never draws, so its frame would never come: no screenshot then.
+	if Game.cmdline.has("shot") and DisplayServer.get_name() != "headless" and DisplayServer.window_can_draw():
+		await _snap("net_" + label)
+
+
+func _ln_report(prefix: String, checks: Dictionary, leave := false) -> void:
+	var passed := true
+	for label in checks:
+		if checks[label]:
+			print("[%s] OK: %s" % [prefix, label])
+		else:
+			push_error("[%s] %s" % [prefix, label])
+			passed = false
+	print("[%s] %s" % [prefix, "passed" if passed else "failed"])
+	if leave:
+		# Leave properly, so the host sees this client go right away.
+		Game.leave(false)
+	await _wait(0.3)
 	get_tree().quit(0 if passed else 1)

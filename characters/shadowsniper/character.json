@@ -17,9 +17,13 @@
       "walk": {"sheet": "sprites/walk.webp", "frame_width": 159, "frame_height": 160, "frames": 16, "fps": 14, "speed": 200},
       "run": {"sheet": "sprites/run.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 20, "speed": 380},
       "attack": [{"sheet": "sprites/attack.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7}, {"sheet": "sprites/attack2.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7}],
-      "attack_finisher": {"sheet": "sprites/attack_finisher.webp", "frame_width": 160, "frame_height": 160, "frames": 16, "fps": 22, "hit": 8},
-      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 24, "hit": 5},
-      "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 160, "frame_height": 192, "frames": 18, "fps": 22, "hit": 7, "land": 14},
+      "attack_finisher": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "frames": 24, "fps": 24, "hit": 12},
+      "strike_draw": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 0, "frames": 6, "fps": 24, "hit": 5, "ignore_cc": true},
+      "strike_flight": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 6, "frames": 2, "fps": 24, "hit": 0, "land": 2, "ignore_cc": true},
+      "strike_tear": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 8, "frames": 8, "fps": 24, "hit": 4, "ignore_cc": true},
+      "strike_sheath": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 16, "frames": 8, "fps": 24, "hit": 0, "ignore_cc": true},
+      "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 24, "hit": 5, "land": 10},
+      "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 160, "frame_height": 192, "frames": 18, "fps": 22, "hit": 4, "land": 12},
       "cast_w_recast": {"sheet": "sprites/cast_w_recast.webp", "frame_width": 159, "frame_height": 160, "frames": 12, "fps": 18, "hit": 6},
       "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 159, "frame_height": 160, "frames": 16, "fps": 16, "hit": 7},
       "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 159, "frame_height": 160, "frames": 16, "fps": 16, "hit": 9},
@@ -186,15 +190,10 @@
         ]
       },
       {
-        "on": "attack_launch",
-        "if": "has('ssk_q_attack') and not has('ssk_r_attack')",
-        "effects": [{"type": "buff", "target": "self", "id": "ssk_q_strike", "duration": 1, "hidden": true, "add": {}}]
-      },
-      {
         "on": "deal_damage_pre",
         "procs": true,
         "if": "has('ssk_q_strike') and not is_dot",
-        "effects": [{"type": "ssk_double_strike"}]
+        "effects": [{"type": "ssk_q_damage"}]
       },
       {
         "on": "attack",
@@ -203,7 +202,7 @@
       },
       {
         "on": "death",
-        "effects": [{"type": "ssk_cancel_howl"}]
+        "effects": [{"type": "ssk_cancel_howl"}, {"type": "ssk_cancel_strike"}]
       },
       {
         "on": "attack_launch",
@@ -273,8 +272,8 @@
   "abilities": {
     "q": {
       "name": "Forbidden Technique: Darkness Stab",
-      "short_description": "Passive: {[5, 8, 11, 14, 17][rank - 1]} lethality. Dash through an enemy for {[50, 75, 100, 125, 150][rank - 1] + 0.75 * bonus_ad} physical damage.\n2 takedowns: store a 5s empowered attack: double damage including on-hits, +25 range and a leap. Can crit; R's attack takes priority without consuming Q.",
-      "description": "Passive: +5/8/11/14/17 lethality. Dash 425 units through the target, across walls, dealing 50/75/100/125/150 (+75% bonus AD) physical damage to enemies passed through.\n2 takedowns: casting Q also stores one empowered basic attack for 5s: 2x damage including on-hit damage, +25 range, and a leap directly to the target. Can crit; no rear-hit crit on Q itself. Another Q refreshes the charge. R's empowered attack takes priority without stacking or consuming Q; Q's timer keeps ticking. A timer above the hotbar shows the charge.",
+      "short_description": "Passive: {[5, 8, 11, 14, 17][rank - 1]} lethality. Dash through an enemy for {[50, 75, 100, 125, 150][rank - 1] + 0.75 * bonus_ad} physical damage, then recover for 0.2s.\n2 takedowns: store a 5s empowered attack: +50% damage including on-hits, +25 range and a committed leap. Can crit; R takes priority without consuming Q.",
+      "description": "Passive: +5/8/11/14/17 lethality. Dash 425 units through the target at 3000 speed, dealing 50/75/100/125/150 (+75% bonus AD) physical damage, then recover for 0.2s.\n2 takedowns: store one empowered attack for 5s: 150% damage including on-hits, +25 range and a homing leap at 1600 speed. Can crit. After arriving, embed the back sword, tear it out for damage after 0.18s, follow through for 0.12s and resheathe for 0.35s.\nOnce started, ordinary CC and commands cannot cancel the attack. Suppression, pins, displacement, death or a target over 2000 away cancel it. Stealth cannot evade it; an untargetable target is followed but takes no damage while untargetable. Another Q refreshes the held charge. R takes priority without stacking; Q's timer keeps ticking.",
       "cost": [
         20,
         35,
@@ -306,7 +305,7 @@
           "type": "dash",
           "to": "direction",
           "distance": 425,
-          "speed": 4250,
+          "speed": 3000,
           "phase_terrain": true,
           "hit_radius": 80,
           "on_hit": [
@@ -327,7 +326,8 @@
               "type": "ssk_vfx",
               "fx": "feathers",
               "n": 14
-            }
+            },
+            {"type": "ssk_recover", "duration": 0.2}
           ]
         },
         {"type": "ssk_charge", "if": "counter('ssk_takedowns') >= 2"}
@@ -336,7 +336,7 @@
     "w": {
       "name": "Eclipse of the Bleeding Sky",
       "short_description": "Passive: {[5, 10, 15, 20, 25][rank - 1]} ability haste. Sweep for {[70, 105, 140, 175, 210][rank - 1] + 0.7 * bonus_ad + 0.6 * ap} physical damage and backflip away. A champion hit unlocks a recast: {[80, 120, 160, 200, 240][rank - 1] + 0.8 * bonus_ad + ap} physical damage and a stun. Both hits break shields, cut healing and slow.\n4 takedowns: double initial cast range; the sweep silences for 0.7s and slows by 90%, decaying to 25% over 1s.",
-      "description": "Passive: +5/10/15/20/25 ability haste. After 0.35s, sweep a fixed crescent up to 500 away for 70/105/140/175/210 (+70% bonus AD) (+60% AP) physical damage, then backflip 400 units backward.\nA champion hit enables a free recast within 6s: a 200-radius circle up to 900 away, hitting after 0.6s for 80/120/160/200/240 (+80% bonus AD) (+100% AP) physical damage and a 1s stun.\nBoth hits always break shields, reduce healing by 40% and slow by 25% for 3s.\n4 takedowns: initial cast range becomes 1000 (crescent size unchanged). Its sweep also silences for 0.7s and slows by 90%, decaying to 25% over 1s, then remaining at 25% for 2s.",
+      "description": "Passive: +5/10/15/20/25 ability haste. Begin a 400-unit backward flip after 0.2s; the fixed crescent still sweeps at 0.35s for 70/105/140/175/210 (+70% bonus AD) (+60% AP) physical damage. Recover in a landing crouch for 0.25s afterward.\nA champion hit enables a free recast within 6s: a 200-radius circle up to 900 away, hitting after 0.6s for 80/120/160/200/240 (+80% bonus AD) (+100% AP) physical damage and a 1s stun.\nBoth hits always break shields, reduce healing by 40% and slow by 25% for 3s.\n4 takedowns: initial cast range becomes 1000 (crescent size unchanged). Its sweep also silences for 0.7s and slows by 90%, decaying to 25% over 1s, then remaining at 25% for 2s.",
       "cost": [
         60,
         65,
@@ -353,7 +353,8 @@
       ],
       "targeting": "point",
       "range": "1000 if counter('ssk_takedowns') >= 4 else 500",
-      "cast_time": 0.35,
+      "indicator": {"shape": "cone", "radius": 370, "inner": 230, "angle": 95.5, "back": 300, "at": "pos"},
+      "cast_time": 0.2,
       "start_effects": [
         {
           "type": "ssk_shift",
@@ -377,6 +378,14 @@
         }
       ],
       "effects": [
+        {
+          "type": "dash", "to": "back", "distance": 400, "speed": 1100, "phase_terrain": true,
+          "on_end": [
+            {"type": "ssk_vfx", "fx": "feathers", "n": 10},
+            {"type": "ssk_recover", "duration": 0.25}
+          ]
+        },
+        {"type": "delay", "time": 0.15, "effects": [
         {
           "type": "ssk_shift",
           "back": 300,
@@ -440,26 +449,14 @@
                   "duration": 6,
                   "hidden": true,
                   "add": {}
-                }
+                },
+                {"type": "ssk_w_followup", "if": "t_champion"}
               ],
               "show": false
             }
           ]
-        },
-        {
-          "type": "dash",
-          "to": "back",
-          "distance": 400,
-          "speed": 1100,
-          "phase_terrain": true,
-          "on_end": [
-            {
-              "type": "ssk_vfx",
-              "fx": "feathers",
-              "n": 10
-            }
-          ]
         }
+        ]}
       ],
       "recast": {
         "name": "Eclipse",
@@ -588,8 +585,8 @@
     },
     "r": {
       "name": "The Darkness in my Heart",
-      "short_description": "Passive: {[8, 14, 20][rank - 1]}% AD. After a 0.4s fade, gain stealth and move speed. A 400-range leaping attack deals 200% AD and can crit, with a 0.25s minimum wind-up and recovery. R takes priority over a held Q charge without consuming it.\nRecast: a wider 360-unit dash for {[150, 275, 400][rank - 1] + 0.75 * bonus_ad} physical damage, up to 75% more against low-health enemies. 8 takedowns: kill reset.",
-      "description": "Passive: +8/14/20% AD. After a 0.4s fade, become invisible for 6s and gain 60/80/100% move speed; attacks, abilities and hostile actions end it.\nNext attack within 6.5s: 400 range, leap, 200% total AD, can crit. Minimum wind-up and recovery: 0.25s each. Takes priority over Q without combining their multipliers; Q remains held and its 5s timer continues.\nRecast within 6.5s: 0.2s startup, 360-unit dash, 480-wide path plus a 480-wide/300-deep landing hitbox, then 0.2s recovery. Deals 150/275/400 (+75% bonus AD) physical damage, multiplied by (1 + 0.75 x target missing-health fraction).\n8 takedowns: killing an enemy champion resets R's cooldown.",
+      "short_description": "Passive: {[8, 14, 20][rank - 1]}% AD. After a 0.4s fade, gain stealth and speed. A committed 400-range leaping attack deals 150% AD and can crit. Draw the back sword for 0.5s without ending stealth; reveal only on takeoff, then embed, tear and resheathe. R takes priority over Q.\nRecast: after 0.35s, dash 360 units for {[150, 275, 400][rank - 1] + 0.75 * bonus_ad} physical damage, up to 75% more against low-health enemies. 8 takedowns: kill reset.",
+      "description": "Passive: +8/14/20% AD. After a 0.4s fade, become invisible for 6s and gain 60/80/100% move speed.\nNext attack within 6.5s: 400 range, 150% total AD, can crit. Draw for 0.5s while remaining stealthed, then reveal and home toward the target at 1600 speed. After arriving, embed the back sword for 0.18s, tear it out for damage, follow through for 0.12s and resheathe for 0.35s.\nOnce committed, only suppression, pins, displacement, death or a target over 2000 away cancel the strike. It follows stealth and untargetability, but cannot damage an untargetable target. R takes priority without consuming Q; Q's held timer continues.\nRecast: 0.35s startup, 360-unit dash at 1200 speed, 480-wide path and 480-wide/300-deep landing hitbox, then 0.3s recovery. Damage: (150/275/400 +75% bonus AD) x (1 + 0.75 x missing-health fraction).\n8 takedowns: champion kills reset R.",
       "cost": 100,
       "cooldown": [
         120,
@@ -637,36 +634,22 @@
           "attack": {
             "leap": true,
             "leap_speed": 2200,
-            "damage": "2 * ad",
+            "damage": "1.5 * ad",
             "hit_vfx": "slash2_c2"
-          },
-          "triggers": [
-            {
-              "on": "attack",
-              "consume": true,
-              "effects": [
-                {
-                  "type": "ssk_vfx",
-                  "fx": "r_hit",
-                  "at": "target"
-                },
-                {"type": "ssk_recover", "duration": 0.25}
-              ]
-            }
-          ]
+          }
         }
       ],
       "recast": {
         "name": "Black Wings",
-        "short_description": "After 0.2s, dash 360 units for {[150, 275, 400][rank - 1] + 0.75 * bonus_ad} physical damage, up to 75% more based on missing health, then recover for 0.2s.",
-        "description": "Within 6.5s: 0.2s startup, 360-unit dash across walls, 480-wide path and a 480-wide/300-deep landing hitbox, then 0.2s recovery. Hits once per target for (150/275/400 + 75% bonus AD) x (1 + 0.75 x target missing-health fraction). Ends stealth.",
+        "short_description": "After 0.35s, dash 360 units at 1200 speed for {[150, 275, 400][rank - 1] + 0.75 * bonus_ad} physical damage, up to 75% more based on missing health, then recover for 0.3s.",
+        "description": "Within 6.5s: 0.35s startup, 360-unit dash across walls at 1200 speed, 480-wide path and a 480-wide/300-deep landing hitbox, then 0.3s recovery. Hits once per target for (150/275/400 + 75% bonus AD) x (1 + 0.75 x target missing-health fraction). Ends stealth.",
         "window": 6.5,
         "charges": 1,
         "cost": 0,
         "cooldown": 0.25,
         "targeting": "direction",
         "range": 660,
-        "cast_time": 0.2,
+        "cast_time": 0.35,
         "effects": [
           {
             "type": "remove",
@@ -687,7 +670,7 @@
             "type": "dash",
             "to": "direction",
             "distance": 360,
-            "speed": 1500,
+            "speed": 1200,
             "phase_terrain": true,
             "hit_radius": 240,
             "on_hit": [
@@ -732,7 +715,7 @@
                   }
                 ]
               },
-              {"type": "ssk_recover", "duration": 0.2}
+              {"type": "ssk_recover", "duration": 0.3}
             ]
           }
         ]

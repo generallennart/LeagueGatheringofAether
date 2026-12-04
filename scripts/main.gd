@@ -48,6 +48,8 @@ func _on_match_started(cfg: Dictionary) -> void:
 		add_child(preload("res://scripts/itemtest.gd").new())
 	if Game.cmdline.has("inputtest"):
 		add_child(preload("res://scripts/inputtest.gd").new())
+	if Game.cmdline.has("actiontest"):
+		add_child(preload("res://scripts/actiontest.gd").new())
 	if Game.cmdline.has("aitest"):
 		add_child(preload("res://scripts/aitest.gd").new())
 
@@ -98,6 +100,18 @@ func _auto() -> bool:
 	return true
 
 
+## --auto=host --wait_char=ID: the match only starts once a guest picked that character. A guest that joins with
+## --char=ID can only pick it after the host's character packs have downloaded, which takes longer than the usual
+## one-second start.
+func _guest_picked(cid: String) -> bool:
+	if cid == "":
+		return true
+	for pid in Game.players:
+		if int(pid) > 1 and str(Game.players[pid].get("character", "")) == cid:
+			return true
+	return false
+
+
 func _setup_lobby(a: Dictionary) -> void:
 	if a.has("map"):
 		Game.set_map(a.map)
@@ -146,7 +160,8 @@ func _setup_lobby(a: Dictionary) -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	var a := Game.cmdline
-	if str(a.get("auto", "")) == "host" and not _auto_started and Game.players.size() >= int(a.get("wait", "2")):
+	if str(a.get("auto", "")) == "host" and not _auto_started and Game.players.size() >= int(a.get("wait", "2")) \
+			and _guest_picked(str(a.get("wait_char", ""))):
 		_auto_started = true
 		get_tree().create_timer(1.0).timeout.connect(Game.start_match)
 	if a.has("char") and str(a.get("auto", "")) == "join" and Game.players.has(multiplayer.get_unique_id()) \

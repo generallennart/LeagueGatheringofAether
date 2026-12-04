@@ -189,13 +189,13 @@
    },
    "run": {
     "sheet": "sprites/run.webp",
-    "frame_width": 306,
-    "frame_height": 262,
+    "frame_width": 292,
+    "frame_height": 280,
     "frames": 16,
     "fps": 20,
     "anchor": [
-     153.0,
-     178.5
+     146.0,
+     183.5
     ],
     "speed": 247
    },
@@ -264,30 +264,30 @@
   "burst_attack": {
    "shots": 4,
    "ad": 0.3,
-   "ap": 0.05,
+   "ap": 0.0333,
    "onhit": 0.25,
    "time": 0.5,
    "speed": 2600,
-   "width": 7,
+   "width": 10,
    "color": "#ffd36a"
   },
   "stat_conversions": [
    {
     "from": "ability_power",
     "to": "max_hp",
-    "ratio": 1.3,
+    "ratio": 0.975,
     "final": true
    },
    {
     "from": "ability_power",
     "to": "armor",
-    "ratio": 0.06,
+    "ratio": 0.045,
     "final": true
    },
    {
     "from": "ability_power",
     "to": "magic_resist",
-    "ratio": 0.06,
+    "ratio": 0.045,
     "final": true
    }
   ],
@@ -350,10 +350,40 @@
    },
    "volume": -2,
    "laugh_chance": 0.25
+  },
+  "rank_stats": {
+   "r": {
+    "tenacity": [
+     0.05,
+     0.1,
+     0.2
+    ]
+   },
+   "w": {
+    "tenacity": [
+     0.02,
+     0.04,
+     0.06,
+     0.08,
+     0.1
+    ]
+   }
+  },
+  "rank_stats_keep_conversions": true,
+  "rank_stats_mult": {
+   "q": {
+    "ability_power": [
+     1.02,
+     1.04,
+     1.06,
+     1.08,
+     1.1
+    ]
+   }
   }
  },
  "stats": {
-  "max_hp": 660,
+  "max_hp": 594,
   "hp_regen": 1.4,
   "max_mana": 450,
   "mana_regen": 1.6,
@@ -361,20 +391,20 @@
   "ability_power": 0,
   "attack_speed": 0.5,
   "attack_range": 400,
-  "armor": 34,
-  "magic_resist": 32,
+  "armor": 30.6,
+  "magic_resist": 28.8,
   "move_speed": 325
  },
  "per_level": {
-  "max_hp": 112,
+  "max_hp": 90,
   "hp_regen": 0.12,
   "max_mana": 30,
   "mana_regen": 0.16,
   "attack_damage": 2.8,
   "ability_power": 0,
   "bonus_attack_speed": 0.015,
-  "armor": 4.8,
-  "magic_resist": 1.5,
+  "armor": 3.6,
+  "magic_resist": 1.2,
   "move_speed": 0
  },
  "attack": {
@@ -386,14 +416,14 @@
  "passive": {
   "name": "Prodigy of the Wizard World",
   "short_description": "Margulon's attacks are bursts of four bullets that scale with AD and AP, and he gains HP, armor and MR from AP.",
-  "description": "Margulon's basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 30% AD physical damage plus 5% AP magic damage and applies on-hit effects at 25% strength, so his attacks grow with both AD and AP. Bullets hit the first enemy in their way. More attack speed fires the burst faster.\nFor every 100 AP, Margulon gains 130 max HP, 6 armor and 6 MR.",
+  "description": "Margulon's basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 30% AD physical damage plus 3.33% AP magic damage and applies on-hit effects at 25% strength, so his attacks grow with both AD and AP. Bullets hit the first enemy in their way, so minions and champions can block them. More attack speed fires the burst faster.\nFor every 100 AP, Margulon gains 97.5 max HP, 4.5 armor and 4.5 MR.",
   "icon": "icons/passive.png"
  },
  "abilities": {
   "q": {
    "name": "Fireball",
-   "short_description": "Margulon throws a grenade that stuns the first champion it hits, or lands, hops and explodes for {round([70, 110, 150, 190, 230][rank - 1] + [0.8, 0.85, 0.9, 0.95, 1.0][rank - 1] * ap + 0.3 * bonus_ad)} magic damage in a large area.",
-   "description": "After 0.4s, Margulon throws a grenade toward the cursor (850 to 1050 range, growing with level). It flies over minions and bounces off walls. If it touches an enemy champion in flight it explodes at once and stuns that champion for 0.75s. Otherwise it lands, hops once and explodes 0.35s later.\nThe explosion deals 70 / 110 / 150 / 190 / 230 (+80 / 85 / 90 / 95 / 100% AP) (+30% bonus AD) magic damage in a large area. It gives vision.",
+   "short_description": "Margulon throws a grenade that stuns the first champion its tiny hitbox touches, or lands, hops and explodes for {round([70, 110, 150, 190, 230][rank - 1] + [0.75, 0.8, 0.85, 0.9, 0.95][rank - 1] * ap + 0.3 * bonus_ad)} magic damage in a large area.",
+   "description": "After 0.4s, Margulon throws a grenade toward the cursor (850 to 1050 range, growing with level). It flies over minions. Each wall it hits deflects it at an angle and sends it a fixed distance, however far it was aimed: 350 / 200 / 100 / 50 / 25 for the 1st to 5th bounce. It picks up speed again after each bounce. If its small hitbox (the circle around the grenade) touches an enemy champion in flight it explodes at once and stuns that champion for 0.75s. Otherwise it lands, hops once and explodes 0.35s later.\nThe explosion deals 70 / 110 / 150 / 190 / 230 (+75 / 80 / 85 / 90 / 95% AP) (+30% bonus AD) magic damage in a wide 320-unit area. It gives vision.\nPassive: Margulon has 2 / 4 / 6 / 8 / 10% more AP (his passive's AP to HP, armor and MR and bullet scaling stay the same).",
    "cost": [
     60,
     65,
@@ -415,7 +445,7 @@
    "indicator": {
     "shape": "custom",
     "draw": "mg_q",
-    "radius": 300
+    "radius": 320
    },
    "start_effects": [
     {
@@ -428,26 +458,34 @@
     {
      "type": "bouncing_grenade",
      "min_range": 200,
-     "radius": 300,
+     "radius": 320,
      "sight": 350,
      "sight_after": 2,
      "on_explode": [
       {
        "type": "area",
        "at": "pos",
-       "radius": 300,
+       "radius": 320,
        "effects": [
         {
          "type": "damage",
-         "amount": "[70, 110, 150, 190, 230][rank - 1] + [0.8, 0.85, 0.9, 0.95, 1.0][rank - 1] * ap + 0.3 * bonus_ad",
+         "amount": "[70, 110, 150, 190, 230][rank - 1] + [0.75, 0.8, 0.85, 0.9, 0.95][rank - 1] * ap + 0.3 * bonus_ad",
          "damage_type": "magic"
         }
        ]
       }
      ],
-     "hit_width": 35,
+     "hit_width": 12,
      "stun": 0.75,
-     "fuse": 0.35
+     "fuse": 0.35,
+     "hit_body": 0.25,
+     "bounce_bonus": [
+      350,
+      200,
+      100,
+      50,
+      25
+     ]
     }
    ],
    "icon": "icons/q.png"
@@ -455,7 +493,7 @@
   "w": {
    "name": "Channeled Will",
    "short_description": "Margulon locks onto an enemy and attacks it automatically from any range, faster and faster without limit, while he is slowed more and more.",
-   "description": "Margulon locks onto an enemy for 4 / 5 / 6 / 7 / unlimited seconds and attacks it automatically, ignoring his attack range. His attack speed keeps ramping up with no limit, and so does his own slow, starting at 15%.\nHe can still cast his other abilities and keeps shooting while he does. A stun pauses the shooting; a silence ends the lock. The lock breaks if the target gets more than 900 units away. Stopping it himself costs 1s in which he is slowed and cannot attack or cast.",
+   "description": "Margulon locks onto an enemy for 4 / 5 / 6 / 7 / unlimited seconds and attacks it automatically, ignoring his attack range. He gains 40% attack speed at once, then 15% more every second with no limit, while his own slow grows too, starting at 15%.\nEach W bullet deals an extra 1% AP magic damage. Its magic part counts as ability damage over time (for items and runes) while the bullet still applies on-hit effects like a normal attack.\nHe can still cast his other abilities and keeps shooting while he does. A stun pauses the shooting; a silence ends the lock. The lock reaches 700 units and breaks if the target gets more than 900 away (both grow with bonus attack range). Stopping it himself costs 1s in which he is slowed and cannot attack or cast.\nPassive: Margulon has 2 / 4 / 6 / 8 / 10% tenacity.",
    "cost": 60,
    "cooldown": [
     16,
@@ -466,10 +504,11 @@
    ],
    "targeting": "unit",
    "target_if": "t_champion or t_monster",
-   "range": 700,
+   "range": "700 + bonus('attack_range')",
    "indicator": {
     "shape": "custom",
-    "draw": "mg_w"
+    "draw": "mg_w",
+    "break_range": "900 + bonus('attack_range')"
    },
    "effects": [
     {
@@ -481,13 +520,14 @@
       7,
       0
      ],
-     "break_range": 900,
-     "as_start": 0.2,
+     "break_range": "900 + bonus('attack_range')",
+     "as_start": 0.4,
      "as_step": 0.15,
      "slow_start": 0.15,
      "slow_step": 0.05,
      "end_time": 1.0,
-     "end_slow": 0.3
+     "end_slow": 0.3,
+     "bullet_ap": 0.01
     }
    ],
    "icon": "icons/w.png"
@@ -495,7 +535,7 @@
   "e": {
    "name": "Magic Missile",
    "short_description": "Margulon plants a rocket launcher, then fires on release: a rocket dealing {round([180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad)} magic damage in an area that homes in on a locked enemy, or that he steers himself.",
-   "description": "Hold E: Margulon plants a rocket launcher (100 mana). Resting the cursor on an enemy for 0.45s locks it; the lock area grows with distance and reaches enemies up to 1450 units away. Release E to fire (40 more mana); a release before the launcher is ready fires as soon as it is.\nWith a lock, the rocket homes in on that enemy and explodes on it or on the first champion or epic monster in its way. Without a lock, it drifts out, ignites and he steers it with the cursor for up to 20s until it hits a champion or he presses E again.\nThe explosion deals 180 / 260 / 340 / 420 / 500 (+100% AP) (+50% bonus AD) magic damage in an area and reveals where the rocket flies. Moving or attacking while aiming puts the launcher away (5s cooldown). A stun keeps the aim; a silence cancels it.",
+   "description": "Hold E: Margulon plants a rocket launcher (100 mana). Resting the cursor on an enemy for 0.45s locks it; only champions and monsters can be locked, never minions; the lock area grows with distance and reaches enemies up to 1450 units away. Release E to fire (40 more mana; firing or detonating an already-out rocket is free); a release before the launcher is ready fires as soon as it is.\nWith a lock, the rocket homes in on that enemy and explodes on it or on the first champion or epic monster in its way. Without a lock, it drifts out, ignites and he steers it with the cursor (the camera follows it) for up to 20s until it hits a champion or he presses E again.\nThe explosion deals 180 / 260 / 340 / 420 / 500 (+100% AP) (+50% bonus AD) magic damage in its 175-unit core and 60% of that out to 375 units and reveals where the rocket flies. Moving or attacking while aiming puts the launcher away (5s cooldown). A stun keeps the aim; a silence cancels it.",
    "cost": 100,
    "cooldown": [
     26,
@@ -508,27 +548,41 @@
    "indicator": {
     "shape": "custom",
     "draw": "mg_e",
-    "radius": 350
+    "radius": 375,
+    "core": 175
    },
    "effects": [
     {
      "type": "rocket",
      "lock_time": 0.45,
      "lock_range": 120,
-     "radius": 350,
+     "radius": 375,
      "end_lag": 1.0,
      "max_time": 20,
      "max_aim": 8,
-     "sight": 500,
+     "sight": 600,
+     "sight_life": 0.12,
      "on_explode": [
       {
        "type": "area",
        "at": "pos",
-       "radius": 350,
+       "radius": 375,
        "effects": [
         {
          "type": "damage",
-         "amount": "[180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad",
+         "amount": "0.6 * ([180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad)",
+         "damage_type": "magic"
+        }
+       ]
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 175,
+       "effects": [
+        {
+         "type": "damage",
+         "amount": "0.4 * ([180, 260, 340, 420, 500][rank - 1] + ap + 0.5 * bonus_ad)",
          "damage_type": "magic"
         }
        ]
@@ -556,7 +610,8 @@
       "drift": 0.35,
       "min_speed": 60
      },
-     "sight_ahead": 250
+     "sight_ahead": 450,
+     "core": 175
     }
    ],
    "icon": "icons/e.png",
@@ -564,8 +619,8 @@
   },
   "r": {
    "name": "Summon Familiar",
-   "short_description": "Margulon calls a helicopter over a huge area. It fires {[30, 45, 60][rank - 1]} shots that always hit, each dealing {round([20, 30, 40][rank - 1] + 0.08 * ap + 0.02 * bonus_ad)} magic damage.",
-   "description": "Margulon calls a helicopter over a huge area for up to 8 / 10 / 12s and gets vision of the whole area. It fires 30 / 45 / 60 shots that always hit, each dealing 20 / 30 / 40 (+8% AP) (+2% bonus AD) magic damage to the nearest enemy. It prefers champions and fires faster with AP (5 shots/s, +0.4 per 100 AP, up to 7).",
+   "short_description": "Margulon calls a helicopter over a huge area. It fires {[90, 135, 180][rank - 1]} shots that always hit, each dealing {round([12, 18, 24][rank - 1] + 0.048 * ap + 0.012 * bonus_ad)} magic damage.",
+   "description": "Margulon calls a helicopter over a huge area for up to 9.5 / 14 / 18.5s and gets vision of the whole area. It fires 90 / 135 / 180 shots that always hit, each dealing 12 / 18 / 24 (+4.8% AP) (+1.2% bonus AD) magic damage to the nearest enemy. It prefers champions and fires faster with AP (10 shots/s, +0.8 per 100 AP, up to 14). The shots count as damage over time. While Margulon is stunned, knocked up, asleep or suppressed, the helicopter holds fire (its time keeps running).\nPassive: Margulon has 5 / 10 / 20% tenacity.",
    "cost": 100,
    "cooldown": [
     130,
@@ -590,22 +645,23 @@
      "type": "gunship",
      "radius": 900,
      "duration": [
-      8,
-      10,
-      12
+      9.5,
+      14,
+      18.5
      ],
      "shots": [
-      30,
-      45,
-      60
+      90,
+      135,
+      180
      ],
-     "rate": "min(5 + 0.4 * ap / 100, 7)",
+     "rate": "min(10 + 0.8 * ap / 100, 14)",
      "champion_weight": 0.5,
      "on_shot": [
       {
        "type": "damage",
-       "amount": "[20, 30, 40][rank - 1] + 0.08 * ap + 0.02 * bonus_ad",
-       "damage_type": "magic"
+       "amount": "[12, 18, 24][rank - 1] + 0.048 * ap + 0.012 * bonus_ad",
+       "damage_type": "magic",
+       "dot": true
       }
      ]
     }

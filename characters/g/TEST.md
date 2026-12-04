@@ -2,7 +2,7 @@
 
 ## Final polish pass (4 December 2026)
 
-Values below were run on branch `g-polish` (G's main + this pass) in Godot 4.7.2 headless, level 11, no items,
+Values below were run on branch `g-polish` (G's main 5a6819e + this pass) in Godot 4.7.2 headless, level 11, no items,
 the default practice rune page, against Sir Bonk. All G. damage includes his x0.6.
 
 | # | command `--steps=` | expected |
@@ -10,7 +10,7 @@ the default practice rune page, against Sir Bonk. All G. damage includes his x0.
 | P1 | `far:200,cast_now:w,cast_now:q,wait:1.5,pos` | W hits **41.4**; Q pressed during the dash is kept and fires right after it: **85.5** at t=0.90; `pos` dist **88** (W stops in front of Sir Bonk instead of on top of him) |
 | P2 | `far:400,cast:e,wait:1,pos` | E **91.7** magic twice, the second 0.09 s after the first; B pulled to dist **187** |
 | P3 | `far:1100,cast:e,wait:2` | no hit: `root 0.40s` on G. |
-| P4 | `counter:g_stacks=200,cmdarg:rank_up=r,kit,far:450,cast_now:r,wait:0.95,pos,wait:1,cast_now:r,stats` | `[g] empowers r`; `mark:g_spin 4.80s`; first tick **238.3** at ~0.8 s; `pos` dist **290** (pulled 160 of 200 before the ticks start); ticks every 0.5 s |
+| P4 | `counter:g_stacks=200,cmdarg:rank_up=r,kit,far:450,cast_now:r,wait:0.95,pos,wait:1,cast_now:r,stats` | `[g] empowers r`; `mark:g_spin 4.80s`; first tick **238.3** at ~0.8 s; `pos` dist **277** (most of the 200 pull lands before the ticks start); ticks every 0.5 s |
 
 Full command: `godot --headless --path . -- --auto=practice --map=arena --itemtest= --char=g --level=11 --steps=...`
 What changed in this pass (gameplay only): W dashes toward the cursor (150 to 450 units) and stops at walls and in front
@@ -31,11 +31,13 @@ for current assertions, including close-range Q in both forms, wind-up, lunge, f
 
 ## Historical package baseline
 
-Run from the game folder (Godot 4.7.2 on PATH). Every hit, status and empower choice is printed
+Run from the game folder with Godot 4.7. Every hit, status and empower choice is printed
 (`[dmg]`, `[status]`, `[g]`, `[itemtest]` lines). All runs use `--level=11` (every ability at max rank:
-Q/W/E 5, R 3, no items, no AP) against the default enemy Sir Bonk. `Apply G.bat` runs all of them and saves
-the output in `g-test.log`. **All numbers below were checked by running these exact commands in Godot
-4.7.2 headless** on the package's branch.
+Q/W/E 5, R 3) against the default enemy Sir Bonk. The reference values below come from the
+package's branch without rune bonuses; the current local rune page can add stats, items and procs.
+
+Run the input, empower-threshold and snapshot regression checks with:
+`godot --headless --path . -- --auto=practice --map=arena --char=g --selftest=kits`.
 
 G.'s stats at level 11 (growth factor 8.775): HP **1282**, mana **763**, AD **93.9**, AS **0.94**, armor **55.5**,
 MR **48.2**, move speed **335**. Sir Bonk: armor 58.3 (physical × 0.632), MR 38.8 (magic × 0.720), HP 1620.

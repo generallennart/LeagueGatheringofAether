@@ -33,6 +33,7 @@ const VIOLET_HOT := Color(0.84, 0.72, 1.0)
 const OLD_GLORY_RED := Color(0.92, 0.2, 0.26)
 const OLD_GLORY_BLUE := Color(0.32, 0.46, 1.0)
 const STAR_COLS: Array[Color] = [Color(1, 1, 1), Color(0.92, 0.2, 0.26), Color(0.32, 0.46, 1.0)]
+const CONFETTI_COLS: Array[Color] = [Color(0.92, 0.2, 0.26), Color(1, 1, 1), Color(0.32, 0.46, 1.0), Color(1.0, 0.82, 0.3)]
 const SMOKE := Color(0.42, 0.4, 0.4)
 const SMOKE_DK := Color(0.2, 0.19, 0.19)
 const STEAM := Color(0.92, 0.93, 0.95)
@@ -91,7 +92,12 @@ static func register_looks() -> void:
 	Kits.add_indicator("mg_q", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		var mx := Effects.num(ab.get("range", 950.0), ctx, 950.0)
-		var q: Dictionary = MargulonKit.q_path(c.world, c.global_position, m, float(ind.get("min_range", 200.0)), mx)
+		var ge: Dictionary = {}
+		for fe in ab.get("effects", []):
+			if fe is Dictionary and str(fe.get("type", "")) == "bouncing_grenade":
+				ge = fe
+		var q: Dictionary = MargulonKit.q_path(c.world, c.global_position, m, float(ind.get("min_range", 200.0)), mx, -1.0,
+			MargulonKit.bounce_bonus(ge))
 		draw_preview(n, "q", c.global_position, m, col, {"path": q.pts, "r": Effects.num(ind.get("radius", 300.0), ctx, 300.0),
 			"min": float(ind.get("min_range", 200.0))}))
 	Kits.add_indicator("mg_w", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
@@ -102,7 +108,8 @@ static func register_looks() -> void:
 	Kits.add_indicator("mg_e", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		draw_preview(n, "e", c.global_position, m, col, {"r": Effects.num(ind.get("radius", 350.0), ctx, 350.0),
-			"target": _pick(c, ab, m)}))
+			"core": Effects.num(ind.get("core", 0.0), ctx, 0.0), "target": _pick(c, ab, m),
+			"reach": _e_reach(ab, ctx)}))
 	Kits.add_indicator("mg_r", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		draw_preview(n, "r", c.global_position, m, col, {"range": Effects.num(ab.get("range", 1000.0), ctx, 1000.0),
@@ -209,6 +216,16 @@ static func clip_now(u: Unit) -> Dictionary:
 	return {"clip": clip, "frame": spr.frame, "events": by_clip.events}
 
 
+## True when the anim marks `ev` on `clip` in sockets.json "events" (then the clip event drives that beat's FX).
+static func clip_has_event(clip: String, ev: String) -> bool:
+	if _sockets == null:
+		socket(null, "")
+	if _sockets == null:
+		return false
+	var by_clip = _sockets.get(clip)
+	return by_clip is Dictionary and by_clip.get("events") is Dictionary and by_clip.events.has(ev)
+
+
 ## Where the sprite's feet (its anchor) are drawn relative to the unit position: the character's sprite "offset".
 static func _feet(u: Unit) -> Vector2:
 	if u.sprite_info == null:
@@ -238,6 +255,8 @@ static func socket(u: Unit, name: String) -> Vector2:
 			var frames = by_clip[row]
 			if frames is Array and frames.size() > 0:
 				var fr = frames[clampi(spr.frame, 0, frames.size() - 1)]
+				if fr is Dictionary and name == "ring" and not (fr.get("ring") is Array):
+					name = "hand_L"
 				if fr is Dictionary and fr.get(name) is Array:
 					var xy: Array = fr[name]
 					return _feet(u) + Vector2(float(xy[0]), float(xy[1])) * absf(spr.scale.y)
@@ -254,7 +273,7 @@ static func socket(u: Unit, name: String) -> Vector2:
 			return f0 + (fd * 90.0 + Vector2(0, -150.0)) * s
 		"backblast":
 			return f0 + (-fd * 80.0 + Vector2(0, -140.0)) * s
-		"hand_L":
+		"hand_L", "ring":   # "ring": the grenade's pin ring (sits in the left hand when the anim has no own socket)
 			return f0 + (fd * 30.0 - fd.orthogonal() * 40.0 + Vector2(0, -95.0)) * s
 	return f0 + Vector2(0, -100.0) * s
 
@@ -320,6 +339,12 @@ static func draw_preview(n: CanvasItem, kind: String, from: Vector2, at: Vector2
 			if tgt is Unit and is_instance_valid(tgt):
 				c = tgt.global_position
 			_preview_disc(n, c, r, col, tm)
+			var reach := float(opts.get("reach", 0.0))
+			if reach > 0.0:
+				reach_ring(n, from, reach, tm, at.distance_to(from) > reach)
+			var core := float(opts.get("core", 0.0))
+			if core > 0.0:   # the full-damage core (the rest of the blast deals 60%)
+				_dashed_circle(n, c, core, Color(1.0, 0.95, 0.85, 0.8), 2.5, 32, tm * 0.3)
 		"r":
 			var rng := float(opts.get("range", 1000.0))
 			var r := float(opts.get("r", 900.0))
@@ -341,6 +366,34 @@ static func _preview_disc(n: CanvasItem, c: Vector2, r: float, col: Color, tm: f
 		var l := 10.0 if i % 4 == 0 else 5.0
 		n.draw_line(c + Vector2.from_angle(a) * (r - 4.0), c + Vector2.from_angle(a) * (r - 4.0 - l), Color(col, 0.35), 2.0)
 	n.draw_circle(c, 5.0, Color(col, 0.9))
+
+
+## E's lock reach (rocket effect's lock_range_max) for the aim preview.
+static func _e_reach(ab: Dictionary, ctx: Dictionary) -> float:
+	for fe in ab.get("effects", []):
+		if fe is Dictionary and str(fe.get("type", "")) == "rocket":
+			return Effects.num(fe.get("lock_range_max"), ctx, 1300.0)
+	return 0.0
+
+
+## E's lock reach, drawn bold: a solid red-gold ring with a soft inner band and tick marks, and a "LOCK RANGE"
+## label at the top; it flares when the cursor is outside it (nothing out there can be locked).
+static func reach_ring(n: CanvasItem, c: Vector2, r: float, tm: float, outside := false) -> void:
+	var hot := 0.5 + 0.5 * sin(tm * 9.0) if outside else 0.0
+	var col := Color(LOCK.lerp(HOT, hot * 0.6), 0.85 + 0.15 * hot)
+	for k in 4:   # inner band: a soft gradient just inside the edge
+		n.draw_arc(c, r - 6.0 - k * 7.0, 0, TAU, 128, Color(col, 0.10 - k * 0.022), 8.0, true)
+	n.draw_arc(c, r, 0, TAU, 128, Color(0, 0, 0, 0.45), 8.0, true)
+	n.draw_arc(c, r, 0, TAU, 128, col, 4.0 + 2.0 * hot, true)
+	for i in 24:
+		var an := tm * 0.05 + i * TAU / 24.0
+		n.draw_line(c + Vector2.from_angle(an) * r, c + Vector2.from_angle(an) * (r - 18.0), Color(col, 0.8), 3.0, true)
+	var lbl := "ROCKET LOCK RANGE"
+	var fs := 16
+	var tw := ThemeDB.fallback_font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tp := c + Vector2(-tw * 0.5, -r - 12.0)
+	n.draw_string_outline(ThemeDB.fallback_font, tp, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.8))
+	n.draw_string(ThemeDB.fallback_font, tp, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 static func _dashed_circle(n: CanvasItem, c: Vector2, r: float, col: Color, width: float, dashes: int, rot: float) -> void:
@@ -485,7 +538,10 @@ static func burst(parent: Node, pos: Vector2, o: Dictionary) -> CPUParticles2D:
 
 ## The big explosion shared by Q (r 300) and E (r 350, `big`): white flash, rolling fireballs, shock ring at the true
 ## radius, a summoning sigil burst (the arcane layer), smoke column, debris, sparks, embers and a scorch decal.
-static func explosion(w: World, p: Vector2, r: float, big: bool) -> void:
+## big = E's rocket: a tall fire column, a red blast ring and (core > 0) a white inner ring for the full-damage core.
+## not big = Q's grenade: a low, flat frag burst - less fire, a spray of shrapnel streaks along the ground, a party
+## popper of confetti (his "Fireball"), a gold ring.
+static func explosion(w: World, p: Vector2, r: float, big: bool, core := 0.0) -> void:
 	var top := w.fx_layer
 	var under: Node = w.under_layer if w.under_layer != null else w.fx_layer
 	var k := 1.25 if big else 1.0
@@ -495,7 +551,7 @@ static func explosion(w: World, p: Vector2, r: float, big: bool) -> void:
 	# 2) fire: a white-hot pop, then a cluster of rolling flipbook fireballs thrown out to ~70% of the radius that
 	#    burn out fast into soot (an additive copy on top for the first instant keeps the core blinding)
 	var fire := tex("fire")
-	burst(top, p + Vector2(0, -10), {"tex": fire, "mat": anim_mat(8, 4), "amount": int(16 * k), "life": 0.8 * k, "explo": 1.0,
+	burst(top, p + Vector2(0, -10), {"tex": fire, "mat": anim_mat(8, 4), "amount": int(16 * k) if big else 7, "life": 0.8 * k, "explo": 1.0,
 		"radius": r * 0.15, "dir": Vector2.UP, "spread": 180.0, "v": [r * 0.6, r * 1.5], "damp": [r * 1.6, r * 2.2],
 		"grav": Vector2(0, -90), "scale": [r / 330.0, r / 210.0], "curve": [[0.0, 0.3], [0.15, 1.0], [1.0, 1.35]],
 		"angle": true, "spin": 60.0, "anim": 1.0, "z": 2})
@@ -510,9 +566,23 @@ static func explosion(w: World, p: Vector2, r: float, big: bool) -> void:
 	# 4) arcane: the summoning sigil flashes violet under the blast and spins out
 	var lay := layer(w)
 	if lay != null:
-		lay.ring(p, r, 0.55 if not big else 0.7, GOLD, big)
-		lay.sigil(p, r * 0.92, 0.7, VIOLET, 1.0, 0.5)
+		lay.ring(p, r, 0.55 if not big else 0.7, GOLD if not big else Color(1.0, 0.25, 0.15), big)
+		if big and core > 0.0:
+			lay.ring(p, core, 0.8, Color(1.0, 0.95, 0.85), true)
+		if not big:
+			lay.confetti(p + Vector2(0, -20), 22, r * 1.3)
 		lay.decal(p, r * (1.0 if big else 0.85), 5.0)
+	if big:
+		# the rocket's column: fire punched straight up out of the core
+		burst(top, p + Vector2(0, -20), {"tex": fire, "mat": anim_mat(8, 4), "amount": 8, "life": 0.9, "explo": 1.0,
+			"radius": maxf(core, r * 0.2) * 0.3, "dir": Vector2.UP, "spread": 14.0, "v": [r * 1.2, r * 2.2], "damp": [r * 2.0, r * 2.6],
+			"grav": Vector2(0, -60), "scale": [r / 260.0, r / 180.0], "curve": [[0.0, 0.4], [0.2, 1.0], [1.0, 1.4]],
+			"angle": true, "spin": 40.0, "anim": 1.0, "z": 3})
+	else:
+		# the grenade's frag: shrapnel streaks skimming flat along the ground out to the edge
+		burst(top, p, {"tex": tex("streak"), "add": true, "amount": 26, "life": 0.4, "explo": 1.0,
+			"radius": r * 0.05, "spread": 180.0, "v": [r * 2.4, r * 3.4], "damp": [r * 3.0, r * 4.0], "grav": Vector2(0, 0),
+			"scale": [0.2, 0.35], "align": true, "cols": [WHITE_HOT, Color(1.0, 0.85, 0.5, 0.8), Color(0.8, 0.7, 0.6, 0.0)], "z": 2})
 	# 5) smoke column: dark, slow, lit puffs that rise and spread
 	var smoke := tex("smoke")
 	burst(top, p, {"tex": smoke, "mat": anim_mat(4, 2), "amount": int(10 * k), "life": 1.05, "explo": 0.85,
@@ -564,6 +634,7 @@ class MgLayer extends Node2D:
 	var _cigar_t := {}           # unit id -> time of the next cigar puff
 	var _w_t := {}               # caster id -> W bookkeeping
 	var _steam := {}             # caster id -> steam time left (W recast end animation)
+	var _ev_lo := 0
 	var _ev_last := {}           # champion id -> "clip:frame" last handled for clip events
 	var _steam_last := {}        # caster id -> "clip:frame" last seen (sweep-frame puffs fire once per entry)
 	var _steam_puffs := {}       # caster id -> big puffs already done in this window (0..2)
@@ -646,6 +717,16 @@ class MgLayer extends Node2D:
 		body.queue_redraw()
 		glow.queue_redraw()
 
+	## An event frame in [_ev_lo, fr] (see the clip event loop in _update_states).
+	func _ev(list, fr: int) -> bool:
+		if list is int or list is float:   # a single frame: "pin": 7
+			return int(list) >= _ev_lo and int(list) <= fr
+		if list is Array:
+			for x in list:
+				if int(x) >= _ev_lo and int(x) <= fr:
+					return true
+		return false
+
 	static func _on_frame(list, fr: int) -> bool:
 		if list is Array:
 			for x in list:
@@ -706,8 +787,13 @@ class MgLayer extends Node2D:
 			"q_throw":
 				var pts: PackedVector2Array = PackedVector2Array(d.get("pts", PackedVector2Array([p])))
 				var dur := float(d.get("dur", 1.0))
+				# The blast marker only shows once the grenade has landed (q_land); in flight the grenade carries its
+				# own small hitbox circle (OrdLook.draw_grenade, radius hw).
 				spawn({"p": pts[pts.size() - 1], "kind": "q_mark", "r": float(d.get("r", 300.0)), "life": dur + 0.25,
-					"dur": dur, "c0": ORANGE, "o": int(d.get("o", -1)), "layer": 0})
+					"dur": dur, "c0": ORANGE, "o": int(d.get("o", -1)), "layer": 0, "wait": true})
+				var go := MargulonFx.ord(d.get("o"))
+				if go != null:
+					go.fx_state["hw"] = float(d.get("hw", 0.0))
 			"q_bounce":
 				var o := MargulonFx.ord(d.get("o"))
 				_bounce(p - Vector2(0, OrdLook.grenade_z(o) if o != null else 0.0))
@@ -730,6 +816,7 @@ class MgLayer extends Node2D:
 				for q in parts:
 					if str(q.get("kind", "")) == "q_mark":
 						q.p = hop_to
+						q.wait = false
 						q.f0 = q.t
 						q.dur = fuse
 						q.life = q.t + fuse + 0.3
@@ -741,18 +828,25 @@ class MgLayer extends Node2D:
 					ro.fx_state["lit"] = true
 					idir = Vector2.from_angle(ro.ang)
 					ip = ro.global_position + OrdLook.rocket_up(ro) - idir * 40.0
-				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 0.95), 90.0, 0.16)
-				spawn({"p": ip, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
-					"s0": 170.0, "s1": 130.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
+				# the motor lights: a hard white pop, a flame lash backwards, a ring of thrust smoke and a kick
+				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 1.0), 140.0, 0.18)
+				spawn({"p": ip, "life": 0.18, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+					"s0": 240.0, "s1": 180.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
 					"pivot_x": 30.0 / 128.0, "layer": 2})
-				spawn({"p": ip, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 130.0, "squash": 0.5,
-					"rot": idir.angle(), "c0": Color(VIOLET_HOT, 0.9), "c1": Color(VIOLET, 0.0), "layer": 2})
-				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
-					"life": 1.0, "explo": 1.0, "dir": -idir, "spread": 40.0, "v": [150.0, 350.0], "damp": [300.0, 500.0],
-					"scale": [0.35, 0.7], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0, "anim_offset": true,
-					"cols": [Color(0.85, 0.83, 0.8, 0.0), Color(0.85, 0.83, 0.8, 0.6), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.1, 1.0]})
-				stars(ip, 3, 200.0, 0.5, 10.0)
-				world.shake_at(ip, 3.0)
+				spawn({"p": ip, "life": 0.2, "tex": MargulonFx.tex("flare"), "s0": 150.0, "s1": 30.0, "rot": PI / 4.0,
+					"c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+				spawn({"p": ip, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 20.0, "s1": 170.0, "squash": 0.5,
+					"rot": idir.angle(), "c0": Color(1.0, 0.95, 0.85, 0.9), "c1": Color(0.9, 0.85, 0.8, 0.0), "layer": 2})
+				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 8,
+					"life": 0.35, "explo": 1.0, "dir": -idir, "spread": 20.0, "v": [300.0, 600.0], "damp": [800.0, 1100.0],
+					"scale": [0.3, 0.55], "curve": [[0.0, 0.6], [1.0, 1.2]], "angle": true, "anim": 1.0, "z": 2})
+				MargulonFx.burst(world.fx_layer, ip, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 16,
+					"life": 1.2, "explo": 1.0, "dir": -idir, "spread": 70.0, "v": [150.0, 420.0], "damp": [300.0, 500.0],
+					"grav": Vector2(0, -18), "scale": [0.45, 0.9], "curve": [[0.0, 0.4], [0.3, 1.0], [1.0, 1.8]], "angle": true,
+					"anim": 0.0, "anim_offset": true,
+					"cols": [Color(1.0, 0.85, 0.6, 0.0), Color(0.88, 0.86, 0.82, 0.4), Color(0.8, 0.8, 0.8, 0.4), Color(0.7, 0.7, 0.7, 0.0)],
+					"offs": [0.0, 0.07, 0.5, 1.0]})
+				world.shake_at(ip, 6.0)
 			"q_boom":
 				_clear_marks()
 				MargulonFx.explosion(world, p, float(d.get("r", 300.0)), false)
@@ -771,7 +865,7 @@ class MgLayer extends Node2D:
 			"e_fire":
 				_e_fire(d)
 			"e_boom":
-				MargulonFx.explosion(world, p, float(d.get("r", 350.0)), true)
+				MargulonFx.explosion(world, p, float(d.get("r", 350.0)), true, float(d.get("core", 0.0)))
 			"e_cancel":   # launcher put away without a shot: a small puff and a glint off the tube
 				var u := MargulonFx.unit(d.get("c"))
 				if u != null:
@@ -789,6 +883,10 @@ class MgLayer extends Node2D:
 					_launcher_smoke(u)
 			"r_call":
 				_r_call(d)
+			"r_hold":   # Margulon got stunned: the pilot loses him on the radio and holds fire (a few confused stars)
+				var ho := MargulonFx.ord(d.get("o"))
+				var hz := float(ho.z) if ho != null else 260.0
+				stars(p - Vector2(0, hz), 4, 120.0, 0.7, 10.0)
 			"r_shot":
 				_r_shot(d)
 			"r_end":
@@ -856,11 +954,8 @@ class MgLayer extends Node2D:
 			"c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "rot": randf() * 0.5, "layer": 2})
 		spawn({"p": at, "life": 0.12, "tex": Vfx.glow(), "s0": 120.0 * s, "s1": 150.0 * s,
 			"c0": Color(ORANGE, 0.45), "c1": Color(ORANGE, 0.0), "layer": 2})
-		if i % 2 == 0:
-			var rn := MargulonFx.tex("runes")
-			spawn({"p": at + dir * 20.0 + Vector2(0, -6), "v": Vector2(0, -40.0), "life": 0.3, "tex": rn,
-				"reg": MargulonFx.region(rn, randi() % 8, 8), "s0": 16.0, "s1": 26.0,
-				"c0": Color(VIOLET_HOT, 0.95), "c1": Color(VIOLET, 0.0), "layer": 2})
+		if i % 4 == 3:   # the odd fleck of party glitter off the barrel ("magic missiles", sure)
+			confetti(at, 2, 120.0)
 
 	func _hit(p: Vector2, dir: Vector2, crit: bool, on: String, blocked := false) -> void:
 		var n := 9 if crit else 6
@@ -899,6 +994,9 @@ class MgLayer extends Node2D:
 		if u != null:   # p is his position: the pin comes out at the left hand
 			p = u.global_position + MargulonFx.socket(u, "hand_L")
 			dir = Vector2.from_angle(u.face_angle)
+		if u != null and MargulonFx.clip_has_event("cast_q", "pin_spit"):
+			rune_ring(p, 20.0, 80.0, 0.45, VIOLET_HOT, 8)   # the yank glint and the pin spit follow on the clip's frames
+			return
 		for j in 6:
 			spawn({"p": p, "v": Vector2.from_angle(randf() * TAU) * randf_range(120.0, 260.0) + Vector2(0, -60),
 				"drag": 4.0, "acc": Vector2(0, 600), "life": 0.25, "tex": MargulonFx.tex("streak"), "s0": 10.0,
@@ -907,12 +1005,47 @@ class MgLayer extends Node2D:
 		spawn({"p": p + Vector2(0, 95.0), "z": 95.0, "v": -dir * 120.0 + dir.orthogonal() * 60.0, "vz": 380.0,
 			"g": GRAV, "bounce": 0.3, "drag": 1.0, "life": 1.1, "kind": "pin", "s0": 9.0, "s1": 9.0,
 			"c0": Color(BRASS, 1.0), "c1": Color(BRASS, 0.0), "fade": 0.7, "layer": 1, "shadow": true})
-		spawn({"p": p, "life": 0.35, "tex": MargulonFx.tex("sigil"), "s0": 20.0, "s1": 64.0,
-			"c0": Color(VIOLET, 0.9), "c1": Color(VIOLET, 0.0), "av": 4.0, "layer": 2})
+		confetti(p, 8, 160.0)
 		rune_ring(p, 20.0, 95.0, 0.55, VIOLET_HOT, 8)
 		stars(p, 4, 160.0, 0.55, 10.0)
 		spawn({"p": p, "life": 0.14, "tex": MargulonFx.tex("flare"), "s0": 40.0, "s1": 12.0,
 			"c0": Color(GOLD, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+
+	## Q clip "yank" frame: the pin ring catches the light. A big white 4-point glint with a gold halo, readable at
+	## game zoom in one beat, plus a couple of tiny sparks off the ring.
+	func _q_glint(u: Unit) -> void:
+		var p := u.global_position + MargulonFx.socket(u, "ring")
+		spawn({"p": p, "life": 0.26, "tex": MargulonFx.tex("flare"), "s0": 78.0, "s1": 16.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.2, "tex": MargulonFx.tex("flare"), "s0": 44.0, "s1": 10.0, "rot": 0.0,
+			"c0": Color(1, 1, 1, 1.0), "c1": Color(WHITE_HOT, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.3, "tex": Vfx.glow(), "s0": 26.0, "s1": 60.0, "c0": Color(GOLD, 0.9),
+			"c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": p, "life": 0.22, "tex": MargulonFx.tex("ring"), "s0": 8.0, "s1": 52.0, "c0": Color(GOLD, 0.95),
+			"c1": Color(GOLD, 0.0), "layer": 2})
+		for j in 3:
+			spawn({"p": p, "v": Vector2.from_angle(randf() * TAU) * randf_range(90.0, 170.0), "drag": 4.0,
+				"acc": Vector2(0, 500), "life": 0.2, "tex": MargulonFx.tex("streak"), "s0": 9.0, "s1": 3.0,
+				"stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+
+	## Q clip "pin_spit" frame: he spits the pin. A spark burst at the mouth and the brass pin + ring flicking off
+	## sideways, spinning, bouncing once on the ground with a glint.
+	func _q_spit(u: Unit) -> void:
+		# the mouth: the cigar sits in its corner, the tip socket is a bit out in front of it
+		var mp := u.global_position + MargulonFx.socket(u, "cigar").lerp(MargulonFx.socket(u, "head"), 0.35)
+		var dir := Vector2.from_angle(u.face_angle)
+		var side := dir.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+		var h: float = maxf(u.global_position.y - mp.y, 40.0)   # mouth height above the feet: the pin falls from there
+		for j in 8:
+			spawn({"p": mp, "v": (side * 0.6 + Vector2.from_angle(randf() * TAU)).normalized() * randf_range(140.0, 300.0),
+				"drag": 4.0, "acc": Vector2(0, 600), "life": 0.24, "tex": MargulonFx.tex("streak"), "s0": 11.0,
+				"s1": 3.0, "stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+		spawn({"p": mp, "life": 0.16, "tex": MargulonFx.tex("flare"), "s0": 52.0, "s1": 12.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		spawn({"p": mp + Vector2(0, h), "z": h, "v": side * 190.0 - dir * 60.0, "vz": 300.0, "g": GRAV,
+			"bounce": 0.35, "drag": 0.8, "life": 1.3, "kind": "pin", "s0": 16.0, "s1": 16.0, "spin": 14.0,
+			"c0": Color(BRASS, 1.0), "c1": Color(BRASS, 0.0), "fade": 0.75, "layer": 1, "shadow": true})
+		stars(mp, 3, 140.0, 0.45, 9.0)
 
 	# ------------------------------------------------------------------- W ---
 	func _w_on(d: Dictionary) -> void:
@@ -921,8 +1054,7 @@ class MgLayer extends Node2D:
 			var c := t.global_position
 			spawn({"p": c, "life": 0.35, "tex": MargulonFx.tex("ring"), "s0": (t.radius + 60.0) * 3.0,
 				"s1": (t.radius + 20.0) * 2.0, "c0": Color(LOCK, 0.0), "c1": Color(LOCK, 0.9), "layer": 2})
-			spawn({"p": c, "life": 0.5, "tex": MargulonFx.tex("sigil"), "s0": (t.radius + 30.0) * 2.6,
-				"s1": (t.radius + 30.0) * 2.0, "c0": Color(VIOLET, 0.8), "c1": Color(VIOLET, 0.0), "av": -3.0, "layer": 2})
+			stars(c + Vector2(0, -t.radius * 0.5), 4, 140.0, 0.55, 10.0)
 		var u := MargulonFx.unit(d.get("c"))
 		if u != null:
 			var m := u.global_position + MargulonFx.socket(u, "muzzle")
@@ -957,25 +1089,61 @@ class MgLayer extends Node2D:
 			if ro != null:   # the rocket's drawing starts at the tube and settles to its flight height while it coasts
 				ro.fx_state["off0"] = from - (ro.global_position + Vector2(0, -OrdLook.ROCKET_Z))
 		var top := world.fx_layer
-		# launch flash + a violet rune ring popping off the tube mouth
-		Vfx.flash(top, from, Color(WHITE_HOT, 0.95), 70.0, 0.14)
-		spawn({"p": from, "life": 0.12, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
-			"s0": 150.0, "s1": 120.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": dir.angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
-		spawn({"p": from + dir * 30.0, "v": dir * 160.0, "life": 0.45, "tex": MargulonFx.tex("sigil"), "s0": 40.0,
-			"s1": 120.0, "c0": Color(VIOLET, 0.95), "c1": Color(VIOLET, 0.0), "av": 5.0, "squash": 0.45, "rot": dir.angle(),
-			"layer": 2})
-		# back-blast: a cone of fire and a big cloud of smoke out of the rear of the tube
-		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 6,
-			"life": 0.45, "explo": 1.0, "dir": -dir, "spread": 22.0, "v": [300.0, 600.0], "damp": [700.0, 1000.0],
-			"scale": [0.35, 0.6], "curve": [[0.0, 0.5], [1.0, 1.2]], "angle": true, "anim": 1.0, "z": 2})
-		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 12,
-			"life": 1.5, "explo": 0.9, "dir": -dir, "spread": 30.0, "v": [200.0, 520.0], "damp": [300.0, 500.0],
-			"grav": Vector2(0, -25), "scale": [0.5, 1.0], "curve": [[0.0, 0.4], [0.4, 1.0], [1.0, 1.6]], "angle": true,
-			"spin": 30.0, "anim": 0.0, "anim_offset": true,
-			"cols": [Color(0.85, 0.83, 0.8, 0.0), Color(0.85, 0.83, 0.8, 0.75), Color(0.7, 0.7, 0.7, 0.0)], "offs": [0.0, 0.08, 1.0]})
+		var side := dir.orthogonal()
+		# MUZZLE BLAST: a white-hot flash, a fat cone of fire out of the tube mouth, a pressure ring and sparks
+		Vfx.flash(top, from, Color(WHITE_HOT, 1.0), 120.0, 0.16)
+		spawn({"p": from, "life": 0.14, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+			"s0": 260.0, "s1": 200.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": dir.angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		for k in [-1.0, 1.0]:   # two side jets off the muzzle brake
+			spawn({"p": from, "life": 0.1, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+				"s0": 110.0, "s1": 80.0, "c0": Color(1.0, 0.85, 0.55, 1.0), "c1": Color(1.0, 0.5, 0.2, 0.0),
+				"rot": (dir * 0.5 + side * k).angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		spawn({"p": from, "life": 0.22, "tex": MargulonFx.tex("ring"), "s0": 30.0, "s1": 170.0, "squash": 0.45,
+			"rot": dir.angle(), "c0": Color(1.0, 0.97, 0.9, 0.85), "c1": Color(1.0, 0.9, 0.7, 0.0), "layer": 2})
+		MargulonFx.burst(top, from, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 8,
+			"life": 0.3, "explo": 1.0, "dir": dir, "spread": 14.0, "v": [380.0, 700.0], "damp": [900.0, 1300.0],
+			"scale": [0.3, 0.5], "curve": [[0.0, 0.6], [1.0, 1.1]], "angle": true, "anim": 1.0, "z": 2})
+		MargulonFx.burst(top, from, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 8,
+			"life": 1.1, "explo": 1.0, "dir": dir, "spread": 35.0, "v": [120.0, 300.0], "damp": [300.0, 500.0],
+			"grav": Vector2(0, -20), "scale": [0.35, 0.6], "curve": [[0.0, 0.4], [1.0, 1.5]], "angle": true, "anim": 0.0,
+			"anim_offset": true, "cols": [Color(0.9, 0.88, 0.84, 0.0), Color(0.9, 0.88, 0.84, 0.4), Color(0.85, 0.85, 0.85, 0.4), Color(0.75, 0.75, 0.75, 0.0)],
+			"offs": [0.0, 0.08, 0.5, 1.0]})
+		for j in 10:
+			spawn({"p": from, "v": (dir + side * randf_range(-0.45, 0.45)).normalized() * randf_range(380.0, 760.0),
+				"drag": 3.0, "acc": Vector2(0, 300), "life": randf_range(0.2, 0.38), "tex": MargulonFx.tex("streak"),
+				"s0": 16.0, "s1": 4.0, "stretch": 0.07, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
+		# BACK-BLAST: a long jet of fire out of the rear, a huge rolling cloud of smoke and grit kicked up off the
+		# ground behind him. This is the part that sells "rocket launcher".
+		Vfx.flash(top, back, Color(1.0, 0.7, 0.35, 0.9), 150.0, 0.2)
+		spawn({"p": back, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
+			"s0": 300.0, "s1": 240.0, "c0": Color(1.0, 0.92, 0.75, 1.0), "c1": Color(1.0, 0.5, 0.2, 0.0),
+			"rot": (-dir).angle(), "pivot_x": 30.0 / 128.0, "layer": 2})
+		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("fire"), "mat": MargulonFx.anim_mat(8, 4), "amount": 14,
+			"life": 0.55, "explo": 1.0, "dir": -dir, "spread": 18.0, "v": [450.0, 950.0], "damp": [900.0, 1300.0],
+			"scale": [0.45, 0.8], "curve": [[0.0, 0.5], [0.5, 1.1], [1.0, 1.4]], "angle": true, "anim": 1.0, "z": 2})
+		MargulonFx.burst(top, back, {"tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2), "amount": 26,
+			"life": 1.4, "explo": 0.95, "dir": -dir, "spread": 28.0, "v": [250.0, 820.0], "damp": [280.0, 480.0],
+			"grav": Vector2(0, -22), "scale": [0.7, 1.3], "curve": [[0.0, 0.35], [0.25, 1.0], [1.0, 2.0]], "angle": true,
+			"spin": 25.0, "anim": 0.0, "anim_offset": true,
+			"cols": [Color(1.0, 0.8, 0.55, 0.0), Color(0.86, 0.84, 0.8, 0.4), Color(0.62, 0.61, 0.6, 0.4), Color(0.55, 0.55, 0.55, 0.0)],
+			"offs": [0.0, 0.05, 0.5, 1.0]})
+		for j in 14:   # hot grit and burning bits flung out of the back
+			spawn({"p": back, "v": (-dir + side * randf_range(-0.35, 0.35)).normalized() * randf_range(300.0, 820.0),
+				"drag": 2.4, "acc": Vector2(0, 420), "life": randf_range(0.3, 0.7), "tex": MargulonFx.tex("streak"),
+				"s0": 13.0, "s1": 3.0, "stretch": 0.06, "c0": Color(1.0, 0.85, 0.5, 1.0), "c1": Color(0.9, 0.3, 0.1, 0.0), "layer": 2})
 		if u != null:
 			_launcher_smoke(u)
-		world.shake_at(from, 4.0)
+			var feet := u.global_position
+			# ground: the pressure wave flattens a ring of dust at his feet and a dust fan blows out behind him
+			spawn({"p": feet, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 50.0, "s1": 340.0,
+				"c0": Color(1.0, 0.9, 0.7, 0.75), "c1": Color(0.9, 0.8, 0.6, 0.0), "squash": 0.6, "layer": 0})
+			for j in 9:
+				var dp := feet - dir * randf_range(40.0, 120.0) + side * randf_range(-60.0, 60.0)
+				spawn({"p": dp, "v": (-dir * randf_range(160.0, 380.0) + side * randf_range(-120.0, 120.0)) * Vector2(1.0, 0.6),
+					"drag": 2.2, "life": randf_range(0.9, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+					"frame": randi() % 8, "s0": 40.0, "s1": 120.0, "c0": Color(0.68, 0.6, 0.48, 0.4),
+					"c1": Color(0.6, 0.55, 0.45, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 0})
+		world.shake_at(from, 13.0)
 
 	# ------------------------------------------------------------------- R ---
 	func _r_call(d: Dictionary) -> void:
@@ -984,7 +1152,8 @@ class MgLayer extends Node2D:
 		var dur := float(d.get("dur", 10.0))
 		# the summoning: a violet sigil opens across the whole area with a gold one inside, a flare goes up from
 		# Margulon's radio hand. The area ring itself is drawn by the gunship (it lives exactly as long as it does).
-		spawn({"p": p, "kind": "rsig", "r": r, "life": 0.65, "c0": VIOLET, "a": 0.5, "rot": randf() * TAU, "layer": 2})
+		confetti(p, 26, 420.0)
+		stars(p, 6, 300.0, 0.8, 12.0)
 		# the beat: one bright flare at the centre and a quick gold shock ring out to the area edge
 		Vfx.flash(world.fx_layer, p, Color(WHITE_HOT, 0.9), 90.0, 0.18)
 		spawn({"p": p, "life": 0.22, "tex": MargulonFx.tex("flare"), "s0": 60.0, "s1": 220.0, "rot": PI / 4.0,
@@ -1056,8 +1225,7 @@ class MgLayer extends Node2D:
 		if u == null:
 			return
 		var lp := u.global_position + MargulonFx.socket(u, "launcher")
-		spawn({"p": lp, "life": 0.45, "tex": MargulonFx.tex("sigil"), "s0": 70.0, "s1": 26.0, "av": 6.0,
-			"c0": Color(VIOLET, 0.0), "cm": Color(VIOLET, 0.9), "c1": Color(VIOLET, 0.0), "layer": 2})
+		sparkler(lp, 6, 180.0)
 		spawn({"p": lp, "life": 0.25, "tex": MargulonFx.tex("flare"), "s0": 40.0, "s1": 10.0,
 			"c0": Color(VIOLET_HOT, 1.0), "c1": Color(VIOLET, 0.0), "layer": 2})
 
@@ -1070,6 +1238,34 @@ class MgLayer extends Node2D:
 			"c0": Color(LOCK, 0.0), "c1": Color(LOCK, 1.0), "layer": 2})
 		spawn({"p": c, "life": 0.22, "tex": MargulonFx.tex("flare"), "s0": 30.0, "s1": 110.0, "rot": PI / 4.0,
 			"c0": Color(1, 1, 1, 1.0), "c1": Color(LOCK, 0.0), "layer": 2})
+
+	func _e_mount(u: Unit) -> void:
+		var lp := u.global_position + MargulonFx.socket(u, "launcher")
+		spawn({"p": lp, "life": 0.16, "tex": MargulonFx.tex("flare"), "s0": 46.0, "s1": 10.0, "rot": PI / 4.0,
+			"c0": Color(WHITE_HOT, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
+		_feet_dust(u, 0.5)
+		world.shake_at(u.global_position, 2.5)
+
+	## Recoil frames: puffs left behind at the tube's mouth and rear as it bucks up and back.
+	func _e_recoil_smoke(u: Unit) -> void:
+		for sock in ["launcher", "backblast"]:
+			var sp := u.global_position + MargulonFx.socket(u, sock)
+			for j in 2:
+				spawn({"p": sp + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": Vector2(randf_range(-40, 40), randf_range(-50, -10)),
+					"drag": 1.0, "life": randf_range(1.0, 1.5), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+					"frame": randi() % 8, "s0": 34.0, "s1": 90.0, "c0": Color(0.86, 0.84, 0.8, 0.4),
+					"c1": Color(0.7, 0.7, 0.7, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 1})
+
+	## A dust kick at his boots (k = strength): a skid, a stagger step, a heavy landing.
+	func _feet_dust(u: Unit, k: float) -> void:
+		var f := u.global_position
+		for j in int(4 + 5 * k):
+			var a := randf() * TAU
+			spawn({"p": f + Vector2.from_angle(a) * randf_range(10.0, 40.0) * Vector2(1.0, 0.5),
+				"v": Vector2.from_angle(a) * randf_range(60.0, 180.0) * k * Vector2(1.0, 0.5) + Vector2(0, -20),
+				"drag": 2.5, "life": randf_range(0.6, 1.0), "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4, "rows": 2,
+				"frame": randi() % 8, "s0": 24.0 * k + 10.0, "s1": 70.0 * k + 20.0, "c0": Color(0.68, 0.6, 0.48, 0.55),
+				"c1": Color(0.6, 0.55, 0.45, 0.0), "rot": randf() * TAU, "av": randf_range(-1.0, 1.0), "layer": 0})
 
 	func _launcher_smoke(u: Unit) -> void:
 		var lp := u.global_position + MargulonFx.socket(u, "launcher")
@@ -1084,10 +1280,29 @@ class MgLayer extends Node2D:
 	func ring(p: Vector2, r: float, life: float, col: Color, big := false, ticks := false) -> void:
 		spawn({"p": p, "kind": "area", "r": r, "life": life, "c0": col, "big": big, "ticks": ticks, "layer": 0})
 
-	func sigil(p: Vector2, r: float, life: float, col: Color, spin := 1.0, strength := 0.85) -> void:
-		spawn({"p": p, "life": life, "tex": MargulonFx.tex("sigil"), "s0": r * 1.6, "s1": r * 2.08,
-			"c0": Color(col, 0.0), "c1": Color(col, 0.0), "cm": Color(col, strength), "rot": randf() * TAU, "av": spin * 0.8,
-			"squash": 1.0, "layer": 2, "ground": true})
+	## G 2026-12-04: his "magic" must read as blatantly FAKE (he is roleplaying a wizard). Where a spell flourish
+	## used to draw a violet sigil, he now gets party-store stuff: a confetti pop and a few foil star stickers.
+	func sigil(p: Vector2, r: float, _life: float, _col: Color, _spin := 1.0, strength := 0.85) -> void:
+		confetti(p, int(clampf(r / 12.0, 6.0, 26.0) * strength), clampf(r * 1.2, 120.0, 420.0))
+		stars(p, 3, clampf(r * 0.8, 90.0, 260.0), 0.6, 9.0)
+
+	## A party-popper burst of red/white/blue/gold paper flecks that flutter down (cheap costume magic).
+	func confetti(p: Vector2, n: int, speed: float, up := 0.6) -> void:
+		for j in n:
+			var a := -PI * 0.5 + randf_range(-PI * 0.5, PI * 0.5) * (1.0 - up * 0.5) if randf() < up else randf() * TAU
+			var c: Color = CONFETTI_COLS[j % CONFETTI_COLS.size()]
+			spawn({"p": p, "kind": "confetti", "v": Vector2.from_angle(a) * randf_range(speed * 0.35, speed),
+				"drag": 3.2, "acc": Vector2(randf_range(-20.0, 20.0), 110.0), "life": randf_range(0.7, 1.15),
+				"s0": randf_range(3.0, 5.0), "rot": randf() * TAU, "av": randf_range(-9.0, 9.0), "flip": randf_range(6.0, 14.0),
+				"c0": Color(c, 1.0), "c1": Color(c, 0.0), "fade": 0.6, "layer": 1})
+
+	## A cheap hand-held sparkler fizz: short hot streaks spitting out of one point.
+	func sparkler(p: Vector2, n: int, speed := 260.0) -> void:
+		for j in n:
+			var a := randf() * TAU
+			spawn({"p": p, "v": Vector2.from_angle(a) * randf_range(speed * 0.5, speed), "drag": 5.0, "acc": Vector2(0, 260.0),
+				"life": randf_range(0.18, 0.32), "tex": MargulonFx.tex("streak"), "s0": 9.0, "s1": 2.0, "stretch": 0.05,
+				"rot": a, "c0": Color(1.0, 0.96, 0.8, 1.0), "c1": Color(GOLD, 0.0), "layer": 2})
 
 	## Star-spangled sparkles: little red/white/blue stars popping out and drifting down.
 	func stars(p: Vector2, n: int, speed: float, life := 0.7, size := 12.0) -> void:
@@ -1097,15 +1312,10 @@ class MgLayer extends Node2D:
 				"rot": randf() * TAU, "c0": Color(MargulonFx.STAR_COLS[j % 3], 1.0), "c1": Color(MargulonFx.STAR_COLS[j % 3], 0.0),
 				"layer": 1})
 
-	## A ring of stencilled runes (the gun alphabet) flying outward and fading: "a spell was cast".
-	func rune_ring(p: Vector2, r0: float, r1: float, life: float, col: Color, n := 8) -> void:
-		var rn := MargulonFx.tex("runes")
-		var a0 := randf() * TAU
-		for i in n:
-			var a := a0 + i * TAU / n
-			spawn({"p": p + Vector2.from_angle(a) * r0, "v": Vector2.from_angle(a) * (r1 - r0) / life, "life": life,
-				"tex": rn, "reg": MargulonFx.region(rn, (i * 3) % 8, 8), "s0": 28.0, "s1": 34.0,
-				"c0": Color(col, 1.0), "c1": Color(col, 0.0), "rot": a + PI * 0.5, "layer": 2})
+	## "A spell was cast" - the store-bought version: foil star stickers and a sparkler fizz, no glowing runes.
+	func rune_ring(p: Vector2, r0: float, r1: float, life: float, _col: Color, n := 8) -> void:
+		stars(p, maxi(n / 2, 3), (r1 - r0) / maxf(life, 0.1) * 0.9, life + 0.15, 10.0)
+		sparkler(p, n)
 
 	func decal(p: Vector2, r: float, life: float) -> void:
 		spawn({"p": p, "life": life, "tex": MargulonFx.tex("scorch"), "s0": r * 2.2, "s1": r * 2.2,
@@ -1138,20 +1348,42 @@ class MgLayer extends Node2D:
 			if not cn.has("events"):
 				continue
 			var key := "%s:%d" % [cn.clip, int(cn.frame)]
-			if _ev_last.get(c.net_id, "") == key:
+			var was: String = _ev_last.get(c.net_id, "")
+			if was == key:
 				continue
 			_ev_last[c.net_id] = key
 			var fr: int = int(cn.frame)
+			# a fast clip (cast time shorter than the sheet at its fps) skips frames: fire every event frame passed since
+			# the last update of the same clip, not only the exact one shown now
+			_ev_lo = fr
+			if was.get_slice(":", 0) == str(cn.clip) and int(was.get_slice(":", 1)) < fr:
+				_ev_lo = int(was.get_slice(":", 1)) + 1
 			var cp: Vector2 = c.global_position + MargulonFx.socket(c, "cigar")
-			if _on_frame(cn.events.get("light"), fr):
+			if _ev(cn.events.get("light"), fr):
 				_zippo(c, c.global_position + MargulonFx.socket(c, "hand_L"))   # the zippo is in the left hand
-			if _on_frame(cn.events.get("inhale"), fr):   # a drag: the ember flares
+			if _ev(cn.events.get("inhale"), fr):   # a drag: the ember flares
 				spawn({"p": cp, "life": 0.45, "tex": Vfx.glow(), "s0": 20.0, "s1": 46.0, "c0": Color(HOT, 1.0),
 					"c1": Color(ORANGE, 0.0), "layer": 2})
-			if _on_frame(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _on_frame(cn.events.get("puff"), fr)):
+			if _ev(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _ev(cn.events.get("puff"), fr)):
 				_exhale(c, cp)
-			elif _on_frame(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
+			elif _ev(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
 				_exhale(c, cp, 0.6)
+			if str(cn.clip) == "cast_e":   # the launcher slams onto his shoulder: a clank glint and a dust thump
+				if _ev(cn.events.get("mount"), fr):
+					_e_mount(c)
+			elif str(cn.clip) == "cast_e_recast":   # the shot's recoil: smoke trailing the bucking tube, skid and stagger dust
+				var ev: Dictionary = cn.events
+				if _ev(ev.get("trail", [1, 2, 3, 4]), fr):
+					_e_recoil_smoke(c)
+				if _ev(ev.get("skid", 3), fr):
+					_feet_dust(c, 1.0)
+				if _ev(ev.get("step", 6), fr):
+					_feet_dust(c, 0.6)
+			if str(cn.clip).begins_with("cast_q"):   # Q pin pull: glint on the yank, spark + flicked pin on the spit
+				if _ev(cn.events.get("yank", cn.events.get("pin")), fr):
+					_q_glint(c)
+				if _ev(cn.events.get("pin_spit"), fr):
+					_q_spit(c)
 		# W: heat and casing fountain while locked
 		for id in states.keys():
 			var st: Dictionary = states[id]
@@ -1294,6 +1526,16 @@ class MgCanvas extends Node2D:
 			draw_line(tail, head, Color(GOLD, col.a * 0.45), float(q.s0) * 2.6, true)
 			draw_line(tail, head, col, float(q.s0), true)
 			return
+		if kind == "confetti":   # a cheap paper fleck: a tumbling rectangle (flips by squashing one side)
+			var cp: Vector2 = q.p - Vector2(0, q.get("z", 0.0))
+			var cs := float(q.s0)
+			var flip := absf(cos(float(q.t) * float(q.get("flip", 9.0))))
+			var ca := float(q.get("rot", 0.0))
+			var ax := Vector2.from_angle(ca) * cs
+			var ay := Vector2.from_angle(ca + PI * 0.5) * cs * 0.55 * (0.2 + 0.8 * flip)
+			draw_colored_polygon(PackedVector2Array([cp - ax - ay, cp + ax - ay, cp + ax + ay, cp - ax + ay]),
+				Color(col, col.a * (0.7 + 0.3 * flip)))
+			return
 		if kind == "star":
 			var sz0: float = lerpf(float(q.s0), float(q.get("s1", q.s0)), f)
 			var sp: Vector2 = q.p - Vector2(0, q.get("z", 0.0))
@@ -1323,11 +1565,19 @@ class MgCanvas extends Node2D:
 			_rsig(q, f)
 			return
 		if kind == "q_mark":
-			_q_mark(q)
+			if not bool(q.get("wait", false)):
+				_q_mark(q)
 			return
 		if kind == "pin":
+			# the pull ring with its straight pin, spinning while airborne (s0 = ring size, "spin" rad/s)
 			var pp: Vector2 = q.p - Vector2(0, q.z)
-			draw_arc(pp, 5.0, 0, TAU, 12, col, 2.5, true)
+			var rr: float = float(q.get("s0", 9.0)) * 0.55
+			var ang: float = float(q.t) * float(q.get("spin", 0.0)) if q.z > 0.5 else float(q.get("rest", 0.0))
+			var ax := Vector2.from_angle(ang)
+			draw_line(pp + ax * rr, pp + ax * rr * 2.6, col, 2.5, true)
+			draw_arc(pp, rr, 0, TAU, 14, Color(0, 0, 0, col.a * 0.5), 4.5, true)
+			draw_arc(pp, rr, 0, TAU, 14, col, 2.5, true)
+			draw_circle(pp - ax.orthogonal() * rr * 0.7, 1.6, Color(WHITE_HOT, col.a))   # a glint on the brass
 			return
 		var size: float = lerpf(float(q.s0), float(q.get("s1", q.s0)), f)
 		var t: Texture2D = q.get("tex")
@@ -1532,6 +1782,39 @@ class MgCanvas extends Node2D:
 					var tc := t.global_position + Vector2(0, -t.radius * 0.4)
 					MargulonFx.spell_star(self, tc, t.radius + 30.0, tm * 1.2, Color(LOCK, 0.9), 3.0, 1.0, true)
 					MargulonFx._reticle(self, tc, t.radius + 12.0, 1.0, tm, Color(LOCK, 1.0), 0.0)
+			# E aim, for everyone: the launcher is up and live - a blinking red arming light on the tube, a red laser
+			# sight out of it (to the lock, the caster's cursor, or along his facing for others) and a pulsing hazard
+			# ring at his feet, so "he's about to fire a rocket" reads at a glance.
+			if bool(st.get("ea", false)) and u != null:
+				var lp := u.global_position + MargulonFx.socket(u, "launcher")
+				var lt := MargulonFx.unit(st.get("et", -1))
+				var to: Vector2
+				if lt != null and (bool(st.get("el", false)) or float(st.get("ef", 0.0)) >= 1.0):
+					to = lt.global_position + Vector2(0, -lt.radius * 0.4)
+				elif u == w.local_champion:
+					to = w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world")
+				else:
+					to = lp + Vector2.from_angle(u.face_angle) * 650.0
+				var ld := to - lp
+				var ll := ld.length()
+				if ll > 4.0:
+					var dn := ld / ll
+					var pls := 0.5 + 0.5 * sin(tm * 10.0)
+					var sx := 0.0
+					while sx < ll:
+						var e1 := minf(sx + 22.0, ll)
+						draw_line(lp + dn * sx, lp + dn * e1, Color(1.0, 0.15, 0.1, 0.25 + 0.35 * (1.0 - sx / maxf(ll, 1.0))), 5.0, true)
+						draw_line(lp + dn * sx, lp + dn * e1, Color(1.0, 0.55, 0.5, 0.9), 1.6, true)
+						sx += 30.0
+					draw_circle(to, 5.0 + 2.0 * pls, Color(1.0, 0.2, 0.15, 0.9))
+				var blink := fmod(tm * 4.0, 1.0) < 0.5
+				draw_circle(lp, 7.0 if blink else 4.0, Color(1.0, 0.15, 0.1, 1.0 if blink else 0.5))
+				var fr := u.radius * 0.75 + 18.0
+				var pr := 0.5 + 0.5 * sin(tm * 6.0)
+				draw_set_transform(u.global_position, 0.0, Vector2(1.0, 0.62))
+				MargulonFx._dashed_circle(self, Vector2.ZERO, fr + 6.0 * pr, Color(0, 0, 0, 0.35), 6.0, 24, tm * 0.6)
+				MargulonFx._dashed_circle(self, Vector2.ZERO, fr + 6.0 * pr, Color(1.0, 0.25, 0.15, 0.85), 3.0, 24, tm * 0.6)
+				draw_set_transform(Vector2.ZERO)
 			# steered rocket: the camera follows the rocket, so the caster gets a screen-edge pointer back to himself + HP
 			if u != null and u == w.local_champion and str(st.get("e", "")) == "fly":
 				_home_pointer(u, tm)
@@ -1540,8 +1823,7 @@ class MgCanvas extends Node2D:
 				var ap: Vector2 = w.call("aim_point") if w.has_method("aim_point") else w.call("cursor_world")
 				var erm := float(st.get("erm", 0.0))
 				if erm > 0.0:   # the lock reach from Margulon: targets beyond it can't be locked
-					MargulonFx._dashed_circle(self, u.global_position, erm, Color(0, 0, 0, 0.25), 5.0, 96, tm * 0.05)
-					MargulonFx._dashed_circle(self, u.global_position, erm, Color(LOCK, 0.5), 2.5, 96, tm * 0.05)
+					MargulonFx.reach_ring(self, u.global_position, erm, tm, ap.distance_to(u.global_position) > erm)
 				var er := float(st.get("er", 0.0))
 				if er > 0.0:   # the auto-lock tolerance: anyone inside this circle around the cursor gets locked
 					draw_circle(ap, er, Color(LOCK, 0.07))
@@ -1635,6 +1917,18 @@ class BulletLook extends Node2D:
 	var head := Vector2.ZERO
 	var dn := Vector2.RIGHT
 	var _spark := 0.0
+	var g0 := Vector2.INF   # where the (ground) bullet started
+
+	## The tracer's lift above the ground bullet: from the barrel tip (look_state v0) at the start to the target's
+	## chest (v1) after `len`, linear in distance, so the drawn line is straight from gun to target.
+	func _lift(par: Node2D) -> Vector2:
+		var ls: Dictionary = par.get("look_state") if par.get("look_state") is Dictionary else {}
+		if not ls.has("v0"):
+			return Vector2.ZERO
+		if g0 == Vector2.INF:
+			g0 = par.global_position
+		var f := clampf(par.global_position.distance_to(g0) / maxf(float(ls.get("len", 1.0)), 1.0), 0.0, 1.0)
+		return Vector2(ls.v0).lerp(Vector2(ls.get("v1", Vector2.ZERO)), f)
 
 	func _ready() -> void:
 		top_level = true
@@ -1642,7 +1936,7 @@ class BulletLook extends Node2D:
 		material = Vfx.add_material()
 		var par := get_parent() as Node2D
 		if par != null:
-			origin = par.global_position
+			origin = par.global_position + _lift(par)
 			head = origin
 			dn = Vector2.from_angle(par.rotation)
 
@@ -1650,7 +1944,7 @@ class BulletLook extends Node2D:
 		var par := get_parent() as Node2D
 		if par == null:
 			return
-		var p := par.global_position
+		var p := par.global_position + _lift(par)
 		if origin == Vector2.INF:
 			origin = p
 		if p.distance_to(head) > 0.5:
@@ -1663,7 +1957,7 @@ class BulletLook extends Node2D:
 			if lay != null:
 				lay.spawn({"p": p - dn * randf_range(10.0, 40.0) + Vector2(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0)),
 					"v": Vector2(0, -24.0), "life": 0.26, "tex": MargulonFx.tex("flare"), "s0": 12.0, "s1": 2.0,
-					"c0": Color(VIOLET_HOT, 0.9), "c1": Color(VIOLET, 0.0), "rot": randf() * TAU, "layer": 2})
+					"c0": Color(1.0, 0.95, 0.75, 0.9), "c1": Color(GOLD, 0.0), "rot": randf() * TAU, "layer": 2})
 		queue_redraw()
 
 	func _exit_tree() -> void:
@@ -1744,7 +2038,7 @@ class OrdLook extends RefCounted:
 			sk = 0.03
 			lay.spawn({"p": head + Vector2(randf_range(-6, 6), randf_range(-6, 6)), "v": Vector2(randf_range(-20, 20), randf_range(-30, 10)),
 				"life": 0.5, "tex": MargulonFx.tex("flare"), "s0": randf_range(10.0, 18.0), "s1": 2.0, "rot": randf() * TAU,
-				"c0": Color(VIOLET_HOT if randf() < 0.6 else GOLD, 1.0), "c1": Color(VIOLET, 0.0), "layer": 2})
+				"c0": Color(Color(1.0, 0.96, 0.8) if randf() < 0.6 else GOLD, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
 		st["spark"] = sk
 
 	static func draw_grenade(o: MargulonOrd) -> void:
@@ -1770,6 +2064,14 @@ class OrdLook extends RefCounted:
 		var at := Vector2(-sz * 0.5, -sz * 0.5 - z - 14.0)
 		o.draw_texture_rect(Vfx.glow(), Rect2(at - Vector2(10, 10), Vector2(sz + 20, sz + 20)), false, Color(GOLD, 0.22))
 		o.draw_texture_rect_region(gt, Rect2(at, Vector2(sz, sz)), MargulonFx.region(gt, frame, 8))
+		# its true contact reach for the whole flight (every bounce included): a ring around the grenade itself,
+		# hit_width + a quarter of a champion's radius (the middle of his body is what it must touch)
+		var hw := float(st.get("hw", 12.0))   # 12 = the shipped hit_width, if q_throw beat the grenade here
+		if hw > 0.0 and o.u < 0.999:
+			var rc := Vector2(0, -z - 14.0)
+			var rr := maxf(hw + 16.0, sz * 0.5 + 3.0)
+			o.draw_arc(rc, rr, 0, TAU, 28, Color(0, 0, 0, 0.55), 4.0, true)
+			o.draw_arc(rc, rr, 0, TAU, 28, Color(1.0, 0.6, 0.15, 1.0), 2.2, true)
 		if resting:   # the fuse: a blinking hot spark on the grenade
 			var fl := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 40.0)
 			o.draw_texture_rect(Vfx.glow(), Rect2(Vector2(-20, -52), Vector2(40, 40)), false, Color(LOCK, 0.8 * fl))
@@ -1779,65 +2081,93 @@ class OrdLook extends RefCounted:
 		# e_ignite lights it (~0.35 s after the kick); 0.6 s is a fallback in case that event is missed
 		return bool(o.fx_state.get("lit", false)) or o.life > 0.6
 
+	const ROCKET_SZ := Vector2(150.0, 56.0)
+
 	static func tick_rocket(o: MargulonOrd, lay: MgLayer, delta: float) -> void:
 		var st := o.fx_state
+		var dir := Vector2.from_angle(o.ang)
+		var tail := o.global_position + rocket_up(o) - dir * ROCKET_SZ.x * 0.46
+		# the contrail: recent nozzle positions (world space), drawn by draw_rocket as a thick fading ribbon
+		var hist: Array = st.get("hist", [])
+		if lit(o):
+			hist.push_front(tail)
+			if hist.size() > 26:
+				hist.pop_back()
+		st["hist"] = hist
 		if not lit(o):
 			return
-		var dir := Vector2.from_angle(o.ang)
-		var tail := o.global_position + rocket_up(o) - dir * 36.0
 		var sm = st.get("smoke")
 		if not is_instance_valid(sm):
 			var homing := not o.steered
 			sm = MargulonFx.burst(lay, tail, {"one_shot": false, "tex": MargulonFx.tex("smoke"), "mat": MargulonFx.anim_mat(4, 2),
-				"amount": 110, "life": 1.3, "explo": 0.0, "spread": 180.0, "v": [5.0, 30.0], "grav": Vector2(0, -22),
-				"scale": [0.3, 0.45], "curve": [[0.0, 0.35], [0.3, 1.0], [1.0, 1.9]], "angle": true, "spin": 40.0,
+				"amount": 120, "life": 1.2, "explo": 0.0, "spread": 180.0, "v": [5.0, 35.0], "grav": Vector2(0, -20),
+				"scale": [0.45, 0.7], "curve": [[0.0, 0.3], [0.25, 1.0], [1.0, 2.2]], "angle": true, "spin": 35.0,
 				"anim": 0.0, "anim_offset": true,
-				"cols": ([Color(1.0, 0.85, 0.6, 0.9), Color(0.62, 0.6, 0.58, 0.7), Color(0.5, 0.5, 0.5, 0.0)] if homing else
-					[Color(0.95, 0.75, 1.0, 0.9), Color(0.8, 0.76, 0.86, 0.65), Color(0.72, 0.7, 0.78, 0.0)]),
-				"offs": [0.0, 0.06, 1.0], "z": -1})
+				"cols": ([Color(1.0, 0.82, 0.55, 0.55), Color(0.84, 0.82, 0.8, 0.4), Color(0.62, 0.62, 0.62, 0.4), Color(0.55, 0.55, 0.55, 0.0)] if homing else
+					[Color(1.0, 0.8, 0.5, 0.55), Color(0.74, 0.72, 0.7, 0.4), Color(0.5, 0.5, 0.5, 0.4), Color(0.45, 0.45, 0.45, 0.0)]),
+				"offs": [0.0, 0.05, 0.5, 1.0], "z": -1})
 			st["smoke"] = sm
 			o.tree_exiting.connect(func() -> void:
 				if is_instance_valid(sm) and sm.is_inside_tree():
 					sm.emitting = false
-					sm.get_tree().create_timer(1.6, false).timeout.connect(sm.queue_free))
+					sm.get_tree().create_timer(1.4, false).timeout.connect(sm.queue_free))
 		sm.global_position = tail
+		# a short hot fire tail and the odd spark spitting out of the nozzle
 		var rg: float = float(st.get("ring", 0.0)) - delta
 		if rg <= 0.0:
-			rg = 0.2 if not o.steered else 0.12
-			lay.spawn({"p": tail, "life": 0.4, "tex": MargulonFx.tex("ring"), "s0": 18.0, "s1": 50.0, "rot": o.ang,
-				"squash": 0.5, "c0": Color(VIOLET_HOT, 0.75), "c1": Color(VIOLET, 0.0), "layer": 2})
-			if o.steered:
-				lay.spawn({"p": tail + Vector2(randf_range(-8, 8), randf_range(-8, 8)), "v": -dir * 40.0, "life": 0.6,
-					"tex": MargulonFx.tex("flare"), "s0": 16.0, "s1": 3.0, "rot": randf(), "c0": Color(VIOLET_HOT, 1.0),
-					"c1": Color(VIOLET, 0.0), "layer": 2})
+			rg = 0.035
+			lay.spawn({"p": tail, "v": -dir * randf_range(120.0, 220.0), "drag": 3.0, "life": 0.2,
+				"tex": MargulonFx.tex("flare"), "s0": randf_range(34.0, 48.0), "s1": 10.0, "rot": randf() * TAU,
+				"c0": Color(1.0, 0.92, 0.7, 0.9), "c1": Color(1.0, 0.4, 0.1, 0.0), "layer": 2})
+			if randf() < 0.45:
+				lay.spawn({"p": tail, "v": (-dir + dir.orthogonal() * randf_range(-0.5, 0.5)).normalized() * randf_range(200.0, 420.0),
+					"drag": 2.0, "acc": Vector2(0, 300), "life": 0.3, "tex": MargulonFx.tex("streak"), "s0": 10.0, "s1": 3.0,
+					"stretch": 0.06, "c0": Color(WHITE_HOT, 1.0), "c1": Color(ORANGE, 0.0), "layer": 2})
 		st["ring"] = rg
 
 	static func draw_rocket(o: MargulonOrd) -> void:
 		var tm := Time.get_ticks_msec() / 1000.0
 		var dir := Vector2.from_angle(o.ang)
 		var up := rocket_up(o)
-		var sz := Vector2(112.0, 42.0)
+		var sz := ROCKET_SZ
+		var gp := o.global_position
+		# contrail: a thick pale ribbon through the recent nozzle positions, fading and widening behind
+		var hist: Array = o.fx_state.get("hist", [])
+		if hist.size() > 2:
+			for i in hist.size() - 1:
+				var k := 1.0 - float(i) / hist.size()
+				var a: Vector2 = hist[i] - gp
+				var b: Vector2 = hist[i + 1] - gp
+				o.draw_line(a, b, Color(0.92, 0.9, 0.86, 0.28 * k), 26.0 - 12.0 * k, true)
+				if i < 6:   # the hot first stretch
+					o.draw_line(a, b, Color(1.0, 0.75, 0.4, 0.55 * (1.0 - i / 6.0)), 10.0, true)
 		# shadow on the ground
 		o.draw_set_transform(Vector2.ZERO, o.ang, Vector2(1.0, 0.45))
-		o.draw_rect(Rect2(-sz.x * 0.45, -9.0, sz.x * 0.9, 18.0), Color(0, 0, 0, 0.22))
+		o.draw_rect(Rect2(-sz.x * 0.45, -11.0, sz.x * 0.9, 22.0), Color(0, 0, 0, 0.26))
 		o.draw_set_transform(Vector2.ZERO)
-		if not lit(o):   # coasting after the kick: just the body, a wobble, no jet
+		var flip := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
+		if not lit(o):   # coasting after the kick: just the body, a wobble, a wisp from the nozzle
 			var wob := sin(tm * 30.0) * 0.06
-			var flip0 := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
-			o.draw_set_transform(up, o.ang + wob, Vector2(1, -1) if flip0 else Vector2.ONE)
+			o.draw_set_transform(up, o.ang + wob, Vector2(1, -1) if flip else Vector2.ONE)
 			o.draw_texture_rect(MargulonFx.tex("rocket"), Rect2(-sz * 0.5, sz), false)
 			o.draw_set_transform(Vector2.ZERO)
 			return
-		# exhaust light + flame
-		var fl := 0.85 + 0.15 * sin(tm * 70.0) + randf_range(-0.08, 0.08)
-		var base := up - dir * sz.x * 0.44
-		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(34, 34), Vector2(68, 68)), false, Color(ORANGE, 0.55))
+		# exhaust: a wide orange light, a long flickering flame with a white-hot core, a mach diamond or two
+		var fl := 0.85 + 0.15 * sin(tm * 70.0) + randf_range(-0.1, 0.1)
+		var base := up - dir * sz.x * 0.46
+		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(70, 70), Vector2(140, 140)), false, Color(ORANGE, 0.5))
+		o.draw_texture_rect(Vfx.glow(), Rect2(base - Vector2(30, 30), Vector2(60, 60)), false, Color(WHITE_HOT, 0.7))
 		var ft := MargulonFx.tex("flash")
 		o.draw_set_transform(base, o.ang + PI)
-		o.draw_texture_rect_region(ft, Rect2(Vector2(-14, -20) * fl, Vector2(80, 40) * fl),
-			MargulonFx.region(ft, int(tm * 30.0) % 4, 4), Color(1, 1, 1, 0.95))
+		o.draw_texture_rect_region(ft, Rect2(Vector2(-18, -30) * fl, Vector2(150, 60) * fl),
+			MargulonFx.region(ft, int(tm * 30.0) % 4, 4), Color(1.0, 0.8, 0.5, 0.95))
+		o.draw_texture_rect_region(ft, Rect2(Vector2(-8, -14) * fl, Vector2(80, 28) * fl),
+			MargulonFx.region(ft, (int(tm * 30.0) + 2) % 4, 4), Color(1, 1, 1, 1.0))
+		for m in 2:   # shock diamonds
+			var dx := (34.0 + m * 30.0) * fl
+			o.draw_colored_polygon(PackedVector2Array([Vector2(dx - 8, 0), Vector2(dx, -6), Vector2(dx + 8, 0), Vector2(dx, 6)]),
+				Color(1.0, 0.95, 0.8, 0.8 - m * 0.3))
 		o.draw_set_transform(Vector2.ZERO)
-		var flip := absf(wrapf(o.ang, -PI, PI)) > PI * 0.5
 		o.draw_set_transform(up, o.ang, Vector2(1, -1) if flip else Vector2.ONE)
 		o.draw_texture_rect(MargulonFx.tex("rocket"), Rect2(-sz * 0.5, sz), false)
 		o.draw_set_transform(Vector2.ZERO)

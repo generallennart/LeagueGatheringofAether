@@ -83,6 +83,42 @@ static func _make(sound: String) -> AudioStreamWAV:
 			s.append_array(_sweep(1320.0, 1320.0, 0.14, 10.0, true))
 		"error":
 			s = _sweep(220.0, 180.0, 0.16, 6.0, true)
+		"swish":   # a blade cutting the air
+			s = _noise(0.16, 9.0, 0.6)
+			_mix(s, _sweep(900.0, 320.0, 0.16, 9.0, false), 0.25)
+		"clang":   # a hit stopped by a shield
+			s = _sweep(620.0, 560.0, 0.22, 7.0, true)
+			_mix(s, _noise(0.08, 25.0, 0.7), 0.7)
+		"ping":    # a perfect parry: bright metallic ring
+			s = _sweep(1760.0, 1700.0, 0.4, 3.0, false)
+			_mix(s, _sweep(2640.0, 2600.0, 0.4, 4.0, false), 0.5)
+			_mix(s, _noise(0.05, 30.0, 0.8), 0.6)
+		"chime":   # something is ready (sword beams back, full charge)
+			s = _sweep(1046.0, 1046.0, 0.09, 8.0, false)
+			s.append_array(_sweep(1568.0, 1568.0, 0.18, 6.0, false))
+		"ice":     # ice rising or cracking
+			s = _noise(0.25, 7.0, 0.9)
+			_mix(s, _sweep(2400.0, 1800.0, 0.25, 6.0, false), 0.3)
+		"whoosh":  # something thrown or a chain shooting out
+			s = _noise(0.3, 5.0, 0.15)
+			_mix(s, _sweep(240.0, 620.0, 0.3, 5.0, false), 0.3)
+		"fairy":   # a sparkling arpeggio
+			s = _sweep(1318.0, 1318.0, 0.07, 10.0, false)
+			s.append_array(_sweep(1568.0, 1568.0, 0.07, 10.0, false))
+			s.append_array(_sweep(2093.0, 2093.0, 0.07, 10.0, false))
+			s.append_array(_sweep(2637.0, 2637.0, 0.2, 6.0, false))
+		"click":   # a quick selection tick
+			s = _sweep(1400.0, 1200.0, 0.035, 30.0, true)
+		"pling":   # a small bright "ready" sparkle (a charge reaching full)
+			s = _sweep(2637.0, 2637.0, 0.05, 16.0, false)
+			s.append_array(_sweep(3520.0, 3520.0, 0.22, 7.0, false))
+			_mix(s, _sweep(5274.0, 5274.0, 0.12, 12.0, false), 0.25)
+		"slow_in":   # bullet time: everything sinks and slows
+			s = _sweep(320.0, 70.0, 0.6, 1.1, false)
+			_mix(s, _reversed(_noise(0.6, 3.0, 0.06)), 0.55)
+		"slow_out":  # ...and comes back up to speed
+			s = _reversed(_noise(0.42, 4.0, 0.1))
+			_mix(s, _sweep(80.0, 300.0, 0.42, 1.6, false), 0.6)
 		_:
 			s = _sweep(440.0, 440.0, 0.1, 10.0, false)
 	var bytes := PackedByteArray()
@@ -126,3 +162,10 @@ static func _noise(dur: float, decay: float, lowpass: float) -> PackedFloat32Arr
 static func _mix(a: PackedFloat32Array, b: PackedFloat32Array, gain: float) -> void:
 	for i in mini(a.size(), b.size()):
 		a[i] += b[i] * gain
+
+
+## A sound played backwards (a swell instead of a decay).
+static func _reversed(a: PackedFloat32Array) -> PackedFloat32Array:
+	var out := a.duplicate()
+	out.reverse()
+	return out
