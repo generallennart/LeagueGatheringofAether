@@ -649,8 +649,8 @@ class MgLayer extends Node2D:
 	## (lives a little longer than a frame so the flame reads as continuous).
 	func _zippo(c: Unit, hand: Vector2) -> void:
 		spawn({"p": hand + Vector2(randf_range(-2, 2), -10), "v": Vector2(0, -12), "life": 0.16, "tex": MargulonFx.tex("flare"),
-			"s0": 30.0, "s1": 18.0, "rot": randf_range(-0.2, 0.2), "c0": Color(1.0, 0.85, 0.4, 1.0), "c1": Color(ORANGE, 0.3), "layer": 2})
-		spawn({"p": hand + Vector2(0, -16), "life": 0.16, "tex": Vfx.glow(), "s0": 34.0, "s1": 30.0,
+			"s0": 46.0 * randf_range(0.85, 1.15), "s1": 26.0, "rot": randf_range(-0.2, 0.2), "c0": Color(1.0, 0.88, 0.45, 1.0), "c1": Color(ORANGE, 0.3), "layer": 2})
+		spawn({"p": hand + Vector2(0, -16), "life": 0.16, "tex": Vfx.glow(), "s0": 70.0, "s1": 60.0,
 			"c0": Color(1.0, 0.7, 0.3, 0.8), "c1": Color(ORANGE, 0.2), "layer": 2})
 		spawn({"p": hand + Vector2(0, -4), "life": 0.14, "tex": Vfx.glow(), "s0": 10.0, "s1": 8.0,
 			"c0": Color(0.55, 0.7, 1.0, 0.9), "c1": Color(0.4, 0.55, 1.0, 0.0), "layer": 2})   # the blue base of the flame
@@ -660,13 +660,13 @@ class MgLayer extends Node2D:
 				"c0": Color(HOT, 1.0), "c1": Color(EMBER, 0.0), "layer": 2})
 
 	## A fat, slow exhale: a big rolling cloud forward and up from the mouth, one ring, and the ember flaring.
-	func _exhale(c: Unit, cp: Vector2) -> void:
+	func _exhale(c: Unit, cp: Vector2, k := 1.0) -> void:
 		var fd := Vector2.from_angle(c.face_angle)
-		for j in 4:   # two drags per recall loop: fat but not a fog bank
+		for j in maxi(int(4 * k), 2):   # two drags per recall loop: fat but not a fog bank
 			spawn({"p": cp + Vector2(randf_range(-6, 6), randf_range(-4, 4)),
 				"v": Vector2(fd.x * randf_range(40.0, 90.0) + randf_range(-25.0, 25.0), randf_range(-60.0, -25.0)),
 				"drag": 0.9, "acc": Vector2(0, -18), "life": 1.8, "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4,
-				"rows": 2, "frame": randi() % 8, "s0": 22.0, "s1": 120.0, "c0": Color(0.88, 0.86, 0.84, 0.0),
+				"rows": 2, "frame": randi() % 8, "s0": 22.0 * k, "s1": 120.0 * k, "c0": Color(0.88, 0.86, 0.84, 0.0),
 				"cm": Color(0.88, 0.86, 0.84, 0.6), "c1": Color(0.82, 0.82, 0.82, 0.0), "rot": randf() * TAU,
 				"av": randf_range(-0.6, 0.6), "layer": 1})
 		spawn({"p": cp + Vector2(fd.x * 20.0, -10.0), "v": Vector2(fd.x * 40.0, -40.0), "life": 1.4, "tex": MargulonFx.tex("ring"),
@@ -732,7 +732,7 @@ class MgLayer extends Node2D:
 				if ro != null:
 					ro.fx_state["lit"] = true
 					idir = Vector2.from_angle(ro.ang)
-					ip = ro.global_position + Vector2(0, -OrdLook.ROCKET_Z) - idir * 40.0
+					ip = ro.global_position + OrdLook.rocket_up(ro) - idir * 40.0
 				Vfx.flash(world.fx_layer, ip, Color(WHITE_HOT, 0.95), 90.0, 0.16)
 				spawn({"p": ip, "life": 0.16, "tex": MargulonFx.tex("flash"), "reg": MargulonFx.region(MargulonFx.tex("flash"), randi() % 4, 4),
 					"s0": 170.0, "s1": 130.0, "c0": Color.WHITE, "c1": Color(1, 1, 1, 0.0), "rot": idir.angle() + PI,
@@ -942,9 +942,12 @@ class MgLayer extends Node2D:
 		var from: Vector2 = d.get("from", Vector2.ZERO)
 		var back: Vector2 = from - dir * 150.0
 		if u != null:
-			if not d.has("from"):
-				from = u.global_position + MargulonFx.socket(u, "launcher")
+			# the visual launch is always at the tube on his shoulder (the gameplay spawn point is lower)
+			from = u.global_position + MargulonFx.socket(u, "launcher")
 			back = u.global_position + MargulonFx.socket(u, "backblast")
+			var ro := MargulonFx.ord(d.get("o"))
+			if ro != null:   # the rocket's drawing starts at the tube and settles to its flight height while it coasts
+				ro.fx_state["off0"] = from - (ro.global_position + Vector2(0, -OrdLook.ROCKET_Z))
 		var top := world.fx_layer
 		# launch flash + a violet rune ring popping off the tube mouth
 		Vfx.flash(top, from, Color(WHITE_HOT, 0.95), 70.0, 0.14)
@@ -1139,6 +1142,8 @@ class MgLayer extends Node2D:
 					"c1": Color(ORANGE, 0.0), "layer": 2})
 			if _on_frame(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _on_frame(cn.events.get("puff"), fr)):
 				_exhale(c, cp)
+			elif _on_frame(cn.events.get("puff"), fr):   # fidget / taunt: one satisfied puff, a smaller cloud and a ring
+				_exhale(c, cp, 0.6)
 		# W: heat and casing fountain while locked
 		for id in states.keys():
 			var st: Dictionary = states[id]
@@ -1687,6 +1692,12 @@ class BulletLook extends Node2D:
 class OrdLook extends RefCounted:
 	const ROCKET_Z := 40.0
 
+	## Where the rocket is drawn relative to its ground point: flight height, plus the offset from the shoulder tube
+	## that blends away over the first 0.35 s (the coast).
+	static func rocket_up(o: MargulonOrd) -> Vector2:
+		var off: Vector2 = o.fx_state.get("off0", Vector2.ZERO)
+		return Vector2(0, -ROCKET_Z) + off * (1.0 - smoothstep(0.0, 0.35, o.life))
+
 	# ---------------------------------------------------------------- grenade --
 	## Height: one big lob, then two small hops, then a roll (o.u = flight progress 0..1).
 	static func grenade_z(o: MargulonOrd) -> float:
@@ -1765,7 +1776,7 @@ class OrdLook extends RefCounted:
 		if not lit(o):
 			return
 		var dir := Vector2.from_angle(o.ang)
-		var tail := o.global_position + Vector2(0, -ROCKET_Z) - dir * 36.0
+		var tail := o.global_position + rocket_up(o) - dir * 36.0
 		var sm = st.get("smoke")
 		if not is_instance_valid(sm):
 			var homing := not o.steered
@@ -1796,7 +1807,7 @@ class OrdLook extends RefCounted:
 	static func draw_rocket(o: MargulonOrd) -> void:
 		var tm := Time.get_ticks_msec() / 1000.0
 		var dir := Vector2.from_angle(o.ang)
-		var up := Vector2(0, -ROCKET_Z)
+		var up := rocket_up(o)
 		var sz := Vector2(112.0, 42.0)
 		# shadow on the ground
 		o.draw_set_transform(Vector2.ZERO, o.ang, Vector2(1.0, 0.45))

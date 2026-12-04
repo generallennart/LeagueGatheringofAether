@@ -44,7 +44,12 @@ func _ready() -> void:
 			"r": await _r()
 			"rv": await _r_enemy_view()
 			"qh": await _q_hit_synthetic()
+			"recall": await _recall()
 			"hover": await _hover()
+			"aa4": await _aa_dirs()
+			"runs": await _runs()
+			"death": await _death()
+			"size": await _size()
 	print("[mgcap] done ", frame)
 	get_tree().quit()
 
@@ -250,3 +255,88 @@ func _q_hit_synthetic() -> void:
 	MargulonFx.play(w, {"k": "q_boom", "p": t.global_position, "r": 300.0})
 	await _sec(1.4)
 	_mark("qh", f0)
+
+
+## Recall (zippo + drags + exhales on the anim's clip events): 4 s of the loop, then cancelled by a stop.
+func _recall() -> void:
+	_reset()
+	var f0 := frame
+	c.start_recall()
+	await _sec(4.2)
+	c.command("stop", [])
+	if c.has_method("_cancel_recall"):
+		c.call("_cancel_recall")   # "stop" alone doesn't end a recall: don't let it take him to the fountain
+	await _sec(0.6)
+	_mark("recall", f0)
+
+
+## Basic attacks in 8 directions (the muzzle socket per facing): the target circles him, one burst per spot.
+func _aa_dirs() -> void:
+	_reset()
+	c.teleport(base)
+	var f0 := frame
+	var t: Unit = foes[0]
+	var home: Vector2 = homes.get(t, t.global_position)
+	for i in 8:
+		var at := c.global_position + Vector2.from_angle(i * TAU / 8.0) * 380.0
+		homes[t] = at
+		t.teleport(at)
+		c.attack_target = t
+		await _sec(1.25)
+		c.attack_target = null
+		await _sec(0.15)
+	homes[t] = home
+	t.teleport(home)
+	await _sec(0.4)
+	_mark("aa4", f0)
+
+
+## The same little walk twice: plain "run", then "run@w" while W is locked on the target (cut side by side).
+func _runs() -> void:
+	for take in ["run", "runw"]:
+		_reset()
+		c.teleport(base)
+		await _sec(0.3)
+		var f0 := frame
+		if take == "runw":
+			c.cast("w", foes[0].global_position, foes[0].net_id)
+			await _sec(0.25)
+		for d in [Vector2(260, 0), Vector2(0, 200), Vector2(-260, 0), Vector2(0, -200)]:
+			c.command("move", [c.global_position + d])
+			await _sec(0.95)
+		c.command("stop", [])
+		await _sec(0.4)
+		_mark(take, f0)
+	await _sec(1.0)
+
+
+## Death clip (lands on his back, hat rolls), then a respawn back at the spot.
+func _death() -> void:
+	_reset()
+	c.teleport(base)
+	await _sec(0.3)
+	var f0 := frame
+	c.die()
+	await _sec(2.6)
+	c.respawn()
+	c.teleport(base)
+	_reset()
+	await _sec(0.5)
+	_mark("death", f0)
+
+
+## Size check: Margulon between Hackan and Maul, idle, then all three walk a step.
+func _size() -> void:
+	_reset()
+	c.teleport(base)
+	var spots := [base + Vector2(-190, 0), base + Vector2(190, 0)]
+	for i in mini(2, foes.size()):
+		homes[foes[i]] = spots[i]
+		foes[i].teleport(spots[i])
+		print("[mgsize] %s at %s" % [str(foes[i].def.get("id", foes[i].name)) if foes[i] is Champion else "dummy", str(spots[i])])
+	await _sec(0.3)
+	var f0 := frame
+	await _sec(2.0)
+	c.command("move", [base + Vector2(0, 120)])
+	await _sec(1.2)
+	_mark("size", f0)
