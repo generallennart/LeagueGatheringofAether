@@ -1022,11 +1022,14 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 	st.vel = v
 	# Vision around the rocket.
 	# Vision around the rocket, a little ahead of it, refreshed often so it moves smoothly.
+	# Snappy: refreshed every 0.05 s with a short life (sight_life), so it sticks to the rocket instead of smearing
+	# a trail of old circles behind it.
 	st.sight_t = float(st.sight_t) - delta
 	if float(st.sight_t) <= 0.0:
-		st.sight_t = 0.1
+		st.sight_t = 0.05
 		var ahead := v.normalized() * Effects.num(e.get("sight_ahead"), ctx, 0.0) if v.length() > 1.0 else Vector2.ZERO
-		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 450.0), "duration": 0.25}], Effects.sub(ctx, {"pos": np + ahead}))
+		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 450.0),
+			"duration": Effects.num(e.get("sight_life"), ctx, 0.12)}], Effects.sub(ctx, {"pos": np + ahead}))
 	# Collisions along the step.
 	var t2 = st.get("target")
 	var minion_target: bool = homing and is_instance_valid(t2) and t2 is Minion
