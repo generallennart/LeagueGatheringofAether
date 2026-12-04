@@ -56,7 +56,7 @@
       "targeting": "self", "range": 500,
       "effects": [
         {"type": "kit_fx", "fx": "wfx", "k": "w_on", "at": "self", "r": 500},
-        {"type": "buff", "target": "self", "id": "wynn_calm_pose", "duration": 100000, "anim_set": "calm"},
+        {"type": "buff", "target": "self", "id": "wynn_calm_pose", "duration": 100000, "anim_set": "calm", "hidden": true},
         {"type": "channel", "id": "wynn_calm", "interval": 0.5, "first_tick": true, "tick_cost": [20, 25, 30, 35, 40],
          "bot_stop": "(near_enemies(500) == 0 and missing_hp < 0.05 * max_hp) or mana < 0.15 * max_mana",
          "on_end": [{"type": "remove", "target": "self", "id": "wynn_calm_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "w_off", "at": "self"}],
@@ -90,7 +90,7 @@
       "start_effects": [
         {"type": "sight", "at": "pos", "radius": "stat('vision')", "duration": 5},
         {"type": "kit_fx", "fx": "wfx", "k": "e_start", "at": "pos", "dur": 5},
-        {"type": "buff", "target": "self", "id": "wynn_omni_pose", "duration": 5.2, "anim_set": "omni"},
+        {"type": "buff", "target": "self", "id": "wynn_omni_pose", "duration": 5.2, "anim_set": "omni", "hidden": true},
         {"type": "no_summoners", "target": "self", "id": "wynn_e_cast", "duration": 5}
       ],
       "effects": [
@@ -110,7 +110,7 @@
       "effects": [
         {"type": "stun", "suppress": true, "id": "wynn_pacify", "duration": 2.6},
         {"type": "kit_fx", "fx": "wfx", "k": "r_start", "at": "target", "dur": 2.5},
-        {"type": "buff", "target": "self", "id": "wynn_pacify_pose", "duration": 3, "anim_set": "pacify"},
+        {"type": "buff", "target": "self", "id": "wynn_pacify_pose", "duration": 3, "anim_set": "pacify", "hidden": true},
         {"type": "channel", "id": "wynn_pacify_channel", "duration": 2.5, "interval": 0.25, "first_tick": false,
          "hold": "wynn_pacify", "drag": {"speed": 150},
          "effects": [
