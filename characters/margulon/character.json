@@ -268,7 +268,7 @@
    "onhit": 0.25,
    "time": 0.5,
    "speed": 2600,
-   "width": 7,
+   "width": 10,
    "color": "#ffd36a"
   },
   "stat_conversions": [
@@ -407,7 +407,7 @@
  "passive": {
   "name": "Prodigy of the Wizard World",
   "short_description": "Margulon's attacks are bursts of four bullets that scale with AD and AP, and he gains HP, armor and MR from AP.",
-  "description": "Margulon's basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 30% AD physical damage plus 5% AP magic damage and applies on-hit effects at 25% strength, so his attacks grow with both AD and AP. Bullets hit the first enemy in their way. More attack speed fires the burst faster.\nFor every 100 AP, Margulon gains 97.5 max HP, 4.5 armor and 4.5 MR.",
+  "description": "Margulon's basic attacks are bursts of four bullets that cannot be cancelled. Each bullet deals 30% AD physical damage plus 5% AP magic damage and applies on-hit effects at 25% strength, so his attacks grow with both AD and AP. Bullets hit the first enemy in their way, so minions and champions can block them. More attack speed fires the burst faster.\nFor every 100 AP, Margulon gains 97.5 max HP, 4.5 armor and 4.5 MR.",
   "icon": "icons/passive.png"
  },
  "abilities": {
@@ -611,7 +611,7 @@
   "r": {
    "name": "Summon Familiar",
    "short_description": "Margulon calls a helicopter over a huge area. It fires {[90, 135, 180][rank - 1]} shots that always hit, each dealing {round([12, 18, 24][rank - 1] + 0.048 * ap + 0.012 * bonus_ad)} magic damage.",
-   "description": "Margulon calls a helicopter over a huge area for up to 9.5 / 14 / 18.5s and gets vision of the whole area. It fires 90 / 135 / 180 shots that always hit, each dealing 12 / 18 / 24 (+4.8% AP) (+1.2% bonus AD) magic damage to the nearest enemy. It prefers champions and fires faster with AP (10 shots/s, +0.8 per 100 AP, up to 14). The shots count as damage over time.\nPassive: Margulon has 5 / 10 / 20% tenacity.",
+   "description": "Margulon calls a helicopter over a huge area for up to 9.5 / 14 / 18.5s and gets vision of the whole area. It fires 90 / 135 / 180 shots that always hit, each dealing 12 / 18 / 24 (+4.8% AP) (+1.2% bonus AD) magic damage to the nearest enemy. It prefers champions and fires faster with AP (10 shots/s, +0.8 per 100 AP, up to 14). The shots count as damage over time. While Margulon is stunned, knocked up, asleep or suppressed, the helicopter holds fire (its time keeps running).\nPassive: Margulon has 5 / 10 / 20% tenacity.",
    "cost": 100,
    "cooldown": [
     130,
