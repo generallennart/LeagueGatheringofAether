@@ -84,6 +84,21 @@ static func install(ch: Champion) -> void:
 		ch.hooks["perform_attack"] = func(c: Champion, t: Unit, _el: float) -> bool: return _attack(c, t, false)
 		ch.hooks["attack_override"] = func(c: Champion, _t) -> Dictionary: return {"recovery_min": burst_time(c)}
 		any = true
+	# Rank stats themselves come from the generic rules.rank_stats / rank_stats_mult (ShadowKit). With
+	# rules.rank_stats_keep_conversions: true, the stat_conversions (and burst_attack.ap) of a stat that a
+	# rank_stats_mult boosts are divided by that same factor, so the passive's own scaling stays exactly as it was
+	# (Margulon's Q AP bonus doesn't feed his AP -> HP/armor/MR passive or his bullets).
+	if bool(r.get("rank_stats_keep_conversions", false)):
+		var prev_is = ch.hooks.get("item_stats")
+		var base_cv: Array = []
+		for cv in ch.stat_conversions:
+			base_cv.append(float(cv.ratio))
+		ch.set_meta("mg_cv", base_cv)
+		ch.hooks["item_stats"] = func(c: Champion, st: Dictionary, mult: Dictionary, res: Dictionary) -> void:
+			if prev_is is Callable:
+				prev_is.call(c, st, mult, res)
+			_keep_conversions(c)
+		any = true
 	# The ability states (W lock, E aim/flight) need the tick, move, cast_slot and command hooks whenever the
 	# character uses those effect types; they're cheap no-ops otherwise.
 	if any or _uses(ch, ["lock_on", "rocket"]):
@@ -207,14 +222,14 @@ static func _attack(ch: Champion, t: Unit, launched := true) -> bool:
 
 
 ## A burst of bullets at `t` (also used by the W lock). Returns the burst's length in seconds.
-static func fire_burst(ch: Champion, t: Unit, launched := false) -> float:
+static func fire_burst(ch: Champion, t: Unit, launched := false, from_w := false) -> float:
 	var cfg := _cfg(ch)
 	var w: World = ch.world
 	var shots := maxi(int(_n(cfg, "shots", 4.0)), 1)
 	var d := burst_time(ch)
 	var serial := int(ch.get_meta(BURST_META, 0)) + 1
 	ch.set_meta(BURST_META, serial)
-	var info := {"serial": serial, "landed": false, "target": t, "last": t.global_position, "shots": shots}
+	var info := {"serial": serial, "landed": false, "target": t, "last": t.global_position, "shots": shots, "w": from_w}
 	if not launched:   # W's bursts aren't engine attacks: fire the launch triggers here
 		ch.trigger("attack_launch", t, null, {"crit_hit": false})
 		if ch.rune_state != null:
@@ -243,13 +258,22 @@ static func _bullet(ch: Champion, info: Dictionary, i: int) -> void:
 		aim = t.global_position
 		info.last = aim
 		guide = t
-	var from := muzzle(ch, aim)
+	ch.face(aim)
+	# The bullet flies on the ground (collision, homing) from just in front of him straight to the target; the
+	# tracer is drawn lifted: from the barrel tip on the current frame to the target's chest, on one straight line
+	# (look_state v0 -> v1 over len), so it never seems to bend out of the gun.
+	var mz := muzzle(ch, aim)
+	var gdir := ch.global_position.direction_to(aim)
+	if gdir == Vector2.ZERO:
+		gdir = Vector2(ch.facing, 0)
+	var from := ch.global_position + gdir * minf(ch.radius * 0.6, ch.global_position.distance_to(aim) * 0.5)
 	var dir := from.direction_to(aim)
 	if dir == Vector2.ZERO:
-		dir = Vector2(ch.facing, 0)
-	ch.face(aim)
+		dir = gdir
+	var chest := Vector2(0, -(t.radius * 0.55 if t is Unit and is_instance_valid(t) and not (t.is_structure) else 60.0))
 	var col: Color = Color(str(cfg.get("color", "#ffd36a")))
-	var p: Projectile = w.spawn("projectile", {"pos": from, "dir": dir, "team": ch.team, "radius": 3.5, "color": col, "look": "mg_bullet"})
+	var p: Projectile = w.spawn("projectile", {"pos": from, "dir": dir, "team": ch.team, "radius": 3.5, "color": col, "look": "mg_bullet",
+		"look_state": {"v0": mz - from, "v1": chest, "len": maxf(from.distance_to(aim), 1.0)}})
 	p.mode = "ability"
 	p.speed = _n(cfg, "speed", 2600.0)
 	p.max_dist = from.distance_to(aim) + 350.0
@@ -260,7 +284,7 @@ static func _bullet(ch: Champion, info: Dictionary, i: int) -> void:
 	var structs: bool = guide != null and (guide.is_structure or guide.is_ward)
 	p.hits_structures = structs
 	p.swept_hit = func(u: Unit) -> bool: return _bullet_hit(ch, info, u, i)
-	_fx(w, {"k": "shot", "c": ch.net_id, "from": from, "to": aim, "i": i, "n": int(info.shots)})
+	_fx(w, {"k": "shot", "c": ch.net_id, "from": mz, "to": aim + chest, "i": i, "n": int(info.shots)})
 
 
 static func _bullet_hit(ch: Champion, info: Dictionary, u: Unit, i: int) -> bool:
@@ -287,11 +311,19 @@ static func _bullet_hit(ch: Champion, info: Dictionary, u: Unit, i: int) -> bool
 		hit.crit = crit
 		var phys: float = _n(cfg, "ad", 0.33) * ad * (float(ch.stats.crit_damage) if crit else 1.0)
 		u.take_damage(phys, ch, "physical", hit)
-		var mag := _n(cfg, "ap", 0.05) * ap
+		# rank_stats_keep_conversions: the AP ratio is divided back by any rank AP multiplier (passive unchanged).
+		var mag := _n(cfg, "ap", 0.05) * ap * float(ch.get_meta("mg_ap_keep", 1.0))
+		var mhit := {"col": Color(0.7, 0.45, 1.0), "proc": true, "dir": hit.dir}
+		# W's bullets (fired by the lock at its target): `w_ap` x AP more, and the magic part also counts as an
+		# ability hit and damage over time ("w", dot) for items and runes; the physical part stays the on-hit attack.
+		if bool(info.get("w", false)):
+			var wl := _w(ch)
+			mag += Effects.num(wl.e.get("bullet_ap"), wl.ctx, 0.0) * ap if wl.get("e") is Dictionary else 0.0
+			mhit.merge({"ability": str(wl.get("slot", "w")), "spell": true, "dot": true})
 		if mag > 0.0 and not u.dead and not u.is_ward:
 			# Part of the same bullet: tagged "proc" so runes count each bullet once (four bullets = four on-hits,
 			# e.g. Press the Attack stacks from one burst), not twice.
-			u.take_damage(mag, ch, "magic", {"col": Color(0.7, 0.45, 1.0), "proc": true, "dir": hit.dir})
+			u.take_damage(mag, ch, "magic", mhit)
 	# On-hit effects at `onhit` strength (damage, heals and shields scaled; "every N" counters count each bullet,
 	# so four bullets at 25% equal one full set over time).
 	var scale := _n(cfg, "onhit", 0.25)
@@ -321,12 +353,39 @@ static func muzzle(ch: Unit, aim: Vector2) -> Vector2:
 	return ch.global_position + dir * ch.radius * 0.95 + right * ch.radius * 0.35 + Vector2(0, -ch.radius * 0.35)
 
 
+## The multiplier the rules' rank_stats_mult puts on `stat` at the current ranks.
+static func rank_mult(ch: Champion, stat: String) -> float:
+	var rm = ch.def.rules.get("rank_stats_mult")
+	var m := 1.0
+	if rm is Dictionary:
+		for slot in rm:
+			var per = rm[slot]
+			var rank := int(ch.ranks.get(str(slot), 0))
+			if rank > 0 and per is Dictionary and per.has(stat):
+				var v = per[stat]
+				m *= float(v[mini(rank, v.size()) - 1]) if v is Array else float(v)
+	return m
+
+
+static func _keep_conversions(ch: Champion) -> void:
+	var base: Array = ch.get_meta("mg_cv", [])
+	for i in mini(base.size(), ch.stat_conversions.size()):
+		var cv: Dictionary = ch.stat_conversions[i]
+		cv.ratio = float(base[i]) / rank_mult(ch, str(cv.from))
+	ch.set_meta("mg_ap_keep", 1.0 / rank_mult(ch, "ability_power"))
+
+
 # ------------------------------------------------------------- Q: grenade ---
 
 static func _grenade(e: Dictionary, ctx: Dictionary) -> void:
 	var c := Effects._caster(ctx)
 	var w: World = Game.world
 	if c == null or c.dead or w == null:
+		return
+	# Stunned (or knocked up, asleep, suppressed...) right as the throw comes out: no grenade.
+	if c is Champion and (_held(c) or c.has_status("airborne") or c.has_status("knockup")):
+		if Game.debug_log:
+			print("[kit] t=%.2f %s is held: no grenade" % [w.time, c.display_name])
 		return
 	var origin: Vector2 = c.global_position
 	var to: Vector2 = Vector2(ctx.get("pos", origin)) - origin
@@ -730,7 +789,7 @@ static func _tick_w(ch: Champion) -> void:
 	# Fire bursts on the attack timer, ignoring attack range. Can't shoot what it can't see or target.
 	if now >= float(st.next_shot) and can_fire(ch) and t.targetable() and t.visible_to(ch.team):
 		var period := 1.0 / maxf(float(ch.stats.attack_speed), 0.05)
-		var d := fire_burst(ch, t)
+		var d := fire_burst(ch, t, false, true)
 		st.next_shot = now + period
 		ch.play_action("attack", 0.0)
 		ch.anim_windup = 0.001   # W's bursts start at once: skip the clip's wind-up frames
@@ -1001,8 +1060,9 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 			v = v.limit_length(Effects.num(sc.get("max_speed"), ctx, 1300.0))
 	# The caster's camera follows the rocket for its whole flight (drift, steered or homing), re-sent often so a
 	# dropped or early message (before the rocket exists on the client) never leaves the camera behind.
+	# Only a steered rocket: an auto-aimed (homing) one flies itself and the camera stays on Margulon.
 	st.cam_t = float(st.get("cam_t", 0.0)) - delta
-	if float(st.cam_t) <= 0.0:
+	if not homing and float(st.cam_t) <= 0.0:
 		st.cam_t = 0.15
 		w.fx("camera", {"v": ch.net_id, "t": r.net_id, "dur": 0.5})
 	# Time limits: 20 s for both shots, a homing rocket also gives up after homing.max_time (4 s) and explodes in place.
@@ -1022,14 +1082,25 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 	st.vel = v
 	# Vision around the rocket.
 	# Vision around the rocket, a little ahead of it, refreshed often so it moves smoothly.
-	# Snappy: refreshed every 0.05 s with a short life (sight_life), so it sticks to the rocket instead of smearing
+	# Snappy: refreshed every 0.08 s with a short life (sight_life), so it sticks to the rocket instead of smearing
 	# a trail of old circles behind it.
 	st.sight_t = float(st.sight_t) - delta
 	if float(st.sight_t) <= 0.0:
-		st.sight_t = 0.05
-		var ahead := v.normalized() * Effects.num(e.get("sight_ahead"), ctx, 0.0) if v.length() > 1.0 else Vector2.ZERO
-		Effects.run([{"type": "sight", "at": "pos", "radius": Effects.num(e.get("sight"), ctx, 450.0),
-			"duration": Effects.num(e.get("sight_life"), ctx, 0.12)}], Effects.sub(ctx, {"pos": np + ahead}))
+		st.sight_t = 0.08
+		# One cone: a row of circles from the rocket forward, growing from sight_back at the rocket to `sight` at
+		# sight_ahead, so there's no seam between a circle on the rocket and one ahead of it.
+		var hd := v.normalized() if v.length() > 1.0 else Vector2(st.dir)
+		var far := Effects.num(e.get("sight_ahead"), ctx, 0.0)
+		var r1 := Effects.num(e.get("sight"), ctx, 450.0)
+		var r0 := Effects.num(e.get("sight_back"), ctx, r1 * 0.45)
+		var life := Effects.num(e.get("sight_life"), ctx, 0.16)
+		var n := 5
+		var seq: Array = []
+		for k in n:
+			var f := float(k) / float(n - 1)
+			seq.append({"type": "sight", "at": "pos", "radius": lerpf(r0, r1, f), "duration": life, "_p": np + hd * far * f})
+		for sv in seq:
+			Effects.run([sv], Effects.sub(ctx, {"pos": sv._p}))
 	# Collisions along the step.
 	var t2 = st.get("target")
 	var minion_target: bool = homing and is_instance_valid(t2) and t2 is Minion
@@ -1303,6 +1374,11 @@ static func cancel_aim(ch: Champion) -> void:
 
 
 static func _tick(ch: Champion, delta: float) -> void:
+	# rank_stats: re-read the stats when a rank changes
+	var rk := str(ch.ranks)
+	if rk != str(ch.get_meta("mg_rk", "")):
+		ch.set_meta("mg_rk", rk)
+		ch.stats_dirty = true
 	_tick_buffer(ch)
 	_tick_w(ch)
 	_tick_e(ch, delta)
