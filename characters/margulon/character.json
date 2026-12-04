@@ -527,7 +527,8 @@
      "end_lag": 1.0,
      "max_time": 20,
      "max_aim": 8,
-     "sight": 500,
+     "sight": 600,
+     "sight_life": 0.12,
      "on_explode": [
       {
        "type": "area",
@@ -564,7 +565,7 @@
       "drift": 0.35,
       "min_speed": 60
      },
-     "sight_ahead": 250
+     "sight_ahead": 450
     }
    ],
    "icon": "icons/e.png",
