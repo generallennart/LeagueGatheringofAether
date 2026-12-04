@@ -18,7 +18,8 @@ extends RefCounted
 ##       Optional: hit_width (the grenade's tiny contact radius, drawn around it; touching the middle `hit_body`
 ##       (0.25) of an enemy champion's radius pops it at once, `stun` seconds on that champion, fx q_hit),
 ##       fuse (on landing it hops forward and pops `fuse` s later, fx q_land), bounce_bonus [350, 200, 100, 50, 25]
-##       (extra distance per wall bounce; each bounce also kicks it back up to speed, so it lands later).
+##       (the distance it travels after each wall bounce, whatever was left of the throw; each bounce also kicks
+##       it back up to speed; past the list it stops at the wall).
 ##   lock_on {duration (0 = no limit), break_range, as_start, as_step, [as_max], slow_start, slow_step, [slow_max],
 ##            end_time, end_slow}: on a `unit` ability. Locks onto the target and fires bursts at it automatically,
 ##       ignoring attack range while it stays within break_range; ramps bonus attack speed and a slow on the caster.
@@ -486,10 +487,11 @@ static func _bounce_path(w: World, from: Vector2, dir: Vector2, dist: float, bon
 		d = _glance(w, at, d)
 		used += step
 		left -= maxf(step, 4.0)
-		# Each wall hit throws it a bit farther (less each time).
+		# Each wall hit sends it on a fixed distance (bounce_bonus: shorter each time, then it stops at the wall),
+		# the same however far it was aimed, so bank shots are easy to learn. Without a list it keeps what was left.
 		var k := out.size() - 1
-		if k < bonus.size():
-			left += maxf(float(bonus[k]), 0.0)
+		if not bonus.is_empty():
+			left = maxf(float(bonus[k]), 0.0) if k < bonus.size() else 0.0
 		p = at
 		out.append([p, used])
 	return out
