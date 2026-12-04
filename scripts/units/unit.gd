@@ -2618,7 +2618,8 @@ func _draw_extra() -> void:
 
 func _draw_statuses() -> void:
 	var t := life
-	if shield > 0.0:
+	# Only "quiet" shields (shield_guard 0, e.g. Wynn's W aura): the kit's VFX layer draws them instead of this circle.
+	if shield > 0.0 and shield_guard > 0.0:
 		draw_circle(Vector2.ZERO, radius + 8.0, Color(0.7, 0.85, 1.0, 0.13))
 		draw_arc(Vector2.ZERO, radius + 8.0, 0, TAU, 40, Color(0.85, 0.93, 1.0, 0.85), 2.5, true)
 		draw_arc(Vector2.ZERO, radius + 4.0, -2.4 + sin(t * 2.0) * 0.2, -1.6 + sin(t * 2.0) * 0.2, 10, Color(1, 1, 1, 0.8), 2.0)
