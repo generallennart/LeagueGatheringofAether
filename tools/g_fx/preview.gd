@@ -24,7 +24,7 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	only = str(args.get("only", "aa,q,qe,w,e,em,ee,r,re,stack,lvl")).split(",")
 	Game.cmdline = {"auto": "practice", "map": str(args.get("map", "arena")), "char": "g", "bots_red": "1",
-		"red_char": "maul"}
+		"red_char": str(args.get("red_char", "margulon"))}
 	add_child(load("res://scenes/main.tscn").instantiate())
 	await _sec(1.0)
 	w = Game.world
@@ -33,9 +33,13 @@ func _ready() -> void:
 	c.max_ranks()
 	for s in ["q", "w", "e", "r"]:
 		c.ranks[s] = 5 if s != "r" else 3
+	if not args.has("runes"):   # no rune page: rune procs are engine visuals, not G.'s
+		for ch in w.champions.values():
+			ch.rune_state = null
+			ch.rune_page = {"major": [], "minor": []}
 	base = w.map.size * 0.5 + Vector2(-350, 120)
-	if not args.has("stock"):
-		_strip_stock(c.def)   # preview the final state: the stock slash/particle strings the lead will blank
+	if args.has("strip"):   # old stand-in mode; character.json now ships the final state (all hit styles "none")
+		_strip_stock(c.def)
 	await _scene_setup()
 	for name in only:
 		match name:
