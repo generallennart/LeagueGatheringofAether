@@ -2496,21 +2496,6 @@ func _draw_disc(n: Node2D, at: Vector2, r: float, col: Color) -> void:
 	n.draw_arc(at, r, 0, TAU, 64, Color(col, 0.9), 2.5, true)
 
 
-func _draw_sector(n: Node2D, at: Vector2, dir: Vector2, outer: float, inner: float, angle: float, col: Color) -> void:
-	var half := deg_to_rad(angle) * 0.5
-	var points := PackedVector2Array()
-	for i in 33:
-		points.append(at + dir.rotated(-half + angle * PI / 180.0 * i / 32.0) * outer)
-	if inner > 0.0:
-		for i in range(32, -1, -1):
-			points.append(at + dir.rotated(-half + angle * PI / 180.0 * i / 32.0) * inner)
-	else:
-		points.append(at)
-	n.draw_colored_polygon(points, Color(col, 0.18))
-	points.append(points[0])
-	n.draw_polyline(points, Color(col, 0.9), 2.5, true)
-
-
 func _draw_cross(n: Node2D, at: Vector2, dir: Vector2, ind: Dictionary, ctx: Dictionary, col: Color) -> void:
 	var length := Effects.num(ind.get("length"), ctx, 300.0)
 	var half := Effects.num(ind.get("width"), ctx, 120.0) * 0.5
