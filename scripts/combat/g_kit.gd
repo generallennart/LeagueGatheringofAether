@@ -28,7 +28,8 @@ extends RefCounted
 ##       sends World.fx(fx, {k, c: caster id, t: target id, p: position, emp, slot, ...}) for a kit's VFX layer.
 ##       Extra numeric keys ("r", "dur", "n", "range") are evaluated as expressions; "emp" is true when the
 ##       ability's slot is empowered.
-## "fx_events": {"fx": "gfx", "hits": true}   (rules) kill/empower/knockup/reset feedback and every landed hit
+## "fx_events": {"fx": "gfx", "hits": true, "hitstop": {"aa": [0.045, 3.0]}}   (rules) kill/empower/knockup/reset
+##       feedback and every landed hit; "hitstop" optionally overrides the [seconds, camera punch] per hit source
 ##       are sent as fx events of that kind instead of floating text (G.'s VFX layer: scripts/vfx/g_fx.gd).
 ## FX payloads: CHARS/g/work/lead/FX_EVENTS.md.
 
@@ -396,6 +397,14 @@ static func on_dealt(ch: Champion, victim: Unit, dealt: float, _dtype: String, h
 		return
 	var stop := {"aa": 0.045, "q": 0.08, "w": 0.04, "e": 0.07, "r": 0.03}
 	var punch := {"aa": 3.0, "q": 6.0, "w": 2.5, "e": 5.0, "r": 1.5}
+	# "fx_events": {"hitstop": {"aa": [0.02, 1.0], "w": [0, 0]}} overrides [seconds, camera punch] per source.
+	var fe = rules(ch).get("fx_events")
+	if fe is Dictionary and fe.get("hitstop") is Dictionary:
+		for k in fe.hitstop:
+			var v = fe.hitstop[k]
+			if v is Array and v.size() >= 2:
+				stop[str(k)] = float(v[0])
+				punch[str(k)] = float(v[1])
 	var d: float = float(stop.get(src, 0.0))
 	if bool(hit.get("crit", false)):
 		d += 0.025
