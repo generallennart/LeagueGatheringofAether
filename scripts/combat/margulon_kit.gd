@@ -1247,6 +1247,21 @@ static func _gunship_step(st: Dictionary) -> void:
 			print("[kit] t=%.2f the gunship leaves (%d shots fired)" % [now, int(st.fired)])
 		return
 	var rate := maxf(Effects.num(e.get("rate"), ctx, 5.0), 0.1)
+	# Margulon stunned / knocked up / asleep / suppressed: nobody is on the radio, so the gunship holds fire
+	# (the clock keeps running, so a long stun costs shots). "cc_ends": true makes hard CC send it home instead.
+	if caster is Champion and (_held(caster) or caster.has_status("airborne") or caster.has_status("knockup")):
+		if bool(e.get("cc_ends", false)):
+			st.until = now
+		else:
+			st.next = maxf(float(st.next), now + 1.0 / rate)
+			if not bool(st.get("held", false)):
+				st.held = true
+				_fx(w, {"k": "r_hold", "o": h.net_id, "p": pos})
+				if Game.debug_log:
+					print("[kit] t=%.2f %s is held: the gunship holds fire" % [now, caster.display_name])
+		w.schedule(0.0, func() -> void: _gunship_step(st))
+		return
+	st.held = false
 	while now >= float(st.next) and int(st.shots) > 0:
 		st.next = float(st.next) + 1.0 / rate
 		var t := _gunship_target(w, pos, center, rad, team, Effects.num(e.get("champion_weight"), ctx, 0.5))

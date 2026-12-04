@@ -821,6 +821,10 @@ class MgLayer extends Node2D:
 					_launcher_smoke(u)
 			"r_call":
 				_r_call(d)
+			"r_hold":   # Margulon got stunned: the pilot loses him on the radio and holds fire (a few confused stars)
+				var ho := MargulonFx.ord(d.get("o"))
+				var hz := float(ho.z) if ho != null else 260.0
+				stars(p - Vector2(0, hz), 4, 120.0, 0.7, 10.0)
 			"r_shot":
 				_r_shot(d)
 			"r_end":
