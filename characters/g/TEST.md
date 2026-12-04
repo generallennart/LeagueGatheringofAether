@@ -1,5 +1,22 @@
 # G.: scripted tests with expected values
 
+## Final polish pass (4 December 2026)
+
+Values below were run on branch `g-polish` (G's main + this pass) in Godot 4.7.2 headless, level 11, no items,
+the default practice rune page, against Sir Bonk. All G. damage includes his x0.6.
+
+| # | command `--steps=` | expected |
+|---|---|---|
+| P1 | `far:200,cast_now:w,cast_now:q,wait:1.5,pos` | W hits **41.4**; Q pressed during the dash is kept and fires right after it: **85.5** at t=0.90; `pos` dist **88** (W stops in front of Sir Bonk instead of on top of him) |
+| P2 | `far:400,cast:e,wait:1,pos` | E **91.7** magic twice, the second 0.09 s after the first; B pulled to dist **187** |
+| P3 | `far:1100,cast:e,wait:2` | no hit: `root 0.40s` on G. |
+| P4 | `counter:g_stacks=200,cmdarg:rank_up=r,kit,far:450,cast_now:r,wait:0.95,pos,wait:1,cast_now:r,stats` | `[g] empowers r`; `mark:g_spin 4.80s`; first tick **238.3** at ~0.8 s; `pos` dist **290** (pulled 160 of 200 before the ticks start); ticks every 0.5 s |
+
+Full command: `godot --headless --path . -- --auto=practice --map=arena --itemtest= --char=g --level=11 --steps=...`
+What changed in this pass (gameplay only): W dashes toward the cursor (150 to 450 units) and stops at walls and in front
+of an enemy; a key pressed during his own dash is cast when it ends; the champion E hit lands its two hits 70 ms apart.
+Everything else is visuals and feel (sprites, effects, hit-stop, icons). The scripts below are older references.
+
 ## Current playtest adjustments (3 December 2026)
 
 Run `godot --headless --path . -- --auto=practice --map=arena --char=gizmo --selftest=playtest_fixes`
