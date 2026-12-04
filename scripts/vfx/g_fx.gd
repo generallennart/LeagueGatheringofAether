@@ -896,7 +896,8 @@ class GLayer extends Node2D:
 		for k in 10:
 			var a := randf() * TAU
 			dust(c + Vector2(cos(a), sin(a) * SQ) * st.r, Vector2(cos(a), sin(a)), 1, 70.0, 120.0, 0.8)
-		chips(c, 6, 360.0, 260.0)
+		var a0 := _r_angle(u, st)
+		chips(c + Vector2(cos(a0), sin(a0) * SQ) * float(st.r), 6, 360.0, 160.0)   # at the axe, never on him
 
 	## A damage tick (2/s): debris kicked along the ring at the axe. Parts: 3 dust + 3 chips.
 	func _r_tick(u: Unit, _d: Dictionary) -> void:
@@ -981,7 +982,7 @@ class GLayer extends Node2D:
 		var n := clampi(int(d.get("amount", 1)), 1, 5)
 		for k in n:
 			spawn({"p": from, "life": 0.55, "delay": k * 0.09, "kind": "mote", "fu2": u.net_id, "from": from + Vector2(randf_range(-10, 10), -40),
-				"lift": randf_range(120.0, 180.0), "side": randf_range(-80.0, 80.0), "s0": 14.0 if n < 3 else 16.0, "c0": GOLD, "layer": 2,
+				"lift": randf_range(120.0, 180.0), "side": randf_range(-80.0, 80.0), "s0": 18.0 if n < 3 else 21.0, "c0": GOLD, "layer": 2,
 				"on_end": func(q: Dictionary) -> void: _mote_arrive(q)})
 
 	func _mote_arrive(q: Dictionary) -> void:
@@ -1475,6 +1476,7 @@ class GCanvas extends Node2D:
 		# the tally stroke itself: a short bright bar
 		draw_line(hp + Vector2(-2.0, s * 1.1), hp + Vector2(2.0, -s * 1.1), Color(0.3, 0.2, 0.05, 0.6 * col.a), 6.0, true)
 		draw_line(hp + Vector2(-2.0, s * 1.1), hp + Vector2(2.0, -s * 1.1), Color(1, 0.97, 0.85, col.a), 3.5, true)
+		draw_texture_rect(GFx.tex("glow"), Rect2(hp - Vector2.ONE * s * 0.6, Vector2.ONE * s * 1.2), false, Color(1, 0.98, 0.9, col.a))   # cream core
 		draw_texture_rect(GFx.tex("flare"), Rect2(hp - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, col)
 
 	func _lasso(q: Dictionary, f: float) -> void:
