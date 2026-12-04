@@ -15,8 +15,10 @@ extends RefCounted
 ##       a grenade thrown toward the cast point (distance = cursor distance, at least min_range): fast at first,
 ##       slowing down, bouncing off walls, passing over every unit; explodes when it has travelled the whole
 ##       distance. `on_explode` runs at the blast (ctx.pos) - put the damage `area` there.
-##       Optional: hit_width (thin in-flight hitbox, enemy champions only: pops at once, `stun` seconds on that
-##       champion, fx q_hit), fuse (on landing it hops forward and pops `fuse` s later, fx q_land).
+##       Optional: hit_width (the grenade's tiny contact radius, drawn around it; touching the middle `hit_body`
+##       (0.25) of an enemy champion's radius pops it at once, `stun` seconds on that champion, fx q_hit),
+##       fuse (on landing it hops forward and pops `fuse` s later, fx q_land), bounce_bonus [350, 200, 100, 50, 25]
+##       (extra distance per wall bounce; each bounce also kicks it back up to speed, so it lands later).
 ##   lock_on {duration (0 = no limit), break_range, as_start, as_step, [as_max], slow_start, slow_step, [slow_max],
 ##            end_time, end_slow}: on a `unit` ability. Locks onto the target and fires bursts at it automatically,
 ##       ignoring attack range while it stays within break_range; ramps bonus attack speed and a slow on the caster.
@@ -102,6 +104,14 @@ static func install(ch: Champion) -> void:
 				return "_recover"
 			return str(prev_clip.call(c, k)) if prev_clip is Callable else ""
 		ch.hooks["cast_slot"] = func(c: Champion, slot: String, aim: Vector2, tid: int) -> int: return _cast_slot(c, slot, aim, tid)
+		# Firing / detonating the rocket that is already out (aiming or flying) costs nothing: the host and every
+		# client read the E mode (clients from mg_state).
+		var prev_cost = ch.hooks.get("ability_cost")
+		ch.hooks["ability_cost"] = func(c: Champion, ab: Dictionary, cost: float) -> float:
+			var m := e_mode(c) if c.world != null and c.world.is_server else str(_seen.get(c.net_id, "idle"))
+			if m != "idle" and str(ab.get("slot", "")) == str(_e(c).get("slot", "e")):
+				return 0.0
+			return float(prev_cost.call(c, ab, cost)) if prev_cost is Callable else cost
 		var prev_cmd = ch.hooks.get("command")
 		ch.hooks["command"] = func(c: Champion, cmd: String, args: Array) -> bool:
 			if _command(c, cmd, args):
@@ -301,6 +311,9 @@ static func _bullet_hit(ch: Champion, info: Dictionary, u: Unit, i: int) -> bool
 
 ## Where the bullets leave: the minigun muzzle (offset from the body toward the aim, a bit to his right).
 static func muzzle(ch: Unit, aim: Vector2) -> Vector2:
+	# With sprites: the minigun's barrel tip on the current frame (sockets.json from the animation).
+	if ch.sprite != null and ch.sprite_info != null:
+		return ch.global_position + MargulonFx.socket(ch, "muzzle")
 	var dir := ch.global_position.direction_to(aim)
 	if dir == Vector2.ZERO:
 		dir = Vector2(ch.facing, 0)
@@ -320,42 +333,81 @@ static func _grenade(e: Dictionary, ctx: Dictionary) -> void:
 	if to.length() <= 1.0:
 		to = Vector2(ctx.get("dir", Vector2(c.facing, 0))).normalized()
 	var q := q_path(w, origin, origin + to, Effects.num(e.get("min_range"), ctx, 200.0), float(ctx.get("range", 950.0)),
-		Effects.num(e.get("speed_time"), ctx, -1.0))
+		Effects.num(e.get("speed_time"), ctx, -1.0), bounce_bonus(e))
 	var path: Array = q.path
 	var dist: float = q.dist
 	var dur: float = q.dur
 	var dir: Vector2 = q.dir
 	var g: MargulonOrd = w.spawn("mg_ord", {"pos": q.pts[0], "kind": "grenade", "team": c.team, "owner": c.net_id, "ang": dir.angle()})
-	_fx(w, {"k": "q_throw", "c": c.net_id, "o": g.net_id, "pts": q.pts, "times": q.times, "dur": dur, "r": Effects.num(e.get("radius"), ctx, 300.0)})
+	_fx(w, {"k": "q_throw", "c": c.net_id, "o": g.net_id, "pts": q.pts, "times": q.times, "dur": dur, "r": Effects.num(e.get("radius"), ctx, 300.0),
+		"hw": Effects.num(e.get("hit_width"), ctx, 0.0)})
 	if Game.debug_log:
 		print("[kit] t=%.2f %s throws a grenade %.0f units (%d bounce(s)), %.2fs" % [w.time, c.display_name, dist, path.size() - 2, dur])
 	var st := {"g": g, "path": path, "len": dist, "t0": float(w.time), "dur": dur, "e": e, "ctx": Effects.sub(ctx), "sight_t": 0.0,
-		"bounce": 1}
+		"bounce": 1, "legs": q.legs}
 	_grenade_step(st)
+
+
+## Extra distance a wall bounce adds, per bounce: the effect's "bounce_bonus" (default 350, 200, 100, 50, 25, then none).
+static func bounce_bonus(e: Dictionary) -> Array:
+	var b = e.get("bounce_bonus")
+	return b if b is Array else [350.0, 200.0, 100.0, 50.0, 25.0]
 
 
 ## Q's throw from `origin` toward `aim`, the same for gameplay and the aim preview (MargulonFx calls it too):
 ## {"pts": PackedVector2Array (start, each wall bounce, end), "times": PackedFloat32Array (seconds from the throw
-##  at each point), "dur", "dist", "dir", "path" (internal [[point, distance]...])}.
-## speed_time < 0: the default flight time, 0.45 s + 1 s per 1600 units.
-static func q_path(w: World, origin: Vector2, aim: Vector2, min_range := 200.0, max_range := 950.0, speed_time := -1.0) -> Dictionary:
+##  at each point), "dur", "dist" (total path length, bounce bonuses included), "dir", "path" (internal
+##  [[point, distance]...]), "legs" (one per stretch between bounces: [start time, start distance, length of the
+##  virtual throw it eases out over, its duration])}.
+## Each wall bounce adds bonus distance (diminishing) and kicks the grenade back up to speed: from every bounce
+## it eases out again as if freshly thrown over the distance still left, so it lands (and pops) later.
+## speed_time < 0: the default flight time, 0.45 s + 1 s per 1600 units (0.25 s + 1 s per 1600 after a bounce).
+static func q_path(w: World, origin: Vector2, aim: Vector2, min_range := 200.0, max_range := 950.0, speed_time := -1.0,
+		bonus: Array = []) -> Dictionary:
 	var to := aim - origin
 	var dir := to.normalized() if to.length() > 1.0 else Vector2.RIGHT
 	var dist := clampf(to.length(), min_range, max_range)
-	var path := _bounce_path(w, origin + dir * 30.0, dir, dist)
-	var dur := speed_time if speed_time >= 0.0 else 0.45 + dist / 1600.0
+	var path := _bounce_path(w, origin + dir * 30.0, dir, dist, bonus)
+	var total: float = float(path[-1][1])
 	var pts := PackedVector2Array()
 	var times := PackedFloat32Array()
-	for p in path:
-		pts.append(p[0])
-		# Inverse of the ease-out in _grenade_step: s = dist * (1 - (1 - f)^2).
-		times.append(dur * (1.0 - sqrt(maxf(1.0 - float(p[1]) / dist, 0.0))))
-	times[times.size() - 1] = dur
-	return {"pts": pts, "times": times, "dur": dur, "dist": dist, "dir": dir, "path": path}
+	var legs: Array = []
+	var t := 0.0
+	for i in path.size():
+		pts.append(path[i][0])
+		times.append(t)
+		if i == path.size() - 1:
+			break
+		var s0: float = float(path[i][1])
+		var seg: float = float(path[i + 1][1]) - s0
+		# The first leg is the plain throw (ease-out over the aimed distance); after a bounce it eases out again
+		# over everything still left, bonus included.
+		var rem: float = maxf(dist if i == 0 else total - s0, seg)
+		var d: float
+		if i == 0:
+			d = speed_time if speed_time >= 0.0 else 0.45 + rem / 1600.0
+		else:
+			d = 0.25 + rem / 1600.0
+		# Inverse of the ease-out s = rem * (1 - (1 - f)^2): the time this leg takes to cover `seg`.
+		var lt := d * (1.0 - sqrt(maxf(1.0 - seg / maxf(rem, 0.001), 0.0)))
+		legs.append([t, s0, rem, d])
+		t += lt
+	times[times.size() - 1] = t
+	return {"pts": pts, "times": times, "dur": t, "dist": total, "dir": dir, "path": path, "legs": legs}
+
+
+## Distance along the path `el` seconds after the throw (the legs from q_path).
+static func q_progress(legs: Array, el: float, total: float) -> float:
+	for i in range(legs.size() - 1, -1, -1):
+		var lg: Array = legs[i]
+		if el >= float(lg[0]):
+			var f := clampf((el - float(lg[0])) / maxf(float(lg[3]), 0.001), 0.0, 1.0)
+			return minf(float(lg[1]) + float(lg[2]) * (1.0 - (1.0 - f) * (1.0 - f)), total)
+	return 0.0
 
 
 ## The grenade's path: [[point, distance along the path]...], reflected off walls until `dist` is used up.
-static func _bounce_path(w: World, from: Vector2, dir: Vector2, dist: float) -> Array:
+static func _bounce_path(w: World, from: Vector2, dir: Vector2, dist: float, bonus: Array = []) -> Array:
 	var out: Array = [[from, 0.0]]
 	var p := from
 	var d := dir
@@ -375,6 +427,10 @@ static func _bounce_path(w: World, from: Vector2, dir: Vector2, dist: float) -> 
 		d = _glance(w, at, d)
 		used += step
 		left -= maxf(step, 4.0)
+		# Each wall hit throws it a bit farther (less each time).
+		var k := out.size() - 1
+		if k < bonus.size():
+			left += maxf(float(bonus[k]), 0.0)
 		p = at
 		out.append([p, used])
 	return out
@@ -426,8 +482,10 @@ static func _grenade_step(st: Dictionary) -> void:
 		return
 	var e: Dictionary = st.e
 	var ctx: Dictionary = st.ctx
-	var f := clampf((float(w.time) - float(st.t0)) / maxf(float(st.dur), 0.05), 0.0, 1.0)
-	var s := float(st.len) * (1.0 - (1.0 - f) * (1.0 - f))   # fast at first, slowing down
+	var el := float(w.time) - float(st.t0)
+	var f := clampf(el / maxf(float(st.dur), 0.05), 0.0, 1.0)
+	var legs: Array = st.legs
+	var s := q_progress(legs, el, float(st.len)) if f < 1.0 else float(st.len)   # eases out, kicked back up at each bounce
 	var path: Array = st.path
 	var p := _path_point(path, s)
 	var prev := g.global_position
@@ -435,7 +493,15 @@ static func _grenade_step(st: Dictionary) -> void:
 	if p.distance_to(prev) > 0.5:
 		g.ang = (p - prev).angle()
 	g.u = f
-	g.z = 70.0 * sin(PI * minf(f * 1.15, 1.0))
+	# Height: one lob per leg, each lower than the last (the first one big).
+	var leg := 0
+	for i in legs.size():
+		if el >= float(legs[i][0]):
+			leg = i
+	var l0: float = float(legs[leg][0]) if legs.size() > 0 else 0.0
+	var l1: float = float(legs[leg + 1][0]) if leg + 1 < legs.size() else float(st.dur)
+	var lf := clampf((el - l0) / maxf(l1 - l0, 0.01), 0.0, 1.0)
+	g.z = 70.0 * pow(0.45, leg) * sin(PI * minf(lf * (1.15 if leg + 1 >= legs.size() else 1.0), 1.0))
 	var b := int(st.bounce)
 	if b < path.size() - 1 and s >= float(path[b][1]) and b < path.size() - 1 and b > 0:
 		_fx(w, {"k": "q_bounce", "p": Vector2(path[b][0]), "o": g.net_id})
@@ -450,7 +516,7 @@ static func _grenade_step(st: Dictionary) -> void:
 	# Impact: a thin hitbox in flight that only enemy champions trigger. The grenade pops at once and stuns.
 	var hw := Effects.num(e.get("hit_width"), ctx, 0.0)
 	if hw > 0.0 and f < 1.0 and f > 0.0:
-		var hit := _grenade_impact(w, g, prev, p, hw)
+		var hit := _grenade_impact(w, g, prev, p, hw, Effects.num(e.get("hit_body"), ctx, 0.25))
 		if hit != null:
 			_fx(w, {"k": "q_hit", "p": p, "u": hit.net_id, "o": g.net_id})
 			if Game.debug_log:
@@ -483,7 +549,7 @@ static func _grenade_step(st: Dictionary) -> void:
 	w.schedule(0.0, func() -> void: _grenade_step(st))
 
 
-static func _grenade_impact(w: World, g: MargulonOrd, a: Vector2, b: Vector2, hw: float) -> Unit:
+static func _grenade_impact(w: World, g: MargulonOrd, a: Vector2, b: Vector2, hw: float, body := 0.25) -> Unit:
 	var best: Unit = null
 	var bd := INF
 	for u in w.units:
@@ -491,7 +557,9 @@ static func _grenade_impact(w: World, g: MargulonOrd, a: Vector2, b: Vector2, hw
 			continue
 		var q: Vector2 = Geometry2D.get_closest_point_to_segment(u.global_position, a, b)
 		var d: float = q.distance_to(u.global_position)
-		if d <= hw + u.radius and d < bd:
+		# Tiny contact: the grenade's own little hitbox (hit_width, the circle drawn around it) against the
+		# middle of the champion's body (hit_body of its radius), not the whole gameplay radius.
+		if d <= hw + u.radius * body and d < bd:
 			bd = d
 			best = u
 	return best
@@ -777,7 +845,7 @@ static func _tick_e(ch: Champion, delta: float) -> void:
 		var bd := INF
 		var reach := Effects.num(e.get("lock_range_max"), ctx, 1300.0)
 		for u in w.units:
-			if u.dead or u.team == ch.team or u.is_structure or u.is_ward or not u.targetable() or not u.visible_to(ch.team):
+			if u.dead or u.team == ch.team or u.is_structure or u.is_ward or u is Minion or not u.targetable() or not u.visible_to(ch.team):
 				continue
 			if ch.global_position.distance_to(u.global_position) > reach:
 				continue
@@ -931,11 +999,12 @@ static func _fly(ch: Champion, st: Dictionary, delta: float) -> void:
 				v += to.normalized() * Effects.num(sc.get("accel"), ctx, 1700.0) * delta
 			v *= maxf(1.0 - Effects.num(sc.get("drag"), ctx, 0.9) * delta, 0.0)
 			v = v.limit_length(Effects.num(sc.get("max_speed"), ctx, 1300.0))
-		# The camera follows the steered rocket (re-sent while it flies).
-		st.cam_t = float(st.cam_t) - delta
-		if float(st.cam_t) <= 0.0:
-			st.cam_t = 0.4
-			w.fx("camera", {"v": ch.net_id, "t": r.net_id, "dur": 0.6})
+	# The caster's camera follows the rocket for its whole flight (drift, steered or homing), re-sent often so a
+	# dropped or early message (before the rocket exists on the client) never leaves the camera behind.
+	st.cam_t = float(st.get("cam_t", 0.0)) - delta
+	if float(st.cam_t) <= 0.0:
+		st.cam_t = 0.15
+		w.fx("camera", {"v": ch.net_id, "t": r.net_id, "dur": 0.5})
 	# Time limits: 20 s for both shots, a homing rocket also gives up after homing.max_time (4 s) and explodes in place.
 	var flown := float(w.time) - float(st.fly_start)
 	var limit := Effects.num(e.get("max_time"), ctx, 20.0)
