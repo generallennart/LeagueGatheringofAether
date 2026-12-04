@@ -193,6 +193,22 @@ static func anim_mat(h: int, v: int, additive := false) -> CanvasItemMaterial:
 ## frame, from characters/margulon/fx/sockets.json as the anim thread packs it:
 ##   {clip: {dir_row: [{socket: [x, y], ...} per frame]}}   (pixels at sprite scale 1, relative to the feet, +y down)
 ## Falls back to an estimate from the facing angle when the file or the entry is missing.
+## The anim thread's per-clip events (sockets.json "<clip>": {"events": {"sweep": [4, 9], ...}}) for the clip the
+## unit's sprite is playing now, with its current frame. {} when there are no sprites / no events.
+static func clip_now(u: Unit) -> Dictionary:
+	if u == null:
+		return {}
+	socket(u, "")   # loads sockets.json
+	var spr: AnimatedSprite2D = u.sprite
+	if spr == null or _sockets.is_empty():
+		return {}
+	var clip := str(spr.animation).get_slice("/", 0)
+	var by_clip = _sockets.get(clip)
+	if not (by_clip is Dictionary) or not (by_clip.get("events") is Dictionary):
+		return {}
+	return {"clip": clip, "frame": spr.frame, "events": by_clip.events}
+
+
 static func socket(u: Unit, name: String) -> Vector2:
 	if u == null:
 		return Vector2.ZERO
@@ -540,6 +556,8 @@ class MgLayer extends Node2D:
 	var _cigar_t := {}           # unit id -> time of the next cigar puff
 	var _w_t := {}               # caster id -> W bookkeeping
 	var _steam := {}             # caster id -> steam time left (W recast end animation)
+	var _ev_last := {}           # champion id -> "clip:frame" last handled for clip events
+	var _steam_last := {}        # caster id -> "clip:frame" last seen (sweep-frame puffs fire once per entry)
 	var _steam_puffs := {}       # caster id -> big puffs already done in this window (0..2)
 	var _steam_dur := {}         # caster id -> its total (the punish window), for the fading barrel glow
 	var _t := 0.0
@@ -619,6 +637,41 @@ class MgLayer extends Node2D:
 		ground.queue_redraw()
 		body.queue_redraw()
 		glow.queue_redraw()
+
+	static func _on_frame(list, fr: int) -> bool:
+		if list is Array:
+			for x in list:
+				if int(x) == fr:
+					return true
+		return false
+
+	## Zippo flame at the cigar: a small flickering teardrop of fire, a hot glow, a spark or two. One per lit frame
+	## (lives a little longer than a frame so the flame reads as continuous).
+	func _zippo(c: Unit, hand: Vector2) -> void:
+		spawn({"p": hand + Vector2(randf_range(-2, 2), -10), "v": Vector2(0, -12), "life": 0.16, "tex": MargulonFx.tex("flare"),
+			"s0": 30.0, "s1": 18.0, "rot": randf_range(-0.2, 0.2), "c0": Color(1.0, 0.85, 0.4, 1.0), "c1": Color(ORANGE, 0.3), "layer": 2})
+		spawn({"p": hand + Vector2(0, -16), "life": 0.16, "tex": Vfx.glow(), "s0": 34.0, "s1": 30.0,
+			"c0": Color(1.0, 0.7, 0.3, 0.8), "c1": Color(ORANGE, 0.2), "layer": 2})
+		spawn({"p": hand + Vector2(0, -4), "life": 0.14, "tex": Vfx.glow(), "s0": 10.0, "s1": 8.0,
+			"c0": Color(0.55, 0.7, 1.0, 0.9), "c1": Color(0.4, 0.55, 1.0, 0.0), "layer": 2})   # the blue base of the flame
+		if randf() < 0.4:
+			spawn({"p": hand + Vector2(0, -14), "v": Vector2(randf_range(-30, 30), randf_range(-90, -50)), "drag": 2.0,
+				"acc": Vector2(0, 200), "life": 0.35, "tex": MargulonFx.tex("streak"), "s0": 7.0, "s1": 2.0, "stretch": 0.05,
+				"c0": Color(HOT, 1.0), "c1": Color(EMBER, 0.0), "layer": 2})
+
+	## A fat, slow exhale: a big rolling cloud forward and up from the mouth, one ring, and the ember flaring.
+	func _exhale(c: Unit, cp: Vector2) -> void:
+		var fd := Vector2.from_angle(c.face_angle)
+		for j in 4:   # two drags per recall loop: fat but not a fog bank
+			spawn({"p": cp + Vector2(randf_range(-6, 6), randf_range(-4, 4)),
+				"v": Vector2(fd.x * randf_range(40.0, 90.0) + randf_range(-25.0, 25.0), randf_range(-60.0, -25.0)),
+				"drag": 0.9, "acc": Vector2(0, -18), "life": 1.8, "tex": MargulonFx.tex("smoke"), "frames": 8, "cols": 4,
+				"rows": 2, "frame": randi() % 8, "s0": 22.0, "s1": 120.0, "c0": Color(0.88, 0.86, 0.84, 0.0),
+				"cm": Color(0.88, 0.86, 0.84, 0.6), "c1": Color(0.82, 0.82, 0.82, 0.0), "rot": randf() * TAU,
+				"av": randf_range(-0.6, 0.6), "layer": 1})
+		spawn({"p": cp + Vector2(fd.x * 20.0, -10.0), "v": Vector2(fd.x * 40.0, -40.0), "life": 1.4, "tex": MargulonFx.tex("ring"),
+			"s0": 14.0, "s1": 70.0, "squash": 0.6, "c0": Color(0.9, 0.88, 0.86, 0.55), "c1": Color(0.9, 0.88, 0.86, 0.0), "layer": 1})
+		spawn({"p": cp, "life": 0.5, "tex": Vfx.glow(), "s0": 40.0, "s1": 16.0, "c0": Color(HOT, 0.9), "c1": Color(ORANGE, 0.0), "layer": 2})
 
 	func _tink(p: Vector2) -> void:
 		# a casing hits the ground: a tiny bright glint
@@ -1065,6 +1118,27 @@ class MgLayer extends Node2D:
 					"c0": Color(0.86, 0.84, 0.82, 0.0), "cm": Color(0.86, 0.84, 0.82, 0.42), "c1": Color(0.8, 0.8, 0.8, 0.0),
 					"rot": randf() * TAU, "av": randf_range(-0.8, 0.8), "layer": 1})
 				_cigar_t[id] = _t + randf_range(0.22, 0.4)
+		# clip events from the anim (sockets.json "events"): recall lights a fresh cigar with a zippo, then exhales.
+		# "light": frames with the flame up, "exhale"/"puff": frames that blow a fat puff. Fired on entering a frame.
+		for c in world.champions.values():
+			if not is_instance_valid(c) or c.dead or not c.visible or str(c.char_id) != MargulonFx.CHAR:
+				continue
+			var cn := MargulonFx.clip_now(c)
+			if not cn.has("events"):
+				continue
+			var key := "%s:%d" % [cn.clip, int(cn.frame)]
+			if _ev_last.get(c.net_id, "") == key:
+				continue
+			_ev_last[c.net_id] = key
+			var fr: int = int(cn.frame)
+			var cp: Vector2 = c.global_position + MargulonFx.socket(c, "cigar")
+			if _on_frame(cn.events.get("light"), fr):
+				_zippo(c, c.global_position + MargulonFx.socket(c, "hand_L"))   # the zippo is in the left hand
+			if _on_frame(cn.events.get("inhale"), fr):   # a drag: the ember flares
+				spawn({"p": cp, "life": 0.45, "tex": Vfx.glow(), "s0": 20.0, "s1": 46.0, "c0": Color(HOT, 1.0),
+					"c1": Color(ORANGE, 0.0), "layer": 2})
+			if _on_frame(cn.events.get("exhale"), fr) or (str(cn.clip).begins_with("recall") and _on_frame(cn.events.get("puff"), fr)):
+				_exhale(c, cp)
 		# W: heat and casing fountain while locked
 		for id in states.keys():
 			var st: Dictionary = states[id]
@@ -1094,15 +1168,35 @@ class MgLayer extends Node2D:
 				_steam.erase(id)
 				_steam_dur.erase(id)
 				_steam_puffs.erase(id)
+				_steam_last.erase(id)
 				continue
 			_steam[id] = left
 			var u := MargulonFx.unit(id)
 			var k: float = left / maxf(float(_steam_dur.get(id, 1.0)), 0.01)   # 1 -> 0 over the punish window
 			# two big puffs, at the start and halfway (in time with the two cooling-fan sweeps of the clip)
 			var puffs: int = int(_steam_puffs.get(id, 0))
-			if u != null and ((puffs == 0) or (puffs == 1 and k <= 0.5)):
+			var cn := MargulonFx.clip_now(u)
+			var do_puff := false
+			var pm := Vector2.ZERO
+			if cn.has("events") and str(cn.clip).ends_with("@wend"):
+				# real sprites: puff from the fanning hand on the clip's sweep frames (each time the frame is entered)
+				var sw = cn.events.get("sweep", [])
+				var fr: int = int(cn.frame)
+				var key := "%s:%d" % [cn.clip, fr]
+				var on_sweep := false
+				if sw is Array:
+					for sf in sw:
+						on_sweep = on_sweep or int(sf) == fr
+				if on_sweep and _steam_last.get(id, "") != key:
+					do_puff = true
+				_steam_last[id] = key
+				if u != null:
+					pm = u.global_position + MargulonFx.socket(u, "hand_L")
+			elif u != null and ((puffs == 0) or (puffs == 1 and k <= 0.5)):
+				do_puff = true   # placeholder body: start and halfway
+				pm = u.global_position + MargulonFx.socket(u, "muzzle")
+			if do_puff:
 				_steam_puffs[id] = puffs + 1
-				var pm := u.global_position + MargulonFx.socket(u, "muzzle")
 				for j in 7:
 					spawn({"p": pm + Vector2(randf_range(-14.0, 14.0), randf_range(-6.0, 6.0)),
 						"v": Vector2(randf_range(-70.0, 70.0), randf_range(-170.0, -90.0)), "drag": 1.4, "acc": Vector2(0, -25),
