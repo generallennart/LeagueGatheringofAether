@@ -91,7 +91,12 @@ static func register_looks() -> void:
 	Kits.add_indicator("mg_q", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
 		var ind: Dictionary = ab.get("indicator", {})
 		var mx := Effects.num(ab.get("range", 950.0), ctx, 950.0)
-		var q: Dictionary = MargulonKit.q_path(c.world, c.global_position, m, float(ind.get("min_range", 200.0)), mx)
+		var ge: Dictionary = {}
+		for fe in ab.get("effects", []):
+			if fe is Dictionary and str(fe.get("type", "")) == "bouncing_grenade":
+				ge = fe
+		var q: Dictionary = MargulonKit.q_path(c.world, c.global_position, m, float(ind.get("min_range", 200.0)), mx, -1.0,
+			MargulonKit.bounce_bonus(ge))
 		draw_preview(n, "q", c.global_position, m, col, {"path": q.pts, "r": Effects.num(ind.get("radius", 300.0), ctx, 300.0),
 			"min": float(ind.get("min_range", 200.0))}))
 	Kits.add_indicator("mg_w", func(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, m: Vector2, col: Color) -> void:
@@ -706,8 +711,13 @@ class MgLayer extends Node2D:
 			"q_throw":
 				var pts: PackedVector2Array = PackedVector2Array(d.get("pts", PackedVector2Array([p])))
 				var dur := float(d.get("dur", 1.0))
+				# The blast marker only shows once the grenade has landed (q_land); in flight the grenade carries its
+				# own small hitbox circle (OrdLook.draw_grenade, radius hw).
 				spawn({"p": pts[pts.size() - 1], "kind": "q_mark", "r": float(d.get("r", 300.0)), "life": dur + 0.25,
-					"dur": dur, "c0": ORANGE, "o": int(d.get("o", -1)), "layer": 0})
+					"dur": dur, "c0": ORANGE, "o": int(d.get("o", -1)), "layer": 0, "wait": true})
+				var go := MargulonFx.ord(d.get("o"))
+				if go != null:
+					go.fx_state["hw"] = float(d.get("hw", 0.0))
 			"q_bounce":
 				var o := MargulonFx.ord(d.get("o"))
 				_bounce(p - Vector2(0, OrdLook.grenade_z(o) if o != null else 0.0))
@@ -730,6 +740,7 @@ class MgLayer extends Node2D:
 				for q in parts:
 					if str(q.get("kind", "")) == "q_mark":
 						q.p = hop_to
+						q.wait = false
 						q.f0 = q.t
 						q.dur = fuse
 						q.life = q.t + fuse + 0.3
@@ -1323,7 +1334,8 @@ class MgCanvas extends Node2D:
 			_rsig(q, f)
 			return
 		if kind == "q_mark":
-			_q_mark(q)
+			if not bool(q.get("wait", false)):
+				_q_mark(q)
 			return
 		if kind == "pin":
 			var pp: Vector2 = q.p - Vector2(0, q.z)
@@ -1763,6 +1775,15 @@ class OrdLook extends RefCounted:
 		o.draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.45))
 		o.draw_circle(Vector2.ZERO, 15.0 * (1.0 - z / 500.0), Color(0, 0, 0, 0.38 * (1.0 - z / 400.0)))
 		o.draw_set_transform(Vector2.ZERO)
+		# its true contact hitbox while it flies: a small ring around the grenade itself, on the ground under it
+		# (where the hit is checked), with a thin tether up to the grenade
+		var hw := float(st.get("hw", 12.0))   # 12 = the shipped hit_width, if q_throw beat the grenade here
+		if hw > 0.0 and o.u < 0.999:
+			o.draw_circle(Vector2.ZERO, hw, Color(ORANGE, 0.18))
+			o.draw_arc(Vector2.ZERO, hw, 0, TAU, 24, Color(0, 0, 0, 0.45), 3.5, true)
+			o.draw_arc(Vector2.ZERO, hw, 0, TAU, 24, Color(ORANGE, 0.95), 1.8, true)
+			if z > hw:
+				o.draw_line(Vector2(0, -hw), Vector2(0, -z - 4.0), Color(ORANGE, 0.35), 1.2, true)
 		var gt := MargulonFx.tex("grenade")
 		var resting := o.u >= 0.999
 		var frame := int(float(st.get("spin", 0.0)) * 4.0) % 8 if not resting else 0
