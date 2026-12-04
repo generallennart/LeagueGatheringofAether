@@ -179,7 +179,8 @@ func setup(d: Dictionary) -> void:
 	if rr is Dictionary and rr.get("stat_conversions") is Array:
 		for cv in rr.stat_conversions:
 			if cv is Dictionary and cv.has("from") and cv.has("to"):
-				stat_conversions.append({"from": str(cv.from), "to": str(cv.to), "ratio": float(cv.get("ratio", 1.0))})
+				stat_conversions.append({"from": str(cv.from), "to": str(cv.to), "ratio": float(cv.get("ratio", 1.0)),
+					"final": bool(cv.get("final", false))})
 	if rr is Dictionary and rr.get("size_from_stats") is Dictionary:
 		for k in rr.size_from_stats:
 			size_from_stats[str(k)] = float(rr.size_from_stats[k])
@@ -592,6 +593,8 @@ func _execute(ab: Dictionary, ctx: Dictionary) -> void:
 		Effects.run(ab.effects, ctx)
 	trigger("cast", self, ctx.pos, {"cast_slot": ab.slot, "amount": float(ctx.get("cost_paid", 0.0)),
 		"exclude_unique": "spellblade_charge" if char_id == "zeri" and ab.slot == "q" else ""})
+	if hooks.has("cast_done"):
+		hooks.cast_done.call(self, str(ab.slot))
 	if ab.get("recast") is Dictionary and not dead and not bool(ab.get("manual_recast", false)) and not (sion != null and ab.slot == "r"):
 		_open_recast(ab, ctx)
 
@@ -2234,7 +2237,11 @@ func _act(delta: float) -> void:
 ## WASD steering: an attack command interrupts it for one attack, then you keep walking.
 func perform_attack(t: Unit, elapsed_windup: float) -> void:
 	world.brush_reveal(self, t)
-	if char_id == "zeri":
+	# A character kit can fire the attack itself ("perform_attack" hook returns true), e.g. Margulon's bursts of
+	# four bullets. Windup, recovery and attack speed stay the engine's.
+	if hooks.has("perform_attack") and bool(hooks.perform_attack.call(self, t, elapsed_windup)):
+		pass
+	elif char_id == "zeri":
 		ZeriKit.zap(self, t)
 	else:
 		super.perform_attack(t, elapsed_windup)

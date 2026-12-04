@@ -522,6 +522,8 @@ static func _ability(a: Dictionary, slot: String, def: Dictionary, errors: Packe
 	# Indicator hint: radius of the first area/zone effect, if any.
 	ab.indicator_radius = _find_radius(effects)
 	ab.indicator = _indicator(effects)
+	if a.get("indicator") is Dictionary:   # an explicit preview, e.g. {"shape": "custom", "draw": "mg_q"} (Kits.add_indicator)
+		ab.indicator = a.indicator
 	# Cast out of range: targeted spells and ground-targeted areas walk into range first; skillshots
 	# and spells that move the caster (dashes, blinks) go off right away, clamped to their range.
 	ab.approach = bool(a.get("approach", ab.targeting in ["unit", "ally"] or (ab.targeting == "point" and not _moves_caster(effects))))
