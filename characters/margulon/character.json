@@ -18,61 +18,61 @@
    "attack": {
     "sheet": "sprites/attack.webp",
     "frame_width": 292,
-    "frame_height": 243,
+    "frame_height": 239,
     "frames": 20,
     "fps": 30,
     "anchor": [
      146.0,
-     186.5
+     182.5
     ],
     "hit": 4,
     "land": 16
    },
    "cast_e": {
     "sheet": "sprites/cast_e.webp",
-    "frame_width": 294,
-    "frame_height": 267,
+    "frame_width": 296,
+    "frame_height": 311,
     "frames": 10,
     "fps": 20,
     "anchor": [
-     147.0,
-     195.5
+     148.0,
+     221.5
     ]
    },
    "cast_e_recast": {
     "sheet": "sprites/cast_e_recast.webp",
     "frame_width": 294,
-    "frame_height": 255,
+    "frame_height": 293,
     "frames": 20,
     "fps": 20,
     "anchor": [
      147.0,
-     183.5
+     211.5
     ],
     "hit": 1
    },
    "cast_e_recover": {
     "sheet": "sprites/cast_e_recover.webp",
-    "frame_width": 294,
-    "frame_height": 253,
+    "frame_width": 296,
+    "frame_height": 293,
     "frames": 14,
     "fps": 14,
     "anchor": [
-     147.0,
-     181.5
+     148.0,
+     211.5
     ]
    },
    "cast_q": {
     "sheet": "sprites/cast_q.webp",
-    "frame_width": 292,
-    "frame_height": 247,
-    "frames": 18,
+    "frame_width": 296,
+    "frame_height": 242,
+    "frames": 24,
     "fps": 30,
     "anchor": [
-     146.0,
-     187.5
+     148.0,
+     182.5
     ],
-    "hit": 12
+    "hit": 17
    },
    "cast_r": {
     "sheet": "sprites/cast_r.webp",
@@ -89,12 +89,12 @@
    "cast_w": {
     "sheet": "sprites/cast_w.webp",
     "frame_width": 292,
-    "frame_height": 284,
+    "frame_height": 278,
     "frames": 8,
     "fps": 24,
     "anchor": [
      146.0,
-     201.5
+     195.5
     ],
     "hit": 4
    },
@@ -144,35 +144,35 @@
    },
    "idle@aim": {
     "sheet": "sprites/idle_aim.webp",
-    "frame_width": 294,
-    "frame_height": 255,
+    "frame_width": 296,
+    "frame_height": 293,
     "frames": 8,
     "fps": 8,
     "anchor": [
-     147.0,
-     182.5
+     148.0,
+     211.5
     ]
    },
    "idle@w": {
     "sheet": "sprites/idle_w.webp",
-    "frame_width": 277,
-    "frame_height": 233,
+    "frame_width": 266,
+    "frame_height": 223,
     "frames": 8,
     "fps": 24,
     "anchor": [
-     139.0,
-     182.5
+     133.0,
+     172.5
     ]
    },
    "idle@wend": {
     "sheet": "sprites/idle_wend.webp",
-    "frame_width": 278,
-    "frame_height": 231,
+    "frame_width": 270,
+    "frame_height": 226,
     "frames": 12,
     "fps": 12,
     "anchor": [
-     139.0,
-     180.5
+     135.0,
+     175.5
     ],
     "loop_from": 3
    },
@@ -189,37 +189,37 @@
    },
    "run": {
     "sheet": "sprites/run.webp",
-    "frame_width": 292,
-    "frame_height": 280,
+    "frame_width": 286,
+    "frame_height": 275,
     "frames": 16,
     "fps": 20,
     "anchor": [
-     146.0,
-     183.5
+     143.0,
+     180.5
     ],
     "speed": 247
    },
    "run@w": {
     "sheet": "sprites/run_w.webp",
-    "frame_width": 307,
-    "frame_height": 255,
+    "frame_width": 268,
+    "frame_height": 229,
     "frames": 12,
     "fps": 16,
     "anchor": [
-     153.0,
-     177.5
+     134.0,
+     173.5
     ],
     "speed": 197
    },
    "run@wend": {
     "sheet": "sprites/run_wend.webp",
-    "frame_width": 306,
-    "frame_height": 245,
+    "frame_width": 300,
+    "frame_height": 240,
     "frames": 15,
     "fps": 16,
     "anchor": [
-     153.0,
-     182.5
+     150.0,
+     180.5
     ],
     "speed": 173,
     "loop_from": 3
@@ -423,7 +423,7 @@
   "q": {
    "name": "Fireball",
    "short_description": "Margulon throws a grenade that stuns the first champion its tiny hitbox touches, or lands, hops and explodes for {round([70, 110, 150, 190, 230][rank - 1] + [0.75, 0.8, 0.85, 0.9, 0.95][rank - 1] * ap + 0.3 * bonus_ad)} magic damage in a large area.",
-   "description": "After 0.4s, Margulon throws a grenade toward the cursor (850 to 1050 range, growing with level). It flies over minions. Each wall it hits deflects it at an angle and sends it a fixed distance, however far it was aimed: 350 / 200 / 100 / 50 / 25 for the 1st to 5th bounce. It picks up speed again after each bounce. If its small hitbox (the circle around the grenade) touches an enemy champion in flight it explodes at once and stuns that champion for 0.75s. Otherwise it lands, hops once and explodes 0.35s later.\nThe explosion deals 70 / 110 / 150 / 190 / 230 (+75 / 80 / 85 / 90 / 95% AP) (+30% bonus AD) magic damage in a wide 320-unit area. It gives vision.\nPassive: Margulon has 2 / 4 / 6 / 8 / 10% more AP (his passive's AP to HP, armor and MR and bullet scaling stay the same).",
+   "description": "After 0.57s (he pulls the pin first), Margulon throws a grenade toward the cursor (850 to 1050 range, growing with level). It flies over minions. Each wall it hits deflects it at an angle and sends it a fixed distance, however far it was aimed: 350 / 200 / 100 / 50 / 25 for the 1st to 5th bounce. It picks up speed again after each bounce. If its small hitbox (the circle around the grenade) touches an enemy champion in flight it explodes at once and stuns that champion for 0.75s. Otherwise it lands, hops once and explodes 0.35s later.\nThe explosion deals 70 / 110 / 150 / 190 / 230 (+75 / 80 / 85 / 90 / 95% AP) (+30% bonus AD) magic damage in a wide 320-unit area. It gives vision.\nPassive: Margulon has 2 / 4 / 6 / 8 / 10% more AP (his passive's AP to HP, armor and MR and bullet scaling stay the same).",
    "cost": [
     60,
     65,
@@ -441,7 +441,7 @@
    "targeting": "point",
    "range": "850 + 200 * (min(level, 18) - 1) / 17",
    "approach": false,
-   "cast_time": 0.4,
+   "cast_time": 0.57,
    "indicator": {
     "shape": "custom",
     "draw": "mg_q",
