@@ -724,6 +724,7 @@ func _execute(ab: Dictionary, ctx: Dictionary) -> void:
 			"w":
 				if is_same(ab, def.abilities.w):
 					Effects.run(ab.effects, ctx)
+					sion.fx("w_on", {"amount": float(sion.shield().get("amount", 0.0)), "dur": 6.0, "ready_in": 3.0})
 				else:
 					sion.detonate(ab, ctx)
 	else:
@@ -2963,6 +2964,8 @@ func die(killer = null) -> void:
 		damagers.clear()
 		last_champion_hit = null
 		sion.form = SionKit.ALIVE
+		sion.crumbled = true
+		sion.fx("z_crumble")
 		world.fx("death", {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id})
 		return
 	super.die(killer)
@@ -2982,6 +2985,7 @@ func _update_statuses(delta: float) -> void:
 		_close_recast("w")
 	elif not furnace.is_empty() and furnace.amount <= 0.0 and recasts.has("w"):
 		_close_recast("w")
+		sion.fx("w_break")
 
 
 func _tick_homeguard() -> void:
@@ -3101,7 +3105,8 @@ func net_state() -> PackedFloat32Array:
 	if char_id == "zeri":
 		s.append(zeri_charge)
 	if sion != null:
-		s.append_array([sion.form, sion.action, float(sion.surge_used), sion.bonus_health, sion.rise_left, sion.elapsed])
+		s.append_array([sion.form, sion.action, float(sion.surge_used), sion.bonus_health, sion.rise_left, sion.elapsed,
+			float(sion.crumbled)])
 	var spell_codes := Game.summoners.keys()
 	spell_codes.sort()
 	for i in 2:
@@ -3296,14 +3301,15 @@ func apply_net_state(s: PackedFloat32Array) -> void:
 	if char_id == "zeri" and o + JUNGLE_BUFFS.size() < s.size():
 		zeri_charge = s[o + JUNGLE_BUFFS.size()]
 	o += JUNGLE_BUFFS.size() + (1 if char_id == "zeri" else 0)
-	if sion != null and o + 6 <= s.size():
+	if sion != null and o + 7 <= s.size():
 		sion.form = int(s[o])
 		sion.action = int(s[o + 1])
 		sion.surge_used = s[o + 2] > 0.5
 		sion.bonus_health = s[o + 3]
 		sion.rise_left = s[o + 4]
 		sion.elapsed = s[o + 5]
-		o += 6
+		sion.crumbled = s[o + 6] > 0.5
+		o += 7
 	if o + 6 <= s.size():
 		var spell_codes := Game.summoners.keys()
 		spell_codes.sort()

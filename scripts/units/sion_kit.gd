@@ -31,10 +31,44 @@ var steer := Vector2.RIGHT
 var release_requested := false
 var ctx := {}
 var trampled := {}
+var q_ready_sent := false
+var r_full_sent := false
+var crumbled := false      # synced: the zombie form died (the death clip is the zombie crumble)
 
 
 func _init(champion: Champion) -> void:
 	c = champion
+
+
+## Kits registry: Sion's VFX layer (scripts/vfx/sion_fx.gd) gets fx kind "sfx" (events listed in
+## characters/sion/FX_EVENTS.md); hit events come from GKit's generic rules.fx_events.
+static func register() -> void:
+	Kits.add_fx("sfx", func(w: World, d: Dictionary) -> void: SionFx.play(w, d))
+	SionFx.register_looks()
+
+
+## Sprite forms: "zombie" while Glory in Death lasts (and for the crumble after it), "charge" during R.
+static func install(ch: Champion) -> void:
+	if ch.sion != null:
+		ch.hooks["sprite_form"] = func(u: Unit) -> String: return (u as Champion).sion.sprite_form()
+
+
+func sprite_form() -> String:
+	if form == ZOMBIE or (c.dead and crumbled):
+		return "zombie"
+	if action == CHARGE and not c.dead:
+		return "charge"
+	return ""
+
+
+## Host: one Sion FX event (always sent to every client; see FX_EVENTS.md).
+func fx(k: String, d := {}) -> void:
+	d.k = k
+	d.c = c.net_id
+	d.always = true
+	if not d.has("p"):
+		d.p = c.global_position
+	c.world.fx("sfx", d)
 
 
 func start_action(slot: String, cast_ctx: Dictionary) -> void:
@@ -51,13 +85,17 @@ func start_action(slot: String, cast_ctx: Dictionary) -> void:
 	c.path = PackedVector2Array()
 	c.velocity = Vector2.ZERO
 	c.face(c.global_position + dir * 100.0)
+	q_ready_sent = false
+	r_full_sent = false
 	if action == SMASH:
 		c.cooldowns.q = 0.0
 		c.begin_windup(Unit.ANIM_CAST, Q_TIME, dir)
 		c.start_action(Unit.ANIM_CAST, 1, Q_TIME)
+		fx("q_charge", {"dir": dir, "range": float(ctx.range), "dur": Q_TIME})
 	else:
 		c.cleanse(true)
 		c.flags = c._compute_flags()
+		fx("r_start", {"dir": dir})
 
 
 func interrupt_smash() -> void:
@@ -69,6 +107,7 @@ func interrupt_smash() -> void:
 	c.anim_lock = 0.0
 	c.cooldowns.q = 2.0
 	c.cd_total.q = 2.0
+	fx("q_cancel", {"dir": dir})
 
 
 func release_smash() -> bool:
@@ -87,6 +126,9 @@ func tick_action(delta: float) -> void:
 			return
 		elapsed = minf(elapsed + delta, Q_TIME)
 		c.windup_left = Q_TIME - elapsed
+		if elapsed >= 1.0 and not q_ready_sent:
+			q_ready_sent = true
+			fx("q_ready", {"dir": dir})
 		if elapsed >= Q_TIME - 0.00001 or (release_requested and elapsed >= Q_MIN - 0.00001) or (c.is_bot and elapsed >= 1.25):
 			_smash()
 
@@ -106,8 +148,8 @@ func _smash() -> void:
 	var amount := lerpf(low, high, fraction)
 	var origin := c.global_position
 	var reach: float = ctx.range
-	c.world.fx("beam", {"from": origin, "to": origin + dir * reach, "width": 350.0,
-		"color": IMPACT_COLOR, "team": c.team})
+	fx("q_smash", {"p": origin, "dir": dir, "range": reach, "frac": fraction, "stun": elapsed >= 1.0,
+		"held": elapsed})
 	for t: Unit in c.world.query_line(origin, origin + dir * reach, 200.0, c.team):
 		var offset := t.global_position - origin
 		var along := offset.dot(dir)
@@ -119,9 +161,11 @@ func _smash() -> void:
 		var mult := 0.6 if t is Minion else (1.5 if t is Monster else 1.0)
 		t.take_damage(amount * mult, c, "physical", {"ability": "q", "aoe": true, "col": IMPACT_COLOR})
 		if elapsed >= 1.0:
-			_airborne(t, dir, lerpf(1.25, 2.5, elapsed - 1.0), ctx)
+			# Patch 12.8: knock-up 0.5-1 s and stun 1.25-2.25 s, both scaling with charge time past 1 s.
+			var power := clampf(elapsed - 1.0, 0.0, 1.0)
+			_airborne(t, dir, lerpf(1.25, 2.25, power), ctx, lerpf(0.5, 1.0, power))
 		else:
-			Effects.run([{"type": "slow", "duration": 0.25, "amount": 0.8}], Effects.sub(ctx, {"target": t}))
+			Effects.run([{"type": "slow", "duration": 0.25, "amount": 0.5}], Effects.sub(ctx, {"target": t}))
 	ctx = {}
 
 
@@ -131,6 +175,7 @@ func shield() -> Dictionary:
 
 func detonate(ab: Dictionary, cast_ctx: Dictionary) -> void:
 	c.remove_status_id(FURNACE, c)
+	fx("w_boom", {"r": 400.0})
 	cast_ctx.origin = c.global_position
 	cast_ctx.pos = c.global_position
 	Effects.run(ab.effects, cast_ctx)
@@ -138,7 +183,8 @@ func detonate(ab: Dictionary, cast_ctx: Dictionary) -> void:
 
 func roar(ab: Dictionary, cast_ctx: Dictionary) -> void:
 	var shot: Dictionary = ab.effects[0]
-	var p := _missile(c.global_position, cast_ctx.dir, float(cast_ctx.range), float(shot.radius), true)
+	fx("e_roar", {"dir": cast_ctx.dir, "range": float(cast_ctx.range)})
+	var p := _missile(c.global_position, cast_ctx.dir, float(cast_ctx.range), float(shot.radius), true, "sion_roar")
 	p.swept_hit = _roar_first.bind(shot.on_hit, cast_ctx)
 
 
@@ -160,7 +206,8 @@ func _roar_first(t: Unit, effects: Array, cast_ctx: Dictionary) -> bool:
 			return true
 		if not t.dead:
 			t.knockback(d * distance, distance / 1800.0)
-		var p := _missile(at, d, distance, float(t.radius), true)
+		fx("e_hurl", {"p": at, "dir": d, "dist": distance, "u": t.net_id, "dur": distance / 1800.0})
+		var p := _missile(at, d, distance, float(t.radius), true, "sion_hurl")
 		p.hit_ids[t.net_id] = true
 		p.pierce = -1
 		p.swept_hit = _roar_hit.bind(effects, cast_ctx)
@@ -173,9 +220,12 @@ func _roar_hit(t: Unit, effects: Array, cast_ctx: Dictionary) -> bool:
 	return false
 
 
-func _missile(at: Vector2, d: Vector2, distance: float, width: float, through_walls: bool) -> Projectile:
-	var p: Projectile = c.world.spawn("projectile", {"pos": at, "dir": d, "team": c.team,
-		"radius": minf(width * 0.42, 18.0), "color": IMPACT_COLOR})
+func _missile(at: Vector2, d: Vector2, distance: float, width: float, through_walls: bool, look := "") -> Projectile:
+	var spec := {"pos": at, "dir": d, "team": c.team, "radius": minf(width * 0.42, 18.0), "color": IMPACT_COLOR}
+	if look != "":
+		spec.look = look
+		spec.src = c.net_id
+	var p: Projectile = c.world.spawn("projectile", spec)
 	p.mode = "ability"
 	p.speed = 1800.0
 	p.max_dist = distance
@@ -218,6 +268,9 @@ func rush(delta: float) -> void:
 			contacts.append([t, frac])
 	c.global_position = from + step * stop
 	c.velocity = Vector2.ZERO
+	if elapsed >= 3.0 and not r_full_sent:
+		r_full_sent = true
+		fx("r_full", {"dir": dir})
 	c.set_anim_lock(Unit.ANIM_WALK, 0.06)
 	for pair: Array in contacts:
 		var t: Unit = pair[0]
@@ -235,7 +288,7 @@ func end_rush() -> void:
 	c.set_anim_lock(Unit.ANIM_CAST, 0.25)
 	c.start_action(Unit.ANIM_CAST, Unit.ACT_RECAST + 3, 0.0)
 	var at := c.global_position
-	c.world.fx("ring", {"pos": at, "radius": 500.0, "color": IMPACT_COLOR, "team": c.team})
+	fx("r_impact", {"dir": dir, "power": _rush_power(), "r": 500.0, "stun_r": 300.0})
 	# Turrets stop the charge (see rush) but, like other abilities, it doesn't damage structures.
 	for t: Unit in c.world.query(at, 500.0, c.team, "enemies", false):
 		if not trampled.has(t.net_id):
@@ -262,10 +315,10 @@ func _r_damage(t: Unit, mult: float) -> void:
 	t.take_damage(amount * mult, c, "physical", {"ability": "r", "aoe": true, "col": IMPACT_COLOR})
 
 
-static func _airborne(t: Unit, d: Vector2, duration: float, cast_ctx: Dictionary) -> void:
+static func _airborne(t: Unit, d: Vector2, duration: float, cast_ctx: Dictionary, air := 0.5) -> void:
 	if t.dead or t.crowd_control_immune():
 		return
-	var air_time := minf(0.5, duration)
+	var air_time := minf(air, duration)
 	t.knockback(d * 6.0, air_time)
 	var scaled := Effects._cc_time(t, {"duration": duration}, cast_ctx, duration)
 	Effects.run([{"type": "stun", "duration": maxf(air_time, scaled), "ignore_tenacity": true}],
@@ -281,6 +334,8 @@ func gain_health(victim: Unit) -> void:
 		return
 	bonus_health += 15.0 if big else 4.0
 	c.recompute_stats()
+	if is_instance_valid(victim):
+		fx("w_stack", {"p": victim.global_position, "big": big, "total": bonus_health})
 
 
 func begin_death() -> void:
@@ -288,6 +343,8 @@ func begin_death() -> void:
 	action = IDLE
 	ctx = {}
 	rise_left = 1.5
+	crumbled = false
+	fx("z_fall", {"dur": 1.5})
 
 
 func rise() -> void:
@@ -304,7 +361,8 @@ func rise() -> void:
 	decay_left = DECAY_STEP
 	decay_ticks = 0
 	surge_used = false
-	c.world.fx("spawn", {"p": c.global_position, "c": IMPACT_COLOR, "r": c.radius * 2.0})
+	c.play_clip("rise")
+	fx("z_rise")
 
 
 func decay(delta: float) -> void:
@@ -312,7 +370,7 @@ func decay(delta: float) -> void:
 	decay_left -= delta
 	while decay_left <= 0.0 and not c.dead:
 		decay_left += DECAY_STEP
-		var base := lerpf(2.3, 24.4, (mini(c.level, 18) - 1) / 17.0) + 0.02 * float(c.stats.max_hp)
+		var base := lerpf(2.0, 19.0, (mini(c.level, 18) - 1) / 17.0) + 0.02 * float(c.stats.max_hp)
 		c.hp -= base * (1.0 + 0.7 * decay_ticks)
 		decay_ticks += 1
 		if c.hp <= 0.0:
@@ -325,7 +383,7 @@ func death_surge() -> bool:
 	surge_used = true
 	c.add_status({"type": "buff", "id": SURGE, "time": 2.5,
 		"add": {"move_speed_bonus": 0.5}, "mult": {}}, c, SURGE)
-	c.world.fx("ring", {"pos": c.global_position, "radius": c.radius * 1.6, "color": IMPACT_COLOR, "team": c.team})
+	fx("z_surge", {"dur": 2.5})
 	return true
 
 

@@ -1,7 +1,7 @@
 {
   "name": "Sion",
   "title": "The Undead Juggernaut",
-  "description": "A patch 12.8 tank who charges up crushing blows, stacks permanent health, and keeps fighting after death.",
+  "description": "Peak-era Sion (League patch 12.8, before the zombie tower-damage nerf): a tank who charges up crushing blows, stacks permanent health, and keeps fighting after death.",
   "color": "#bb5650",
   "gameplay_radius": 80,
   "pathing_radius": 26,
@@ -25,7 +25,7 @@
     "q": {
       "name": "Decimating Smash",
       "short_description": "Hold to charge an axe smash in a fixed direction, then release. Charge for at least 1s to knock enemies up and stun them.",
-      "description": "Charge for up to 2s. Deals 30/50/70/90/110 (+45/52.5/60/67.5/75% total AD) to 70/135/200/265/330 (+135/157.5/180/202.5/225% total AD) physical damage. At 1s or more, knocks enemies up and stuns them for 1.25-2.5s based on charge time. An interruption puts Q on a 2s cooldown.",
+      "description": "Charge for up to 2s. Deals 30/50/70/90/110 (+45/52.5/60/67.5/75% total AD) to 70/135/200/265/330 (+135/157.5/180/202.5/225% total AD) physical damage. At 1s or more, knocks enemies up and stuns them for 1.25-2.25s based on charge time (knock-up 0.5-1s); a shorter charge slows by 50% for 0.25s. Deals 60% damage to minions and 150% to monsters. An interruption puts Q on a 2s cooldown.",
       "targeting": "direction", "range": 750, "cost": 45, "cooldown": [10, 9, 8, 7, 6],
       "cancels_attacks": true,
       "effects": [{"type": "beam", "width": 350, "on_hit": [
@@ -76,5 +76,6 @@
         "effects": [{"type": "area", "at": "self", "radius": 500, "effects": []}]
       }
     }
-  }
+  },
+  "rules": {"role": "bruiser", "fx_events": {"fx": "sfx", "hits": true}}
 }
