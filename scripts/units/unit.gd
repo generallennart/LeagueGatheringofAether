@@ -962,6 +962,8 @@ func take_damage(amount: float, source = null, dtype := "physical", hit := {}) -
 			self.rune_state.defend(src, info, hit, dtype)
 		elif self is Champion and self.rune_state != null:
 			self.rune_state.check_orb(float(info.amount), dtype)
+		if self is Champion and src is Unit:
+			RuneState.bond_of_stone(self, src, info, hit)
 		var vars := _hit_vars(hit, amount, dtype, before_mit)
 		vars["dmg_info"] = info
 		vars["_victim"] = self
@@ -1028,6 +1030,8 @@ func take_damage(amount: float, source = null, dtype := "physical", hit := {}) -
 	var raw_dealt := before_mit
 	if src is Champion and src.rune_state != null:
 		src.rune_state.dealt(self, dealt, hit)
+	if is_champion and src is Champion and src.team != team and hit.get("attack", false) and not statuses.is_empty():
+		RuneState.stoneborn_heal(src, self)
 	if self is Champion and self.rune_state != null and src is Unit and src.team != team:
 		self.rune_state.grasp_combat()
 	if self is Champion and self.rune_state != null and src is Champion and src.team != team and hp > 0.0:

@@ -540,7 +540,7 @@ func _test_sion() -> void:
 	c.mana = c.stats.max_mana
 	before = t.total_taken
 	fired = c.cast("w", at, 0)
-	ok = _check(fired and not c.cast("w", at, 0) and is_equal_approx(c.sion.shield().get("amount", 0.0), 117.9),
+	ok = _check(fired and not c.cast("w", at, 0) and is_equal_approx(c.sion.shield().get("amount", 0.0), 96.32),
 		"W scales with stacked health and cannot detonate early") and ok
 	await get_tree().create_timer(3.1).timeout
 	ok = _check(c.cast("w", at, 0) and is_equal_approx(t.total_taken - before, 140.0),

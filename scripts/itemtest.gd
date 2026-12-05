@@ -42,6 +42,7 @@ extends Node
 ##   minions:N      spawn N enemy melee minions in a ring 120 units around the enemy   kill_minions   they die (A's credit)
 ##   cast_ally:q    A casts q at the ally (cooldown/mana reset)   kill_ally   the enemy deals the ally lethal damage
 ##   ally_hp        print the ally's HP, statuses and whether it is dead
+##   hurt_ally:X    the enemy champion hits the ally for X physical damage (Bond of Stone)
 ##   aim_at:SLOT/X/Y   A casts SLOT at A + (X, Y) (cooldown/mana reset unless the slot's recast is open)
 ##   kill_tower     the closest enemy tower dies with A's credit   cs:N   set A's creep score to N
 ##   eface:DEG      the enemy turns to look toward DEG degrees (0 = right, 180 = left)
@@ -405,6 +406,12 @@ func _ready() -> void:
 					a.cooldowns[arg] = 0.0
 					a.mana = a.stats.max_mana
 					print("[itemtest] cast %s at the ally -> %s" % [arg, str(a.cast(arg, ally.global_position, ally.net_id))])
+					await _wait(0.1)
+			"hurt_ally":
+				# The enemy champion hits the ally (from "ally") for X physical damage, as an ability (Bond of Stone).
+				if ally != null:
+					var got := ally.take_damage(v, b, "physical", {"ability": "q"})
+					print("[itemtest] ally took %.1f from the enemy, hp %.0f" % [got, ally.hp])
 					await _wait(0.1)
 			"kill_ally":
 				if ally != null:

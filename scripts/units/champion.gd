@@ -2774,7 +2774,9 @@ func crowd_control_immune() -> bool:
 
 
 func land_attack(t, dmg: float, crit := false, a = null, pierce := false, shot_dir := Vector2.ZERO) -> void:
-	if sion != null and sion.form == SionKit.ZOMBIE and is_instance_valid(t) and not t.is_ward and not t.is_structure:
+	# Patch 12.8 (before the 12.9 nerf): the zombie's 10% max health on-hit also hits turrets, capped at 75 like
+	# every other non-champion, and his damage to structures isn't reduced.
+	if sion != null and sion.form == SionKit.ZOMBIE and is_instance_valid(t) and not t.is_ward:
 		var bonus: float = t.stats.max_hp * 0.10
 		dmg += bonus if t.is_champion else minf(bonus, 75.0)
 	super.land_attack(t, dmg, crit, a, pierce, shot_dir)

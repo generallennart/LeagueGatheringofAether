@@ -7,7 +7,8 @@ extends Node2D
 
 const DURS := {8112: 0.75, 8128: 1.15, 8446: 1.1, 8005: 0.8, 8008: 0.9, 8021: 0.8, 8010: 1.2, 9923: 0.9, 8214: 0.75,
 	8229: 1.35, 8230: 0.9, 8231: 0.9, 8437: 0.85, 8439: 2.5, 8465: 1.1, 8351: 3.0, 8369: 0.8, 8126: 0.45, 8139: 0.7,
-	8143: 0.6, 8237: 0.7, 8992: 0.5, 8473: 0.7, 8225: 0.9, 8359: 0.6, 8124: 0.9}
+	8143: 0.6, 8237: 0.7, 8992: 0.5, 8473: 0.7, 8225: 0.9, 8359: 0.6, 8124: 0.9,
+	6362: 0.9, 6162: 0.6, 6161: 0.6, 6264: 1.2, 6265: 0.9, 6262: 1.0, 6263: 0.6, 6363: 1.0}
 
 static var _add_mat: CanvasItemMaterial = null
 
@@ -139,6 +140,24 @@ func setup(data: Dictionary) -> void:
 			_spray(_sp() + Vector2(0, -40), 14, 50.0, 160.0, [Color(0.5, 1.0, 0.55), Color(0.85, 1.0, 0.8)], 0.0, -120.0, 3)
 		8139:
 			_spray(_sp() + Vector2(0, -50), 10, 40.0, 140.0, [Color(1.0, 0.25, 0.3)], 0.0, -90.0, 3)
+		6362:
+			# Thunderlord's Decree: a pale-blue strike from the sky, sparks and scorched shards at the target.
+			_spray(tp + Vector2(0, -20), 30, 140.0, 480.0, [Color(0.6, 0.85, 1.0), Color.WHITE, Color(0.4, 0.6, 1.0)], 0.08)
+			_spray(tp, 10, 60.0, 220.0, [Color(0.35, 0.45, 0.7), Color(0.75, 0.85, 1.0)], 0.08, 600.0, 1)
+		6162:
+			_spray(tp + Vector2(0, -40), 14, 90.0, 300.0, [Color(1.0, 0.25, 0.15), Color(1.0, 0.6, 0.3), Color(0.7, 0.05, 0.05)], 0.0, 400.0, 1)
+		6161:
+			_spray(_sp() + Vector2(0, -45), 10, 30.0, 120.0, [Color(0.95, 0.15, 0.2), Color(1.0, 0.5, 0.45)], 0.0, -110.0, 3)
+		6264:
+			_spray(_sp() + Vector2(0, -40), 22, 90.0, 300.0, [Color(1.0, 0.8, 0.3), Color(1.0, 0.95, 0.65), Color(0.85, 0.6, 0.2)], 0.0, -60.0, 1)
+		6265:
+			_spray(tp, 16, 70.0, 260.0, [Color(0.55, 0.42, 0.28), Color(0.45, 0.75, 0.4), Color(0.7, 0.6, 0.45)], 0.0, 550.0, 1)
+		6262:
+			_spray(_sp() + Vector2(0, -30), 14, 30.0, 140.0, [Color(0.5, 1.0, 0.55), Color(0.85, 1.0, 0.7)], 0.0, -140.0, 3)
+		6263:
+			_spray(_sp() + Vector2(0, -30), 8, 40.0, 160.0, [Color(0.6, 0.6, 0.62), Color(0.8, 0.78, 0.72)], 0.0, 500.0, 1)
+		6363:
+			_spray(tp + Vector2(0, -40), 16, 50.0, 180.0, [Color(0.55, 1.0, 0.95), Color.WHITE, Color(0.7, 0.9, 1.0)], 0.0, -80.0)
 		_:
 			_spray(tp + Vector2(0, -35), 12, 80.0, 260.0, [col, col.lightened(0.5)], 0.0)
 
@@ -212,6 +231,9 @@ func _draw() -> void:
 		8351: _glacial(self, f, false)
 		8465: _guardian(self, f, sp, tp, false)
 		8437: _grasp(self, f, sp, tp, false)
+		6265: _stoneborn(self, f, tp, false)
+		6263: _bond(self, f, sp, tp, false)
+		6362: _thunderlord(self, f, tp, false)
 	_draw_parts(self, false)
 
 
@@ -238,6 +260,14 @@ func _draw_glow() -> void:
 		8437: _grasp(g, f, sp, tp, true)
 		8369, 8359: _rings(g, f, tp, Color(1.0, 0.85, 0.35), 2)
 		8237: _scorch(g, f, tp)
+		6362: _thunderlord(g, f, tp, true)
+		6162: _fervor(g, f, tp)
+		6161: _rings(g, f, sp, Color(1.0, 0.2, 0.25), 1)
+		6264: _courage(g, f, sp)
+		6265: _stoneborn(g, f, tp, true)
+		6262: _strength(g, f, sp)
+		6263: _bond(g, f, sp, tp, true)
+		6363: _windspeaker(g, f, tp)
 		_:
 			soft(g, tp + Vector2(0, -35), 60.0, col, 0.8 * (1.0 - f))
 			ring(g, tp, 30.0 + 70.0 * f, Color(col, 0.9 * (1.0 - f)), 4.0)
@@ -664,3 +694,120 @@ func _guardian(n: CanvasItem, f: float, sp: Vector2, tp: Vector2, glowing: bool)
 		soft(n, center, 85.0, c, 0.6 * a)
 		if at == tp and sp.distance_to(tp) > 20.0:
 			n.draw_line(sp + Vector2(0, -40), center, Color(c, 0.6 * a), 3.0, true)
+
+
+# ------------------------------------------------- Season 2016-2017 keystones ---
+
+## Thunderlord's Decree: one heavy strike from the sky onto the target, then lightning crawls out along the ground
+## to the edge of the blast (250 units) and leaves a scorch ring.
+func _thunderlord(n: CanvasItem, f: float, tp: Vector2, glowing: bool) -> void:
+	var blue := Color(0.55, 0.8, 1.0)
+	if not glowing:
+		# The scorch mark on the ground.
+		var a := 0.45 * (1.0 - f)
+		ring(n, tp, 60.0 + 40.0 * minf(t / 0.2, 1.0), Color(0.08, 0.1, 0.18, a), 26.0)
+		return
+	var hit := tp + Vector2(0, -25)
+	if t < 0.32:
+		var a := 1.0 - t / 0.32
+		bolt(n, tp + Vector2(30, -620), hit, int(t * 28.0) * 13 + 5, blue, 6.0, a)
+		bolt(n, tp + Vector2(-50, -560), hit, int(t * 28.0) * 7 + 91, Color(0.8, 0.9, 1.0), 2.5, a * 0.7)
+	var fl := clampf(1.0 - t / 0.45, 0.0, 1.0)
+	soft(n, hit, 150.0, blue, fl)
+	n.draw_circle(hit, 26.0 * fl, Color(1, 1, 1, fl))
+	if t > 0.08 and t < 0.7:
+		var u := clampf((t - 0.08) / 0.3, 0.0, 1.0)
+		for j in 6:
+			var dir := Vector2.from_angle(j * TAU / 6.0 + 0.4) * Vector2(1.0, 0.5)
+			bolt(n, tp, tp + dir * 250.0 * u, int(t * 30.0) + j * 41, blue, 2.0, 0.85 * (1.0 - clampf((t - 0.4) / 0.3, 0.0, 1.0)))
+	ring(n, tp, 40.0 + 210.0 * minf(t / 0.35, 1.0), Color(blue, 0.9 * (1.0 - f)), 5.0)
+
+
+## Fervor of Battle at full stacks: two crimson slashes cross on the target.
+func _fervor(g: CanvasItem, f: float, tp: Vector2) -> void:
+	var red := Color(1.0, 0.25, 0.15)
+	var hit := tp + Vector2(0, -40)
+	for i in 2:
+		var lt := t - i * 0.07
+		if lt < 0.0:
+			continue
+		var grow := clampf(lt / 0.12, 0.0, 1.0)
+		var a := 1.0 - clampf((lt - 0.15) / 0.35, 0.0, 1.0)
+		var dir := Vector2.from_angle(-0.7 if i == 0 else PI + 0.7)
+		var from := hit - dir * 55.0
+		g.draw_line(from, from + dir * 110.0 * grow, Color(red, 0.85 * a), 7.0, true)
+		g.draw_line(from, from + dir * 110.0 * grow, Color(1, 0.9, 0.8, a), 2.0, true)
+	soft(g, hit, 70.0, red, 0.7 * (1.0 - f))
+
+
+## Courage of the Colossus: a golden bulwark slams up around the champion and fades.
+func _courage(g: CanvasItem, f: float, sp: Vector2) -> void:
+	var gold := Color(1.0, 0.8, 0.3)
+	var up := minf(t / 0.18, 1.0)
+	var a := up * (1.0 - clampf((t - 0.6) / 0.6, 0.0, 1.0))
+	var center := sp + Vector2(0, -45)
+	var pts := PackedVector2Array()
+	for i in 9:
+		pts.append(center + Vector2.from_angle(i * TAU / 8.0 + PI / 8.0) * Vector2(78, 90) * (0.7 + 0.3 * up))
+	g.draw_polyline(pts, Color(gold, 0.95 * a), 5.0, true)
+	for i in 8:
+		g.draw_line(center, pts[i], Color(gold, 0.25 * a), 2.0, true)
+	soft(g, center, 110.0, gold, 0.65 * a)
+	ring(g, sp, 50.0 + 120.0 * up, Color(gold, 0.8 * (1.0 - up * 0.6) * a), 6.0)
+
+
+## Stoneborn Pact: an earthen rune is carved under the branded champion.
+func _stoneborn(n: CanvasItem, f: float, tp: Vector2, glowing: bool) -> void:
+	var a := minf(t / 0.15, 1.0) * (1.0 - clampf((t - 0.5) / 0.4, 0.0, 1.0))
+	var r := 70.0
+	if glowing:
+		ring(n, tp, r, Color(0.55, 0.95, 0.45, 0.8 * a), 4.0)
+		soft(n, tp + Vector2(0, -10), 60.0, Color(0.5, 0.9, 0.4), 0.5 * a)
+		return
+	ring(n, tp, r, Color(0.35, 0.25, 0.15, 0.7 * a), 10.0)
+	for i in 4:
+		var an := i * TAU / 4.0 + t * 0.8
+		var p := tp + Vector2(cos(an) * r * 0.55, sin(an) * r * 0.55 * 0.45)
+		diamond(n, p + Vector2(0, 6), 18.0, 6.0, Color(0.6, 0.48, 0.32, a), 0.0)
+
+
+## Strength of the Ages: a green surge rises through the champion.
+func _strength(g: CanvasItem, f: float, sp: Vector2) -> void:
+	var green := Color(0.45, 1.0, 0.5)
+	for i in 3:
+		var lt := clampf((t - i * 0.12) / 0.6, 0.0, 1.0)
+		if lt <= 0.0 or lt >= 1.0:
+			continue
+		ring(g, sp + Vector2(0, -lt * 90.0), 40.0 + 20.0 * lt, Color(green, 0.8 * (1.0 - lt)), 4.0)
+	soft(g, sp + Vector2(0, -45), 80.0, green, 0.6 * (1.0 - f))
+
+
+## Bond of Stone: a chain of stone chips runs from the ally to the holder, who takes the blow.
+func _bond(n: CanvasItem, f: float, sp: Vector2, tp: Vector2, glowing: bool) -> void:
+	var a := 1.0 - f
+	var from := tp + Vector2(0, -40)
+	var to := sp + Vector2(0, -40)
+	var steps := int(clampf(from.distance_to(to) / 40.0, 3.0, 25.0))
+	if glowing:
+		n.draw_line(from, to, Color(0.85, 0.85, 0.75, 0.35 * a), 6.0, true)
+		soft(n, to, 50.0, Color(0.9, 0.85, 0.7), 0.6 * a)
+		return
+	for i in steps:
+		var u := (i + 0.5) / steps
+		var p := from.lerp(to, u) + Vector2(0, sin(u * PI) * -14.0)
+		var s := 6.0
+		n.draw_colored_polygon(PackedVector2Array([p + Vector2(-s, -s * 0.6), p + Vector2(s * 0.8, -s), p + Vector2(s, s * 0.7), p + Vector2(-s * 0.7, s)]),
+			Color(0.55, 0.55, 0.58, a))
+
+
+## Windspeaker's Blessing: a teal wind swirls up around the blessed ally.
+func _windspeaker(g: CanvasItem, f: float, tp: Vector2) -> void:
+	var teal := Color(0.55, 1.0, 0.95)
+	var a := minf(t / 0.15, 1.0) * (1.0 - f)
+	for i in 3:
+		var base := t * 5.0 + i * TAU / 3.0
+		var h := -15.0 - i * 28.0
+		g.draw_set_transform(tp + Vector2(0, h), 0.0, Vector2(1.0, 0.4))
+		g.draw_arc(Vector2.ZERO, 55.0 - i * 8.0, base, base + 2.2, 18, Color(teal, 0.85 * a), 4.0, true)
+		g.draw_set_transform(Vector2.ZERO)
+	soft(g, tp + Vector2(0, -45), 75.0, teal, 0.5 * a)
