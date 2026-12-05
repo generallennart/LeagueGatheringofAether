@@ -271,7 +271,7 @@ static func _bullet(ch: Champion, info: Dictionary, i: int) -> void:
 	var dir := from.direction_to(aim)
 	if dir == Vector2.ZERO:
 		dir = gdir
-	var chest := Vector2(0, -(t.radius * 0.55 if t is Unit and is_instance_valid(t) and not (t.is_structure) else 60.0))
+	var chest := Vector2(0, -(t.radius * 0.55 if is_instance_valid(t) and t is Unit and not (t.is_structure) else 60.0))
 	var col: Color = Color(str(cfg.get("color", "#ffd36a")))
 	var p: Projectile = w.spawn("projectile", {"pos": from, "dir": dir, "team": ch.team, "radius": 3.5, "color": col, "look": "mg_bullet",
 		"look_state": {"v0": mz - from, "v1": chest, "len": maxf(from.distance_to(aim), 1.0)}})

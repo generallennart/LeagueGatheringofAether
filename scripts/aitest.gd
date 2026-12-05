@@ -15,10 +15,25 @@ var _frames := 0
 var _bad := {}
 var _casts := {}      # champion net id -> {slot: abilities cast} (from World.bot_casts)
 var _cast_seen := 0
+var _track_t := 0.0
+var _modes := {}
 
 
 func _ready() -> void:
 	await get_tree().create_timer(0.4).timeout
+	if str(Game.cmdline.get("aitest", "")) == "kits":
+		for id in Game.characters:
+			var k := BotKit.char_kit(Game.characters[id])
+			var row := []
+			for sl in ["q", "w", "e", "r"]:
+				if not k.has(sl):
+					row.append(sl + ":none")
+					continue
+				var p: Dictionary = k[sl]
+				row.append("%s:%s/%s dmg=%d hard=%s def=%s mob=%s%s" % [sl, p.targeting, p.shape, p.dmg.size(), str(p.hard), str(p.defensive), str(p.mobility), " CUSTOM" if p.custom else ""])
+			print("[kits] ", id, "  ", " | ".join(row))
+		get_tree().quit()
+		return
 	world = Game.world
 	if world == null:
 		print("[aitest] no world")
@@ -27,6 +42,8 @@ func _ready() -> void:
 	match str(Game.cmdline.get("aitest", "watch")):
 		"dodge":
 			_dodge_test()
+		"cast":
+			_cast_test()
 		_:
 			_every = float(Game.cmdline.get("every", "30"))
 
@@ -52,6 +69,14 @@ func _physics_process(_delta: float) -> void:
 	if world.time - _t >= _every:
 		_t = world.time
 		_report()
+	if Game.cmdline.has("track") and world.time - _track_t >= float(Game.cmdline.get("track_every", "5")):
+		_track_t = world.time
+		for c in world.champions.values():
+			if str(Game.cmdline.track) in [c.char_id, c.player_name, c.bot_position]:
+				var b: BotBrain = c.brain
+				print("[track] t=%.0f %s lvl=%d hp=%d/%d pos=%s mode=%s camp=%d atk=%s cs=%d dead=%s" % [world.time, c.char_id, c.level, c.hp, c.stats.max_hp,
+					str(c.global_position.round()), b.mode if b else "-", b._camp_id if b else -9,
+					(b.atk.display_name if b and is_instance_valid(b.atk) else "-"), c.cs, str(c.dead)])
 
 
 func _report() -> void:
@@ -121,4 +146,48 @@ func _dodge_test() -> void:
 			hits += 1
 		await get_tree().create_timer(0.5).timeout
 	print("[aitest] dodge %s (%s vs %s %s): %d/%d hit" % [level, bot.char_id, shooter.char_id, slot.to_upper(), hits, fired])
+	get_tree().quit()
+
+
+## --aitest=cast --char=g --enemy=hackan [--level=9] [--secs=40]: a level-`level` bot fights an enemy bot
+## (both kept alive) and prints how often it casts each ability - catches kits the bot AI can't read.
+func _cast_test() -> void:
+	for e in world.entities.values():
+		if e is Dummy:
+			world.despawn(e)
+	var lvl := int(Game.cmdline.get("level", "9"))
+	var bot: Champion = world.spawn("champion", {"peer": 900, "team": 0, "character": str(Game.cmdline.get("char", "g")),
+		"name": "Bot", "pos": Vector2(700, 750), "bot": true, "difficulty": str(Game.cmdline.get("difficulty", "normal"))})
+	var foe: Champion = world.spawn("champion", {"peer": 901, "team": 1, "character": str(Game.cmdline.get("enemy", "hackan")),
+		"name": "Foe", "pos": Vector2(1000, 750), "bot": true, "difficulty": "brick"})
+	for c in [bot, foe]:
+		for k in lvl - 1:
+			c.cheat("level")
+	world.local_champion.teleport(Vector2(200, 200))
+	get_tree().create_timer(300.0, true, false, true).timeout.connect(func():
+		print("[aitest] TIMEOUT")
+		get_tree().quit(1))
+	var seen := 0
+	var n := {}
+	var secs := float(Game.cmdline.get("secs", "40"))
+	var t_end := world.time + secs
+	while world.time < t_end:
+		await get_tree().physics_frame
+		for c in [bot, foe]:
+			if c.dead:
+				return _cast_report(bot, n, "someone died")
+		foe.hp = maxf(foe.hp, foe.stats.max_hp * 0.35)
+		if bot.brain != null:
+			_modes[bot.brain.mode] = int(_modes.get(bot.brain.mode, 0)) + 1
+		bot.hp = maxf(bot.hp, bot.stats.max_hp * 0.5)
+		for bc in world.bot_casts:
+			if int(bc.id) > seen and bc.c == bot and str(bc.item) == "":
+				n[bc.slot] = int(n.get(bc.slot, 0)) + 1
+		if not world.bot_casts.is_empty():
+			seen = maxi(seen, int(world.bot_casts[-1].id))
+	_cast_report(bot, n, "")
+
+
+func _cast_report(bot: Champion, n: Dictionary, why: String) -> void:
+	print("[aitest] cast %s lvl %d ranks=%s casts=%s %s mode=%s modes=%s" % [bot.char_id, bot.level, str(bot.ranks), str(n), why, bot.brain.mode if bot.brain != null else "-", str(_modes)])
 	get_tree().quit()

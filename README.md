@@ -102,7 +102,9 @@ the farm, marksmen and mages hit whatever is closest and safe. All of them get b
 around and play safe when alone with enemies missing, take Dragon with nearby teammates (or when
 the enemy is down a champion), respect turrets more but dive for certain kills, and push towers
 when the enemy team is down a champion. A jungler that falls behind farms a lane to catch up;
-supports and junglers switch to Oracle Lens from level 7. After their first three core items, bots
+supports and junglers switch to Oracle Lens from level 7. Junglers finish a camp they're winning instead of
+walking away at low health (which resets it), skip camps that would cost more health than they have, and go
+heal first when no camp is worth it. After their first three core items, bots
 buy what the item suggestions recommend (see Autobuy).
 
 ## Controls
