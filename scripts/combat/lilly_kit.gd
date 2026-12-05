@@ -41,6 +41,7 @@ static func register() -> void:
 	Kits.add_effect("lilly_order", func(e: Dictionary, ctx: Dictionary) -> void: order(e, ctx))
 	Kits.add_effect("lilly_vfx", func(e: Dictionary, ctx: Dictionary) -> void: vfx(e, ctx))
 	Kits.add_fx("lilly", func(w: World, d: Dictionary) -> void: LillyFx.play(w, d))
+	LillyFx.register_looks()
 
 
 static func install(ch: Champion) -> void:
@@ -166,7 +167,6 @@ static func raise_zombie(ch: Champion, pos: Vector2, from_name := "") -> Unit:
 			if z.hp < low.hp:
 				low = z
 		_log(ch, "zombie limit %d: destroys the zombie with the lowest health (%.0f hp)" % [cap, low.hp])
-		w.fx("lilly", {"k": "crumble", "p": low.global_position, "r": low.radius})
 		low.die(null)
 		zs.erase(low)
 	var zc: Dictionary = nm.get("zombie", {})
@@ -174,7 +174,7 @@ static func raise_zombie(ch: Champion, pos: Vector2, from_name := "") -> Unit:
 		"color": Content.parse_color(zc.get("color"), Color(0.55, 0.68, 0.5)), "size": float(zc.get("size", 0.75)),
 		"char": ch.char_id, "owner": ch.net_id})
 	z.init_server(ch, 1.0e9, {}, _ctx(ch, "passive"))
-	w.fx("lilly", {"k": "rise", "p": pos, "r": z.radius})
+	w.fx("lilly", {"k": "rise", "p": pos, "r": z.radius, "z": z.net_id, "var": LillyZombie.variant_of(z.net_id), "c": ch.net_id, "team": ch.team})
 	_log(ch, "%s rises as a zombie (%d/%d) hp %.0f ad %.1f" % [from_name, zs.size() + 1, cap, z.stats.max_hp, z.stats.attack_damage])
 	return z
 
@@ -258,7 +258,7 @@ static func cast_slot(ch: Champion, slot: String, aim: Vector2, _tid: int) -> in
 			s.press = aim
 			s.phase = "pick"
 			_log(ch, "W draws %s (left) and %s (right)" % [s.offer[0], s.offer[1]])
-			Game.world.fx("lilly", {"k": "draw", "p": ch.global_position, "v": ch.net_id, "only_team": ch.team})
+			Game.world.fx("lilly", {"k": "draw", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "aim": aim, "offer": s.offer, "only_team": ch.team})
 			_sync(ch, true)
 			return 1
 		"held":
@@ -268,7 +268,7 @@ static func cast_slot(ch: Champion, slot: String, aim: Vector2, _tid: int) -> in
 			s.until = Game.world.time + Effects.num(cr.get("load_time"), _ctx(ch, slot), 10.0)
 			ch.set_anim_lock(Unit.ANIM_CAST, 0.2)
 			_log(ch, "W loads %s into the next attack (%.0fs)" % [s.card, float(s.until) - Game.world.time])
-			Game.world.fx("lilly", {"k": "load", "p": ch.global_position, "v": ch.net_id, "card": s.card})
+			Game.world.fx("lilly", {"k": "load", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": s.card, "always": true})
 			ch.attack_cd = minf(ch.attack_cd, 0.05)
 			_sync(ch, true)
 			return 1
@@ -334,7 +334,7 @@ static func pick(ch: Champion, side: int) -> void:
 	s.offer = []
 	s.phase = "held"
 	_log(ch, "W picks %s (%s), pays %.0f mana" % [s.card, "left" if side == 0 else "right", cost])
-	Game.world.fx("lilly", {"k": "pick", "p": ch.global_position, "v": ch.net_id, "card": s.card})
+	Game.world.fx("lilly", {"k": "pick", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": s.card, "always": true})
 	_sync(ch, true)
 
 
@@ -347,7 +347,7 @@ static func _lose_card(ch: Champion, why: String) -> void:
 	var slot := str(cr.get("slot", "w"))
 	_log(ch, "W card %s ends (%s)" % [str(s.card) if s.card != "" else "-", why])
 	if why == "discard" and Game.world != null:
-		Game.world.fx("lilly", {"k": "discard", "p": ch.global_position, "v": ch.net_id, "card": s.card})
+		Game.world.fx("lilly", {"k": "discard", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": s.card, "always": true})
 	s.phase = ""
 	s.card = ""
 	s.offer = []
@@ -363,8 +363,10 @@ static func _lose_card(ch: Champion, why: String) -> void:
 static func attack_override(ch: Champion, _t) -> Dictionary:
 	var s := _state(ch)
 	# The engine also asks while an attack winds up (for its animation): only the launch uses the card.
-	if s.phase != "loaded" or ch.attack_starting:
+	if s.phase != "loaded":
 		return {}
+	if ch.attack_starting:
+		return {"finisher_anim": true}   # the card-throw clip ("attack_finisher" in the sprite block)
 	var cr: Dictionary = rules(ch).get("cards", {})
 	var card := str(s.card)
 	var cd: Dictionary = cr.get("cards", {}).get(card, {})
@@ -374,8 +376,9 @@ static func attack_override(ch: Champion, _t) -> Dictionary:
 		oh.append_array(base)
 	oh.append({"type": "lilly_card", "card": card})
 	_lose_card(ch, "thrown")
-	Game.world.fx("lilly", {"k": "throw", "p": ch.global_position, "v": ch.net_id, "card": card})
-	return {"on_hit": oh, "sprite": "cards/%s.png" % card, "char": ch.char_id, "size": float(cr.get("projectile_size", 13.0)),
+	Game.world.fx("lilly", {"k": "throw", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": card,
+		"u": _t.net_id if _t is Unit else 0, "always": true})
+	return {"on_hit": oh, "sprite": "cards/%s.png" % card, "look": str(cr.get("look", "")), "card": card, "char": ch.char_id, "size": float(cr.get("projectile_size", 13.0)),
 		"color": Content.parse_color(cd.get("color"), Color(0.8, 0.6, 1.0)), "speed": float(cr.get("projectile_speed", 1500.0)),
 		"hit_vfx": str(cd.get("vfx", "magic")), "ranged": true}
 
@@ -436,7 +439,7 @@ static func saw(e: Dictionary, ctx: Dictionary) -> void:
 				next.append(u)
 				var dmg: float = amount * float(st[1])
 				var fp: Vector2 = from.global_position
-				w.fx("lilly", {"k": "saw", "a": fp, "b": u.global_position, "c": col, "dur": 0.12})
+				w.fx("lilly", {"k": "saw", "a": fp, "b": u.global_position, "col": col, "dur": 0.12, "u": u.net_id, "c": int(ctx.caster.net_id) if ctx.get("caster") is Unit else 0})
 				var c2 := Effects.sub(ctx, {"target": u, "origin": fp, "pos": u.global_position, "aoe": true})
 				w.schedule(delay, func():
 					if is_instance_valid(u) and not u.dead:
@@ -563,7 +566,7 @@ static func _raise_thrall(ch: Champion, victim: Unit, th: Dictionary) -> void:
 	var ctl := str(th.get("control", "lilly_thrall"))
 	Effects.run([{"type": "mark", "id": ctl, "duration": dur, "max_stacks": 1, "persist": true}], _ctx(ch, slot))
 	_open_control(ch, slot, ctl, dur)
-	w.fx("lilly", {"k": "thrall", "p": victim.global_position, "r": victim.radius, "always": true})
+	w.fx("lilly", {"k": "thrall", "p": victim.global_position, "r": victim.radius, "u": t.net_id, "c": ch.net_id, "dur": dur, "always": true})
 	w.fx("text", {"pos": victim.global_position + Vector2(0, -110), "text": "REANIMATED", "color": Color(0.75, 0.45, 1.0), "size": 24})
 	_log(ch, "%s rises as a controlled zombie for %.0fs (hp %.0f ad %.0f)" % [victim.display_name, dur, t.stats.max_hp, t.stats.attack_damage])
 
@@ -618,7 +621,8 @@ static func order(e: Dictionary, ctx: Dictionary) -> void:
 				bd = d
 				foe = u
 	t.give_order(foe, at)
-	Game.world.fx("lilly", {"k": "order", "p": foe.global_position if foe != null else at, "attack": foe != null, "only_team": ch.team})
+	Game.world.fx("lilly", {"k": "order", "p": foe.global_position if foe != null else at, "attack": foe != null, "u": foe.net_id if foe != null else 0,
+		"z": t.net_id, "c": ch.net_id, "only_team": ch.team})
 	_log(ch, "orders the zombie to %s" % ("attack " + foe.display_name if foe != null else "move to " + str(at.round())))
 
 
@@ -630,7 +634,8 @@ static func vfx(e: Dictionary, ctx: Dictionary) -> void:
 	var c = ctx.get("caster")
 	if w == null or not (c is Unit):
 		return
-	var d := {"k": str(e.get("fx", "")), "dir": Vector2(ctx.get("dir", Vector2.RIGHT)), "team": c.team, "c": Content.parse_color(e.get("color"), c.color)}
+	var d := {"k": str(e.get("fx", "")), "dir": Vector2(ctx.get("dir", Vector2.RIGHT)), "team": c.team, "c": c.net_id,
+		"col": Content.parse_color(e.get("color"), c.color), "slot": str(ctx.get("src_slot", ctx.get("slot", "")))}
 	match str(e.get("at", "pos")):
 		"self":
 			d.p = c.global_position

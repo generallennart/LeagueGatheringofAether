@@ -17,6 +17,11 @@ var _hunt_on := false
 var _slot := 0
 
 
+## Which of the zombie looks (0-2) a zombie wears: the same on every peer, from its net id.
+static func variant_of(id: int) -> int:
+	return absi(id * 7 + 3) % 3
+
+
 func setup(d: Dictionary) -> void:
 	super.setup(d)
 	_slot = randi() % 8
@@ -149,8 +154,10 @@ func land_attack(t, dmg: float, crit := false, a = null, _pierce := false, _shot
 		var chance: float = Effects.num(cfg.get("mark_chance", "min(0.25 + 0.05 * (level - 1), 1.0)"), _ctx(t), 0.25)
 		if not t.dead and randf() < chance:
 			var nm: Dictionary = LillyKit.rules(src).get("necromancer", {})
-			Effects.run([{"type": "mark", "id": str(nm.get("mark", "lilly_mark")), "duration": Effects.num(nm.get("mark_time"), {}, 6.0),
+			var mt: float = Effects.num(nm.get("mark_time"), {}, 6.0)
+			Effects.run([{"type": "mark", "id": str(nm.get("mark", "lilly_mark")), "duration": mt,
 				"max_stacks": 1}], {"caster": src, "team": src.team, "target": t, "src_slot": "passive", "ability": "Veiled Necromancer"})
+			world.fx("lilly", {"k": "mark", "p": t.global_position, "u": t.net_id, "c": src.net_id, "dur": mt, "z": net_id, "always": true})
 
 
 ## Her item on-hit effects (the "attack" triggers of her items), at `onhit_scale` strength: damage, heals,
@@ -164,6 +171,12 @@ func _onhits(o: Champion, t: Unit) -> void:
 		if str(r.src) == "passive" or t.dead:
 			continue
 		o.trigger("attack", t, null, {"crit_hit": false, "onhit": true, "rank_mult": scale, "zombie": true}, str(r.key))
+
+
+func _on_death() -> void:
+	world.fx("lilly", {"k": "crumble", "p": global_position, "r": radius, "z": net_id, "var": variant_of(net_id),
+		"face": facing, "always": true})
+	super._on_death()
 
 
 func on_owner_recalled() -> void:

@@ -17,7 +17,15 @@ var dur := 0.6
 var w: World
 
 
+## Projectile looks (Kits.add_look): "lilly_bolt" (her basic attack), "lilly_card" (a loaded W card; the
+## projectile's `attack.card` / `sprite` name the card). Placeholder: the default drawing stays.
+static func register_looks() -> void:
+	pass
+
+
 static func play(world: World, data: Dictionary) -> void:
+	if str(data.get("k", "")) in ["hit", "mark"]:
+		return   # placeholder: the VFX layer draws hits and passive marks
 	var f := LillyFx.new()
 	f.w = world
 	f.k = str(data.get("k", ""))
@@ -37,7 +45,7 @@ static func play(world: World, data: Dictionary) -> void:
 		"revive": f.dur = 1.2
 		_: f.dur = 0.6
 	world.fx_layer.add_child(f)
-	var col: Color = data.get("c", Color(0.75, 0.45, 1.0))
+	var col: Color = data.get("col", Color(0.75, 0.45, 1.0))
 	match f.k:
 		"x", "x_warn":
 			Vfx.particles(world.fx_layer, f.position, col.lightened(0.3), 16, 260.0, 0.5, 3.0)
@@ -72,7 +80,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var p: float = clampf(t / maxf(dur, 0.01), 0.0, 1.0)
-	var col: Color = d.get("c", Color(0.75, 0.45, 1.0))
+	var col: Color = d.get("col", Color(0.75, 0.45, 1.0))
 	match k:
 		"x", "x_warn":
 			_draw_x(p, col)

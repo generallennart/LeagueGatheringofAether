@@ -6,6 +6,7 @@
   "gameplay_radius": 65,
   "rules": {
     "role": "mage",
+    "fx_events": {"fx": "lilly", "hits": true, "hitstop": {"aa": [0.0, 0.0], "q": [0.05, 3.0], "w": [0.04, 2.5], "e": [0.05, 4.0], "r": [0.06, 4.0], "zombie": [0.0, 0.0]}},
     "necromancer": {
       "mark": "lilly_mark", "mark_time": 6, "rise_range": 1200, "hunt": "lilly_hunt",
       "max": [1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 14, 15],
@@ -22,7 +23,7 @@
       }
     },
     "cards": {
-      "slot": "w", "load_time": 10, "projectile_speed": 1500, "projectile_size": 13,
+      "slot": "w", "load_time": 10, "projectile_speed": 1500, "projectile_size": 13, "look": "lilly_card",
       "list": ["murder", "pox", "smokestax", "bloodmoney", "exsanguinate", "sawinhalf"],
       "cards": {
         "murder": {
@@ -94,7 +95,7 @@
     "max_hp": 100, "hp_regen": 0.11, "max_mana": 30, "mana_regen": 0.16, "attack_damage": 3,
     "bonus_attack_speed": 0.015, "armor": 4.8, "magic_resist": 1.3, "ability_power": 0
   },
-  "attack": {"ranged": true, "projectile_speed": 1500, "projectile_color": "#c49bff", "projectile_size": 7},
+  "attack": {"ranged": true, "projectile_speed": 1500, "projectile_color": "#c49bff", "projectile_size": 7, "look": "lilly_bolt"},
   "passive": {
     "name": "Veiled Necromancer",
     "short_description": "Marked units that die near Lilly rise as zombies that fight for her. She can have up to {[1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 14, 15][min(level, 21.0) - 1.0]} zombies.",
@@ -124,7 +125,8 @@
            {"type": "dot", "id": "lilly_curse", "damage_type": "magic", "color": "#b77bff", "duration": 3, "interval": 0.5,
             "amount": "([60, 90, 120, 150, 180][rank - 1] + 0.45 * ap) / 3.0 * (1.25 if t_has('lilly_q_center') else 1.0)"},
            {"type": "slow", "id": "lilly_curse_slow", "amount": 0.2, "duration": 2},
-           {"type": "mark", "id": "lilly_mark", "duration": 6, "max_stacks": 1}
+           {"type": "mark", "id": "lilly_mark", "duration": 6, "max_stacks": 1},
+           {"type": "lilly_vfx", "fx": "mark", "at": "target", "dur": 6, "always": true}
          ]}
       ]
     },
@@ -143,10 +145,10 @@
       "cost": 80, "cooldown": [30, 27, 24, 21, 18],
       "targeting": "direction", "range": 1400, "cast_time": 0.5,
       "start_effects": [
-        {"type": "vfx", "kind": "line_warn", "length": 1400, "width": 220, "dur": 0.5, "color": "#7dff6a"}
+        {"type": "lilly_vfx", "fx": "e_line", "at": "self", "len": 1400, "w": 220, "dur": 0.5, "always": true, "color": "#7dff6a"}
       ],
       "effects": [
-        {"type": "lilly_vfx", "fx": "e_hit", "at": "self", "len": 1400, "w": 220},
+        {"type": "lilly_vfx", "fx": "e_hit", "at": "self", "len": 1400, "w": 220, "always": true},
         {"type": "beam", "length": 1400, "width": 220, "color": "#7dff6a", "effects": [
           {"type": "damage", "damage_type": "magic", "color": "#7dff6a", "vfx": "poison", "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.4 * ap"},
           {"type": "buff", "id": "lilly_hunt", "duration": 8, "add": {}},
