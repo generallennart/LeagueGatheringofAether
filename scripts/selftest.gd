@@ -2036,8 +2036,9 @@ func _test_feedback() -> void:
 	await _frames(2)
 	c.trinket_charges = 4
 	c.command("trinket", [center + Vector2(300, 0)])
-	checks["placing a Stealth Ward uses a charge and interrupts recall immediately"] = c.trinket_charges == 3 \
-		and c.recall_timer == 0.0 and int(c.net_state()[5]) & Unit.F_RECALL == 0
+	checks["placing a Stealth Ward uses a charge and keeps the recall going"] = c.trinket_charges == 3 \
+		and c.recall_timer > 0.0 and int(c.net_state()[5]) & Unit.F_RECALL != 0
+	c._cancel_recall()
 	var wards := world.units.filter(func(u): return u is Summon and u.is_ward and u.owner_unit == c)
 	checks["the ward has 3 health and 900 sight"] = wards.size() == 1 and is_equal_approx(wards[0].stats.max_hp, 3.0) and is_equal_approx(wards[0].stats.vision, 900.0)
 	await _frames(70)
@@ -2058,8 +2059,9 @@ func _test_feedback() -> void:
 	c.teleport(center)
 	c.trinket_charges = 1
 	c.command("recall", [])
-	checks["Oracle Lens starts a sweep and interrupts recall"] = c.recall_timer > 0.0 and c.use_trinket(c.global_position) \
-		and c.recall_timer == 0.0 and c.trinket_charges == 0 and c.oracle_until > world.time
+	checks["Oracle Lens starts a sweep and keeps the recall going"] = c.recall_timer > 0.0 and c.use_trinket(c.global_position) \
+		and c.recall_timer > 0.0 and c.trinket_charges == 0 and c.oracle_until > world.time
+	c._cancel_recall()
 	await _frames(20)
 	hidden.flags = hidden._compute_flags()
 	checks["Oracle Lens reveals and blinds hidden enemy wards"] = not hidden_before and world.can_see(hidden, c.team) and hidden.stats.vision == 0.0
@@ -2071,19 +2073,22 @@ func _test_feedback() -> void:
 	c.trinket_charges = 1
 	var far_at := c.global_position + Vector2(2500, 0)
 	c.command("recall", [])
-	checks["Farsight interrupts recall and places a visible one-hit ward far away"] = c.recall_timer > 0.0 \
-		and c.use_trinket(far_at) and c.recall_timer == 0.0 and world.units.any(func(u):
+	checks["Farsight keeps the recall going and places a visible one-hit ward far away"] = c.recall_timer > 0.0 \
+		and c.use_trinket(far_at) and c.recall_timer > 0.0 and world.units.any(func(u):
 			return u is Summon and not u.dead and u.global_position.distance_to(far_at) < 50.0 \
 				and u.display_name == "Farsight Ward" and u.owner_unit == c and is_equal_approx(u.stats.max_hp, 1.0) and not u.has_status("stealth"))
+	c._cancel_recall()
 	c.trinket_kind = "ward"
 
 	var ward_slot := c._free_slot()
 	c.items[ward_slot] = c.new_instance("control_ward")
 	c.command("recall", [])
-	checks["placing a Control Ward consumes the item and interrupts recall"] = c.recall_timer > 0.0 \
-		and c.use_item(ward_slot, c.global_position + Vector2(250, 0), 0) and c.recall_timer == 0.0 \
+	checks["placing a Control Ward consumes the item and keeps the recall going"] = c.recall_timer > 0.0 \
+		and c.use_item(ward_slot, c.global_position + Vector2(250, 0), 0) and c.recall_timer > 0.0 \
 		and c.items[ward_slot] == null and world.units.any(func(u):
 			return u is Summon and not u.dead and u.owner_unit == c and u.display_name == "Control Ward")
+
+	c._cancel_recall()
 
 	# Dynamic item suggestions.
 	var sugg := ItemAdvisor.suggest(c, 3)
