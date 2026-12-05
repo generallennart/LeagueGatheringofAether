@@ -1,5 +1,6 @@
 {
   "name": "Cloth Armor",
+  "icon": "icons/cloth_armor.webp",
   "cost": 300,
   "rarity": "basic",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Amplifying Tome",
+  "icon": "icons/amplifying_tome.webp",
   "cost": 435,
   "rarity": "basic",
   "tags": [

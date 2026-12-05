@@ -1,5 +1,6 @@
 {
   "name": "Oblivion Orb",
+  "icon": "icons/oblivion_orb.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

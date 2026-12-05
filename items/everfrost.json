@@ -1,5 +1,6 @@
 {
   "name": "Everfrost",
+  "icon": "icons/everfrost.webp",
   "cost": 2800,
   "rarity": "mythic",
   "from": [

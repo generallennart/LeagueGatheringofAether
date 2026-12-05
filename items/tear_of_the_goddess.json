@@ -1,5 +1,6 @@
 {
   "name": "Tear of the Goddess",
+  "icon": "icons/tear_of_the_goddess.webp",
   "cost": 400,
   "rarity": "basic",
   "tags": [

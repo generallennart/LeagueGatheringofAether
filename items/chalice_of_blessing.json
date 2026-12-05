@@ -1,5 +1,6 @@
 {
   "name": "Chalice of Blessing",
+  "icon": "icons/chalice_of_blessing.webp",
   "cost": 950,
   "rarity": "epic",
   "from": [

@@ -34,6 +34,7 @@ func ready(id: int) -> bool:
 
 
 func proc(id: int, cooldown: float) -> void:
+	_log("proc %d %s (cooldown %.1fs)" % [id, _name(id), cooldown])
 	timers[id] = c.world.time + cooldown
 	cd_total[id] = cooldown
 	_visual(id)
@@ -48,7 +49,24 @@ func proc(id: int, cooldown: float) -> void:
 
 ## Sends the rune's visual (RuneFx) to every client, at most every so often per rune.
 const FX_GAP := {8008: 2.0, 8010: 3.0, 8992: 1.0, 8359: 1.0, 8021: 0.8}
-const FX_NONE := [8351, 8137, 8304, 8345, 8313, 8324, 8360, 8317]
+const FX_NONE := [8214, 8351, 8137, 8304, 8345, 8313, 8324, 8360, 8317]
+const COMET_FLIGHT := 0.825   # League: the comet lands 0.825 s after it is thrown
+const COMET_RADIUS := 140.0
+
+
+## Itemtest log line (only with --itemtest / Game.debug_log).
+func _log(text: String) -> void:
+	if Game.debug_log:
+		print("[rune] t=%.2f %s: %s" % [c.world.time, c.display_name, text])
+
+
+static func _name(id: int) -> String:
+	for tree in Runes.TREES:
+		for i in 4:
+			for choice in Runes.row(tree, i):
+				if choice[0] == id:
+					return choice[1]
+	return ""
 
 
 func _visual(id: int) -> void:
@@ -57,9 +75,10 @@ func _visual(id: int) -> void:
 		return
 	_fx_last[id] = now
 	var d := {"id": id, "s": c.net_id, "pos": c.global_position}
-	if is_instance_valid(_fx_t) and not _fx_t.dead and _fx_t.global_position.distance_to(c.global_position) < 2500.0:
-		d.t = _fx_t.net_id
-		d.tp = _fx_t.global_position
+	if is_instance_valid(_fx_t) and not _fx_t.dead:
+		d.tp = _fx_t.global_position   # where the target stood at the proc (Arcane Comet aims here)
+		if _fx_t.global_position.distance_to(c.global_position) < 2500.0:
+			d.t = _fx_t.net_id
 	c.world.fx("rune", d)
 
 
@@ -340,7 +359,7 @@ func dealt(t: Unit, amount: float, tags: Dictionary) -> void:
 		proc(8128, 45)
 		var souls := int(state.get("souls", 0))
 		count("souls")
-		hit(t, lerpf(50.0, 80.0, progress()) + 8 * souls + 0.15 * c.stats.ability_power + 0.25 * bonus_ad())
+		hit(t, lerpf(40.0, 80.0, progress()) + 5 * souls + 0.15 * c.stats.ability_power + 0.25 * bonus_ad())
 	if ready(8139):
 		proc(8139, 20)
 		c.heal(lerpf(18.0, 35.0, progress()) + 0.10 * c.stats.ability_power + 0.20 * bonus_ad(), c)
@@ -351,12 +370,14 @@ func dealt(t: Unit, amount: float, tags: Dictionary) -> void:
 		proc(8143, 4)
 		buff(8143, 5, {"lethality": 10.0, "magic_pen": 8.0})
 	if (attack or spell) and ready(8214):
-		proc(8214, 2.5)
-		hit(t, lerpf(20.0, 60.0, progress()) + 0.10 * c.stats.ability_power + 0.15 * bonus_ad())
+		send_aery(t, false)
 	if spell:
 		if ready(8229):
+			# League: the comet is thrown from the champion at where the target stood when hit,
+			# and lands 0.825 s later. It doesn't track: a target that walks out of the circle dodges it.
 			proc(8229, lerpf(20.0, 8.0, progress()))
-			state.comet = {"at": t.global_position, "when": now + 0.65}
+			state.comet = {"at": t.global_position, "from": c.global_position, "when": now + COMET_FLIGHT}
+			_log("Arcane Comet launched from %s toward %s (lands in %.3fs)" % [str(c.global_position.round()), str(t.global_position.round()), COMET_FLIGHT])
 		elif has(8229):
 			var reduction := 0.05 if tags.get("dot", false) else (0.10 if tags.get("aoe", false) else 0.20)
 			timers[8229] = now + (float(timers[8229]) - now) * (1.0 - reduction)
@@ -517,8 +538,79 @@ func support(t: Unit) -> void:
 	if t != c and t.team == c.team and t.is_champion and has(8465):
 		state["guard_%d" % t.net_id] = c.world.time + 2.5
 	if t != c and t.team == c.team and t.is_champion and ready(8214):
-		proc(8214, 2.5)
-		give_shield(t, lerpf(30.0, 80.0, progress()) + 0.25 * c.stats.ability_power + 0.40 * bonus_ad(), 2, 8214)
+		send_aery(t, true)
+
+
+## Summon Aery (League): Aery flies from the champion to the target (0.45 s to an enemy, 0.35 s to an ally) and
+## only damages or shields when she arrives. She lingers on the target for 2 s, then flies home, slowly at
+## first and faster and faster. She can't be sent again until she is back, so her "cooldown" is that trip.
+const AERY_OUT_ENEMY := 0.45
+const AERY_OUT_ALLY := 0.35
+const AERY_LINGER := 2.0
+const AERY_BACK_SPEED := 250.0   # starting speed home...
+const AERY_BACK_ACCEL := 1800.0  # ...gaining this much speed per second
+
+
+func send_aery(t: Unit, shield: bool) -> void:
+	if state.has("aery"):
+		return
+	_fx_t = t
+	var fly := AERY_OUT_ALLY if shield else AERY_OUT_ENEMY
+	proc(8214, fly + AERY_LINGER + 0.8)
+	var amount: float = lerpf(20.0, 60.0, progress()) + 0.10 * c.stats.ability_power + 0.15 * bonus_ad()
+	if shield:
+		amount = lerpf(30.0, 80.0, progress()) + 0.25 * c.stats.ability_power + 0.40 * bonus_ad()
+	var now: float = c.world.time
+	state.aery = {"t": t.net_id, "shield": shield, "amount": amount, "pos": c.global_position, "phase": "out",
+		"arrive": now + fly, "leave": now + fly + AERY_LINGER, "speed": AERY_BACK_SPEED}
+	c.world.fx("rune", {"id": 8214, "k": "out", "s": c.net_id, "t": t.net_id, "pos": c.global_position,
+		"tp": t.global_position, "dur": fly, "linger": AERY_LINGER, "shield": shield})
+	_log("Aery sent toward %s (%s)" % [t.display_name, "shield" if shield else "damage"])
+
+
+func _tick_aery(delta: float) -> void:
+	var a: Dictionary = state.aery
+	var now: float = c.world.time
+	var target = c.world.entities.get(int(a.t))
+	var target_ok: bool = is_instance_valid(target) and target is Unit and not target.dead
+	match a.phase:
+		"out":
+			if not target_ok:
+				_aery_home(a)
+				return
+			a.pos = target.global_position
+			if now >= float(a.arrive):
+				if a.shield:
+					give_shield(target, float(a.amount), 2, 8214)
+				elif not c.dead:
+					hit(target, float(a.amount))
+				_log("Aery reached %s" % target.display_name)
+				a.phase = "linger"
+		"linger":
+			if target_ok:
+				a.pos = target.global_position
+			if now >= float(a.leave) or not target_ok:
+				_aery_home(a)
+		"back":
+			a.speed = float(a.speed) + AERY_BACK_ACCEL * delta
+			a.pos = Vector2(a.pos).move_toward(c.global_position, float(a.speed) * delta)
+			if Vector2(a.pos).distance_to(c.global_position) <= 12.0:
+				# Home: she can be sent again right away.
+				state.erase("aery")
+				timers[8214] = now
+				_log("Aery is back")
+
+
+func _aery_home(a: Dictionary) -> void:
+	a.phase = "back"
+	a.speed = AERY_BACK_SPEED
+	# HUD estimate of the flight home (the real one ends when she reaches the champion).
+	var dist := Vector2(a.pos).distance_to(c.global_position)
+	var est := (-AERY_BACK_SPEED + sqrt(AERY_BACK_SPEED * AERY_BACK_SPEED + 2.0 * AERY_BACK_ACCEL * dist)) / AERY_BACK_ACCEL
+	timers[8214] = c.world.time + est
+	cd_total[8214] = maxf(float(cd_total.get(8214, est)), est)
+	c.world.fx("rune", {"id": 8214, "k": "back", "s": c.net_id, "pos": a.pos, "shield": a.shield, "dur": est})
+	_log("Aery flies home (%.0f units)" % dist)
 
 
 func sustain(healed: float, consumable := false) -> void:
@@ -588,13 +680,22 @@ func tick(delta: float) -> void:
 			c.add_gold(25)
 		state.erase("triumph_pending")
 		state.erase("triumph")
+	if state.has("aery"):
+		_tick_aery(delta)
 	if state.has("comet") and now >= state.comet.when:
-		for t in c.world.query(state.comet.at, 140, c.team):
-			hit(t, lerpf(30.0, 130.0, progress()) + 0.05 * c.stats.ability_power + 0.1 * bonus_ad())
+		# The comet fizzles if its champion died while it was in the air.
+		if not c.dead:
+			var struck := 0
+			for t in c.world.query(state.comet.at, COMET_RADIUS, c.team):
+				hit(t, lerpf(30.0, 130.0, progress()) + 0.05 * c.stats.ability_power + 0.1 * bonus_ad())
+				struck += 1
+			_log("Arcane Comet landed at %s, hit %d" % [str(Vector2(state.comet.at).round()), struck])
 		state.erase("comet")
 	if state.has("scorch") and now >= state.scorch.when:
 		var target = c.world.entities.get(state.scorch.id)
-		if is_instance_valid(target): hit(target, lerpf(30, 60, progress()), "magic")
+		if is_instance_valid(target) and not target.dead:
+			hit(target, lerpf(30, 60, progress()), "magic")
+			c.world.fx("rune", {"id": 8237, "k": "burn", "s": c.net_id, "t": target.net_id, "tp": target.global_position, "pos": c.global_position})
 		state.erase("scorch")
 	if state.has("aftershock") and now >= state.aftershock:
 		c.world.fx("rune", {"id": 8439, "k": "boom", "s": c.net_id, "pos": c.global_position})

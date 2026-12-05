@@ -1,5 +1,6 @@
 {
   "name": "Iceborn Gauntlet",
+  "icon": "icons/iceborn_gauntlet.webp",
   "cost": 3000,
   "rarity": "mythic",
   "from": [

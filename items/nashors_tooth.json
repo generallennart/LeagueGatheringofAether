@@ -1,5 +1,6 @@
 {
   "name": "Nashor's Tooth",
+  "icon": "icons/nashors_tooth.webp",
   "cost": 3200,
   "rarity": "legendary",
   "from": [

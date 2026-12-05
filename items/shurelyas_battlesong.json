@@ -1,5 +1,6 @@
 {
   "name": "Shurelya's Battlesong",
+  "icon": "icons/shurelyas_battlesong.webp",
   "cost": 2300,
   "rarity": "mythic",
   "from": [

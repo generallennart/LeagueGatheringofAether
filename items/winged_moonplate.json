@@ -1,5 +1,6 @@
 {
   "name": "Winged Moonplate",
+  "icon": "icons/winged_moonplate.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

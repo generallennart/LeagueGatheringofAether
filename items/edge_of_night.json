@@ -1,5 +1,6 @@
 {
   "name": "Edge of Night",
+  "icon": "icons/edge_of_night.webp",
   "cost": 2900,
   "rarity": "legendary",
   "from": [

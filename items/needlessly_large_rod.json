@@ -1,5 +1,6 @@
 {
   "name": "Needlessly Large Rod",
+  "icon": "icons/needlessly_large_rod.webp",
   "cost": 1250,
   "rarity": "basic",
   "tags": [

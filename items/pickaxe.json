@@ -1,5 +1,6 @@
 {
   "name": "Pickaxe",
+  "icon": "icons/pickaxe.webp",
   "cost": 875,
   "rarity": "basic",
   "tags": [

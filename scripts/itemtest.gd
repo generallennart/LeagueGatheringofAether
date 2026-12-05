@@ -67,6 +67,7 @@ extends Node
 ##   hits:N         the enemy hits A N times at once (1 damage each)   mhits:N   a fresh enemy minion hits A N times at once
 
 ## Steps added for Hackan (any character can use them):
+##   runes          print A's rune cooldowns and rune state (pair with --runes=ID,ID,... : A runs exactly those runes)
 ##   aface:DEG      A turns to look toward DEG degrees (0 = right, 180 = left), e.g. away from the enemy
 
 var world: World
@@ -101,6 +102,13 @@ func _ready() -> void:
 			c.cheat("level")
 		c.max_ranks()
 	_give(a, str(Game.cmdline.get("itemtest", "")))
+	if Game.cmdline.has("runes"):
+		# --runes=8229,8226,8237: A runs exactly these runes (the first is the keystone); the enemy runs none.
+		var ids: Array = Array(str(Game.cmdline.runes).split(",", false)).map(func(x): return int(x))
+		a.rune_state = RuneState.new(a, {"major": [ids[0]], "minor": ids.slice(1), "shards": []})
+		b.rune_state = null
+		a.recompute_stats()
+		print("[itemtest] A runes: ", ids.map(func(x): return "%d %s" % [x, RuneState._name(x)]))
 	if Game.cmdline.has("summoners"):
 		a.summoners = Array(str(Game.cmdline.summoners).split(",", false)).filter(func(s): return Game.summoners.has(s))
 		print("[itemtest] A summoners: ", a.summoners)
@@ -541,6 +549,12 @@ func _ready() -> void:
 				await _wait(0.05)
 			"wait":
 				await _wait(v)
+			"runes":
+				# A's rune timers (cooldown left) and rune state.
+				var left := {}
+				for rid in a.rune_state.timers if a.rune_state != null else {}:
+					left[rid] = snappedf(maxf(float(a.rune_state.timers[rid]) - world.time, 0.0), 0.01)
+				print("[itemtest] runes cooldowns=%s state=%s" % [str(left), str(a.rune_state.state) if a.rune_state != null else "{}"])
 			"stats":
 				_print_stats("A", a)
 				_print_stats("B", b)

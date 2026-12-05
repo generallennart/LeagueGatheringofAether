@@ -1,5 +1,6 @@
 {
   "name": "Frostfire Gauntlet",
+  "icon": "icons/frostfire_gauntlet.webp",
   "cost": 2800,
   "rarity": "mythic",
   "from": [

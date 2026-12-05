@@ -1,5 +1,6 @@
 {
   "name": "Eclipse",
+  "icon": "icons/eclipse.webp",
   "cost": 3100,
   "rarity": "mythic",
   "from": [

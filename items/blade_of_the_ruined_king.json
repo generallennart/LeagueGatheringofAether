@@ -1,5 +1,6 @@
 {
   "name": "Blade of The Ruined King",
+  "icon": "icons/blade_of_the_ruined_king.webp",
   "cost": 3300,
   "rarity": "legendary",
   "from": [

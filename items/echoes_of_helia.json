@@ -1,5 +1,6 @@
 {
   "name": "Echoes of Helia",
+  "icon": "icons/echoes_of_helia.webp",
   "cost": 2300,
   "rarity": "mythic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Luden's Tempest",
+  "icon": "icons/ludens_tempest.webp",
   "cost": 3200,
   "rarity": "mythic",
   "from": [

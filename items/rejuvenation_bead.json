@@ -1,5 +1,6 @@
 {
   "name": "Rejuvenation Bead",
+  "icon": "icons/rejuvenation_bead.webp",
   "cost": 300,
   "rarity": "basic",
   "tags": [

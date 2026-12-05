@@ -1,5 +1,6 @@
 {
   "name": "Night Harvester",
+  "icon": "icons/night_harvester.webp",
   "cost": 3200,
   "rarity": "mythic",
   "from": [

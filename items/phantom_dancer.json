@@ -1,5 +1,6 @@
 {
   "name": "Phantom Dancer",
+  "icon": "icons/phantom_dancer.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

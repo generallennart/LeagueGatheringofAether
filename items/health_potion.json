@@ -1,5 +1,6 @@
 {
   "name": "Health Potion",
+  "icon": "icons/health_potion.webp",
   "cost": 50,
   "rarity": "consumable",
   "tags": [

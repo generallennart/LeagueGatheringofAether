@@ -1,5 +1,6 @@
 {
   "name": "Sapphire Crystal",
+  "icon": "icons/sapphire_crystal.webp",
   "cost": 350,
   "rarity": "basic",
   "tags": [

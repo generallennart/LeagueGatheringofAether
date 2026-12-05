@@ -1,5 +1,6 @@
 {
   "name": "Mercurial Scimitar",
+  "icon": "icons/mercurial_scimitar.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

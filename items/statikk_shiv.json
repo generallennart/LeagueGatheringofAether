@@ -1,5 +1,6 @@
 {
   "name": "Statikk Shiv",
+  "icon": "icons/statikk_shiv.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

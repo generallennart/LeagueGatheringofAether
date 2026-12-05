@@ -1,5 +1,6 @@
 {
   "name": "Spectre's Cowl",
+  "icon": "icons/spectres_cowl.webp",
   "cost": 1250,
   "rarity": "epic",
   "from": [

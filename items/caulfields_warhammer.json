@@ -1,5 +1,6 @@
 {
   "name": "Caulfield's Warhammer",
+  "icon": "icons/caulfields_warhammer.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

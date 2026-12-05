@@ -1,5 +1,6 @@
 {
   "name": "Zeal",
+  "icon": "icons/zeal.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

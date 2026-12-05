@@ -1,5 +1,6 @@
 {
   "name": "Muramana",
+  "icon": "icons/muramana.webp",
   "cost": 3000,
   "rarity": "transform",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Bandleglass Mirror",
+  "icon": "icons/bandleglass_mirror.webp",
   "cost": 950,
   "rarity": "epic",
   "from": [

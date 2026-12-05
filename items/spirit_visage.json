@@ -1,5 +1,6 @@
 {
   "name": "Spirit Visage",
+  "icon": "icons/spirit_visage.webp",
   "cost": 2900,
   "rarity": "legendary",
   "from": [

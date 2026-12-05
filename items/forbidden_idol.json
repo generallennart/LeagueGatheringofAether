@@ -1,5 +1,6 @@
 {
   "name": "Forbidden Idol",
+  "icon": "icons/forbidden_idol.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

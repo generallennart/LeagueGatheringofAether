@@ -124,7 +124,6 @@ var bot_plan: Array = []
 var rec_mode := "dynamic"       # autobuy without your own build: "dynamic" (ItemAdvisor) or "preset"
 var _dyn_goal := ""             # the item dynamic autobuy is working toward
 var bot_position := "auto"     # lobby position: top / jungle / mid / adc / support (auto = filled by the map)
-var bot_personality := "standard"   # see BotBrain.PERSONALITIES
 var bot_difficulty := "normal"  # brick / normal / scripting (see BotBrain)
 var brain: BotBrain = null     # host: the bot AI while is_bot
 var disabled_slots: Dictionary = {}   # ability slot -> true: can't be cast (set by a character kit, e.g. Ava's team vote)
@@ -176,7 +175,6 @@ func setup(d: Dictionary) -> void:
 	bot_difficulty = BotBrain.level_name(d.get("difficulty", "normal"))
 	bot_lane = int(d.get("lane", 0))
 	bot_position = BotBrain.position_name(d.get("position", "auto"))
-	bot_personality = BotBrain.persona_name(d.get("personality", "standard"))
 	def = Game.characters.get(char_id, {})
 	if def.is_empty():
 		def = {"id": char_id, "name": "???", "color": Color.MAGENTA, "stats": Content.DEFAULT_STATS.duplicate(),
@@ -1862,7 +1860,8 @@ func use_item(slot: int, aim: Vector2, tid: int, approach := false) -> bool:
 		cd *= 0.85
 	inst.cd = cd
 	inst.cd_total = maxf(cd, 0.01)
-	_cancel_recall()
+	if not _places_ward_only(ab):
+		_cancel_recall()
 	if ab.targeting != "self":
 		face(ctx.pos)
 	world.fx("cast", {"p": global_position, "c": it.color, "v": net_id, "d": Vector2(ctx.dir).angle(), "s": "item"})
@@ -2159,6 +2158,19 @@ func _tick_trinket(delta: float) -> void:
 		trinket_cd = 0.0
 
 
+## True for an item active whose only effects place wards (e.g. Control Ward). Like League,
+## placing a ward (trinket or item) does not interrupt a recall; any other item active does.
+func _places_ward_only(ab: Dictionary) -> bool:
+	var effects = ab.get("effects", [])
+	if not (effects is Array) or effects.is_empty():
+		return false
+	for e in effects:
+		if not (e is Dictionary) or str(e.get("type", "")) != "summon" or not bool(e.get("ward", false)):
+			return false
+	return true
+
+
+## Trinkets never interrupt a recall (League parity): wards, Oracle Lens and Farsight all keep it going.
 ## Places a Stealth Ward at `aim` (up to 600 away; further away we first walk into range).
 func use_trinket(aim: Vector2, approach := false) -> bool:
 	if dead or trinket_charges <= 0 or not aim.is_finite() or has_status("stasis") or forced != null or attack_action_locked():
@@ -2167,7 +2179,6 @@ func use_trinket(aim: Vector2, approach := false) -> bool:
 		return false
 	if trinket_kind == "oracle":
 		trinket_charges -= 1
-		_cancel_recall()
 		oracle_until = world.time + ORACLE_TIME
 		_oracle_t = 0.0
 		world.fx("oracle", {"s": net_id, "dur": ORACLE_TIME, "r": ORACLE_RADIUS, "team": team, "only_team": team})
@@ -2177,7 +2188,6 @@ func use_trinket(aim: Vector2, approach := false) -> bool:
 			return false
 		var spot := world.map.nearest_open(global_position + (aim - global_position).limit_length(float(FARSIGHT.range)))
 		trinket_charges -= 1
-		_cancel_recall()
 		face(spot)
 		place_farsight(spot)
 		return true
@@ -2185,7 +2195,6 @@ func use_trinket(aim: Vector2, approach := false) -> bool:
 		return _queue_cast("trinket", 0, aim, 0, TRINKET)
 	var at := world.map.nearest_open(global_position + (aim - global_position).limit_length(float(TRINKET.range)))
 	trinket_charges -= 1
-	_cancel_recall()
 	face(at)
 	place_ward(at)
 	return true

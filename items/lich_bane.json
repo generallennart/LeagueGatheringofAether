@@ -1,5 +1,6 @@
 {
   "name": "Lich Bane",
+  "icon": "icons/lich_bane.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

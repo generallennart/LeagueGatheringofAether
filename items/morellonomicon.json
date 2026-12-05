@@ -1,5 +1,6 @@
 {
   "name": "Morellonomicon",
+  "icon": "icons/morellonomicon.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

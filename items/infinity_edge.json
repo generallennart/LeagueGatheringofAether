@@ -1,5 +1,6 @@
 {
   "name": "Infinity Edge",
+  "icon": "icons/infinity_edge.webp",
   "cost": 3400,
   "rarity": "mythic",
   "from": [

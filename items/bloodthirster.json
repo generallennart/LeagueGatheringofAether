@@ -1,5 +1,6 @@
 {
   "name": "Bloodthirster",
+  "icon": "icons/bloodthirster.webp",
   "cost": 3400,
   "rarity": "legendary",
   "from": [

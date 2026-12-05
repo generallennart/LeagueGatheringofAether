@@ -1,5 +1,6 @@
 {
   "name": "Navori Quickblades",
+  "icon": "icons/navori_quickblades.webp",
   "cost": 3400,
   "rarity": "mythic",
   "from": [

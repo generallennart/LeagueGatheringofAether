@@ -1,5 +1,6 @@
 {
   "name": "Kraken Slayer",
+  "icon": "icons/kraken_slayer.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

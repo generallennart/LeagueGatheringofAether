@@ -1,5 +1,6 @@
 {
   "name": "Gustwalker Hatchling",
+  "icon": "icons/gustwalker_hatchling.webp",
   "cost": 450,
   "rarity": "jungle",
   "tags": [

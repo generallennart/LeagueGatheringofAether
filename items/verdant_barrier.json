@@ -1,5 +1,6 @@
 {
   "name": "Verdant Barrier",
+  "icon": "icons/verdant_barrier.webp",
   "cost": 1000,
   "rarity": "epic",
   "from": [

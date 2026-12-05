@@ -1,5 +1,6 @@
 {
   "name": "Locket of the Iron Solari",
+  "icon": "icons/locket_of_the_iron_solari.webp",
   "cost": 2300,
   "rarity": "mythic",
   "from": [

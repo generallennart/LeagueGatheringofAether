@@ -1,5 +1,6 @@
 {
   "name": "Phage",
+  "icon": "icons/phage.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [
