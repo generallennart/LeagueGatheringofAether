@@ -239,7 +239,7 @@ func begin() -> void:
 		var c: Champion = spawn("champion", {"peer": pid, "team": t, "character": p.character, "name": p.name, "gold": start_gold,
 			"bot": bool(p.get("bot", false)) or gone, "difficulty": str(p.get("difficulty", "normal")),
 			"pos": map.spawn_point(t) + off, "lane": role, "summoners": sums, "runes": p.get("runes", {}),
-			"position": roles[pid].position, "personality": str(p.get("personality", "standard"))})
+			"position": roles[pid].position})
 		for k in int(map.data.get("start_level", 1)) - 1:
 			c.cheat("level")
 		if mayhem:

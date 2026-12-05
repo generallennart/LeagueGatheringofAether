@@ -123,7 +123,6 @@ var bot_plan: Array = []
 var rec_mode := "dynamic"       # autobuy without your own build: "dynamic" (ItemAdvisor) or "preset"
 var _dyn_goal := ""             # the item dynamic autobuy is working toward
 var bot_position := "auto"     # lobby position: top / jungle / mid / adc / support (auto = filled by the map)
-var bot_personality := "standard"   # see BotBrain.PERSONALITIES
 var bot_difficulty := "normal"  # brick / normal / scripting (see BotBrain)
 var brain: BotBrain = null     # host: the bot AI while is_bot
 var disabled_slots: Dictionary = {}   # ability slot -> true: can't be cast (set by a character kit, e.g. Ava's team vote)
@@ -175,7 +174,6 @@ func setup(d: Dictionary) -> void:
 	bot_difficulty = BotBrain.level_name(d.get("difficulty", "normal"))
 	bot_lane = int(d.get("lane", 0))
 	bot_position = BotBrain.position_name(d.get("position", "auto"))
-	bot_personality = BotBrain.persona_name(d.get("personality", "standard"))
 	def = Game.characters.get(char_id, {})
 	if def.is_empty():
 		def = {"id": char_id, "name": "???", "color": Color.MAGENTA, "stats": Content.DEFAULT_STATS.duplicate(),

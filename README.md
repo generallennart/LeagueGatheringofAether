@@ -85,8 +85,8 @@ Each bot in the lobby has a difficulty (the host picks it next to the bot; new b
 Bots understand abilities by reading their effects (`scripts/ai/bot_kit.gd`), so custom characters
 work too; the bundled ones also have curated builds and skill orders.
 
-### Bot positions and personalities
-Next to its difficulty, every bot has a **position** and a **personality** (host picks them in the lobby).
+### Bot positions
+Next to its difficulty (skill), every bot has a **position** (host picks it in the lobby).
 
 | Position | |
 |---|---|
@@ -94,16 +94,6 @@ Next to its difficulty, every bot has a **position** and a **personality** (host
 | Toplane / Midlane / ADC | goes to that lane (on maps that have it) |
 | Jungle | jungles (maps with a jungle) |
 | Support | sticks to its ADC, leaves the farm, helps allies fighting nearby |
-
-| Personality | |
-|---|---|
-| Standard | baseline |
-| Teamplayer | supportive: joins allies' fights, peels for them, bolder with them around |
-| E-Kitten | takes no resources (no farm, no kills), follows the richest ally and pushes them up; enchanter items |
-| Draven | only cares about itself: steals kills, holds its damage until it can kill alone, ignores allies and their calls, and ? pings them while dead |
-| Loner | keeps a bit of distance from teammates and stays in its own lane |
-| Mastermind | macro first: towers, objectives, invades the enemy jungle when it's safe; avoids even skirmishes; pings On My Way, Assist Me and jungle timers |
-| Goofball | plays for clips: off-meta builds (AP on AD champions...), level 1 invades, flashy Flash plays, wanders lanes - but reacts and dodges a bit better to make up for it |
 
 Normal and Scripting bots also play by their champion's **class** (`BotKit.CLASSES`, or
 `"rules": {"class": ...}` in character.json): assassins pick off low-health squishies and wait until
