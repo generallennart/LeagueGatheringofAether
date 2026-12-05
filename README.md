@@ -292,7 +292,9 @@ so their preset and Adaptive Force give attack damage. In a match your keystone 
 with its cooldown and stacks, and its name pops up above your champion when it goes off.
 The roster mixes historical League patches. Hover a rune in the editor to see its version.
 Phase Rush and Stormraider's Surge are separate choices. Lethal Tempo uses the 12.19 version:
-six stacks increase range and lift the attack speed cap. Effects are adapted to CusOba's
+six stacks increase range and lift the attack speed cap. Arcane Comet is thrown from you and lands
+0.825 s later where the target stood when hit (it can be dodged); Summon Aery flies out (0.45 s), lingers
+2 s, then flies home before she can be sent again. Effects are adapted to CusOba's
 combat, shop, and vision systems.
 
 Hold **Tab** and click **Rune actions** to use Biscuits, Predator, Minion Dematerializer,

@@ -6,7 +6,7 @@ extends Node2D
 ## Registered like a kit (see Kits._kits) so the engine never names it.
 
 const DURS := {8112: 0.75, 8128: 1.15, 8446: 1.1, 8005: 0.8, 8008: 0.9, 8021: 0.8, 8010: 1.2, 9923: 0.9, 8214: 0.75,
-	8229: 1.05, 8230: 0.9, 8231: 0.9, 8437: 0.85, 8439: 2.5, 8465: 1.1, 8351: 3.0, 8369: 0.8, 8126: 0.45, 8139: 0.7,
+	8229: 1.35, 8230: 0.9, 8231: 0.9, 8437: 0.85, 8439: 2.5, 8465: 1.1, 8351: 3.0, 8369: 0.8, 8126: 0.45, 8139: 0.7,
 	8143: 0.6, 8237: 0.7, 8992: 0.5, 8473: 0.7, 8225: 0.9, 8359: 0.6, 8124: 0.9}
 
 static var _add_mat: CanvasItemMaterial = null
@@ -99,6 +99,9 @@ func setup(data: Dictionary) -> void:
 	id = int(d.get("id", 0))
 	k = str(d.get("k", ""))
 	dur = float(DURS.get(id, 0.7)) if k == "" else 0.8
+	if id == 8214:
+		# Out: flight + linger. Back: a generous cap; _aery_step ends it when she reaches the champion.
+		dur = float(d.get("dur", 0.45)) + float(d.get("linger", 0.0)) if k == "out" else float(d.get("dur", 0.5)) + 1.5
 	col = Runes.tree_color(id)
 	rng.seed = Time.get_ticks_usec() ^ id
 	z_index = 9
@@ -108,6 +111,15 @@ func setup(data: Dictionary) -> void:
 	add_child(glow)
 	var tp := _tp()
 	match id:
+		8237:
+			if k == "burn":
+				_spray(tp + Vector2(0, -25), 26, 50.0, 220.0, [Color(1.0, 0.55, 0.15), Color(1.0, 0.85, 0.3), Color(0.9, 0.2, 0.1)], 0.0, -260.0)
+			else:
+				_spray(tp + Vector2(0, -35), 8, 30.0, 110.0, [Color(1.0, 0.6, 0.2), Color(1.0, 0.85, 0.4)], 0.0, -120.0)
+		8214:
+			if k == "out":
+				var c2: Color = Color(0.45, 1.0, 0.7) if d.get("shield", false) else Color(0.6, 0.75, 1.0)
+				_spray(tp + Vector2(0, -45), 16, 80.0, 260.0, [c2, Color.WHITE, Color(0.85, 0.7, 1.0)], float(d.get("dur", 0.4)))
 		8112:
 			_spray(tp + Vector2(0, -30), 26, 120.0, 460.0, [Color(1.0, 0.35, 0.85), Color.WHITE, Color(0.8, 0.5, 1.0)], 0.12)
 		8128:
@@ -117,7 +129,9 @@ func setup(data: Dictionary) -> void:
 		8005, 8369, 8359:
 			_spray(tp + Vector2(0, -40), 20, 120.0, 380.0, [Color(1.0, 0.85, 0.3), Color(1.0, 0.95, 0.6)], 0.15 if id == 8005 else 0.0, 500.0, 2 if id != 8005 else 0)
 		8229:
-			_spray(tp, 30, 140.0, 420.0, [Color(0.55, 0.75, 1.0), Color(0.85, 0.5, 1.0), Color.WHITE], 0.65)
+			# Debris and star shards burst where the comet lands (the target's spot when it was hit).
+			_spray(_comet_land(), 34, 140.0, 460.0, [Color(0.55, 0.75, 1.0), Color(0.85, 0.5, 1.0), Color.WHITE], COMET_FLIGHT)
+			_spray(_comet_land() + Vector2(0, -10), 12, 60.0, 220.0, [Color(0.75, 0.6, 1.0), Color(0.5, 0.7, 1.0)], COMET_FLIGHT, 500.0, 1)
 		8439:
 			if k == "boom":
 				_spray(_sp(), 40, 200.0, 620.0, [Color(0.95, 0.75, 0.35), Color(0.6, 0.5, 0.35), Color(1.0, 0.95, 0.7)], 0.0, 600.0, 1)
@@ -157,6 +171,20 @@ func _head(nid, fallback: Vector2) -> Vector2:
 
 func _process(delta: float) -> void:
 	t += delta
+	if id == 8214:
+		_aery_step(delta)
+		# Aery leaves a trail of motes.
+		var at := _aery_pos()
+		parts.append({"p": at + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5)), "v": Vector2(rng.randf_range(-25, 25), rng.randf_range(-30, 10)),
+			"s": rng.randf_range(1.2, 2.6), "col": [Color(0.65, 0.8, 1.0), Color(0.9, 0.8, 1.0), Color.WHITE][rng.randi() % 3],
+			"life": rng.randf_range(0.25, 0.45), "age": 0.0, "delay": t, "g": -30.0, "shape": 0, "rot": 0.0})
+	if id == 8229 and t < COMET_FLIGHT:
+		# The comet sheds sparkles along its flight.
+		var head := _comet_pos(t / COMET_FLIGHT)
+		for i in 2:
+			parts.append({"p": head + Vector2(rng.randf_range(-8, 8), rng.randf_range(-8, 8)), "v": Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 20)),
+				"s": rng.randf_range(1.5, 3.5), "col": [Color(0.6, 0.75, 1.0), Color(0.85, 0.55, 1.0), Color.WHITE][rng.randi() % 3],
+				"life": rng.randf_range(0.25, 0.45), "age": 0.0, "delay": t, "g": 60.0, "shape": 0, "rot": 0.0})
 	if t >= dur + 0.05:
 		queue_free()
 		return
@@ -209,6 +237,7 @@ func _draw_glow() -> void:
 		8465: _guardian(g, f, sp, tp, true)
 		8437: _grasp(g, f, sp, tp, true)
 		8369, 8359: _rings(g, f, tp, Color(1.0, 0.85, 0.35), 2)
+		8237: _scorch(g, f, tp)
 		_:
 			soft(g, tp + Vector2(0, -35), 60.0, col, 0.8 * (1.0 - f))
 			ring(g, tp, 30.0 + 70.0 * f, Color(col, 0.9 * (1.0 - f)), 4.0)
@@ -399,53 +428,149 @@ func _hail(g: CanvasItem, f: float, sp: Vector2, tp: Vector2) -> void:
 		g.draw_line(p - dir * 18.0, p + dir * 10.0, Color(1, 0.9, 0.9, a), 2.0, true)
 
 
-func _aery(g: CanvasItem, f: float, sp: Vector2, tp: Vector2) -> void:
-	var c := Color(0.6, 0.7, 1.0)
-	var from := sp + Vector2(0, -70)
-	var to := tp + Vector2(0, -40)
-	var u := clampf(t / 0.45, 0.0, 1.0)
-	var ctrl := from.lerp(to, 0.5) + Vector2(0, -110)
-	var p := from.lerp(ctrl, u).lerp(ctrl.lerp(to, u), u)
-	if u < 1.0:
-		for i in 8:
-			var uu := maxf(u - i * 0.03, 0.0)
-			var q := from.lerp(ctrl, uu).lerp(ctrl.lerp(to, uu), uu)
-			g.draw_circle(q, 6.0 - i * 0.6, Color(c, 0.6 - i * 0.07))
-		soft(g, p, 26.0, c, 1.0)
-		g.draw_circle(p, 5.0, Color(1, 1, 1, 0.95))
-		# Little wings.
-		var fl := sin(t * 40.0) * 6.0
-		g.draw_line(p, p + Vector2(-12, -4 - fl), Color(0.9, 0.95, 1.0, 0.9), 2.0, true)
-		g.draw_line(p, p + Vector2(12, -4 - fl), Color(0.9, 0.95, 1.0, 0.9), 2.0, true)
+## Scorch: the hit leaves an ember on the target; a second later ("burn") it bursts into flame.
+func _scorch(g: CanvasItem, f: float, tp: Vector2) -> void:
+	var orange := Color(1.0, 0.5, 0.12)
+	var at := _head(d.get("t"), tp)
+	if k == "burn":
+		soft(g, tp + Vector2(0, -35), 95.0, orange, 1.0 - f)
+		for i in 7:
+			var x := (i - 3) * 11.0
+			var h := (40.0 + 25.0 * sin(i * 1.9)) * sin(clampf(f * 1.4, 0.0, 1.0) * PI)
+			var base := tp + Vector2(x, -5)
+			g.draw_line(base, base + Vector2(sin(t * 18.0 + i) * 5.0, -h), Color(orange.lerp(Color(1, 0.9, 0.4), i % 2), 0.9 * (1.0 - f)), 7.0, true)
+		ring(g, tp, 25.0 + 60.0 * f, Color(orange, 1.0 - f), 4.0)
 	else:
-		var b := clampf((t - 0.45) / 0.3, 0.0, 1.0)
-		soft(g, to, 60.0, c, 1.0 - b)
-		ring(g, tp, 20.0 + 60.0 * b, Color(c, 1.0 - b), 3.0)
+		var a := 1.0 - f
+		soft(g, at, 26.0, orange, a)
+		g.draw_circle(at, 4.0 + 2.0 * sin(t * 25.0), Color(1.0, 0.9, 0.5, a))
 
 
-func _comet(g: CanvasItem, f: float, tp: Vector2) -> void:
-	var land := 0.65
+## Summon Aery: "out" flies from where the champion stood to the (moving) target in d.dur seconds, bursts on
+## arrival and flutters around the target for d.linger seconds. "back" flies from there to the (moving)
+## champion, slow at first and accelerating like the server's Aery (RuneState.AERY_BACK_*).
+var _aery_p := Vector2.INF
+var _aery_v := 250.0
+
+
+func _aery_pos() -> Vector2:
+	var bob := Vector2(0, -70.0 + sin(t * 14.0) * 4.0)
+	if k == "back":
+		return (_aery_p if _aery_p != Vector2.INF else Vector2(d.get("pos", _sp()))) + bob
+	var fly := maxf(float(d.get("dur", 0.45)), 0.01)
+	var goal := _tp()
+	if t < fly:
+		var u := t / fly
+		return Vector2(d.get("pos", Vector2.ZERO)).lerp(goal, u) + bob + Vector2(0, -sin(u * PI) * 60.0)
+	# Lingering: she circles the target.
+	var an := (t - fly) * 5.0
+	return goal + bob + Vector2(cos(an) * 34.0, sin(an) * 14.0 - 10.0)
+
+
+func _aery_step(delta: float) -> void:
+	if k != "back":
+		return
+	if _aery_p == Vector2.INF:
+		_aery_p = Vector2(d.get("pos", _sp()))
+	_aery_v += 1800.0 * delta
+	_aery_p = _aery_p.move_toward(_sp(), _aery_v * delta)
+	if _aery_p.distance_to(_sp()) <= 12.0 and t < dur - 0.2:
+		dur = t + 0.2   # home: a short fade
+
+
+func _aery(g: CanvasItem, f: float, _sp: Vector2, tp: Vector2) -> void:
+	var c: Color = Color(0.45, 1.0, 0.7) if d.get("shield", false) else Color(0.6, 0.72, 1.0)
+	var fly := float(d.get("dur", 0.45))
+	var fade := clampf((dur - t) / 0.2, 0.0, 1.0)
+	var p := _aery_pos()
+	soft(g, p, 30.0, c, fade)
+	# Wings: two pairs of fluttering petals.
+	var flap := sin(t * 38.0)
+	for side in [-1.0, 1.0]:
+		var w1 := PackedVector2Array([p, p + Vector2(side * 15.0, -9.0 - flap * 6.0), p + Vector2(side * 18.0, -1.0 - flap * 3.0)])
+		var w2 := PackedVector2Array([p, p + Vector2(side * 12.0, 5.0 + flap * 3.0), p + Vector2(side * 6.0, 8.0)])
+		g.draw_colored_polygon(w1, Color(0.85, 0.92, 1.0, 0.85 * fade))
+		g.draw_colored_polygon(w2, Color(c, 0.75 * fade))
+	g.draw_circle(p, 5.5, Color(c.lightened(0.4), fade))
+	g.draw_circle(p, 3.0, Color(1, 1, 1, fade))
+	if k == "out" and t >= fly:
+		# Arrival: a burst of light on the target (and a ring for a shield).
+		var b := clampf((t - fly) / 0.4, 0.0, 1.0)
+		if b < 1.0:
+			var to := tp + Vector2(0, -45)
+			soft(g, to, 70.0, c, 1.0 - b)
+			g.draw_circle(to, 14.0 * (1.0 - b), Color(1, 1, 1, 1.0 - b))
+			ring(g, tp, 25.0 + 65.0 * b, Color(c, 1.0 - b), 3.5)
+			if d.get("shield", false):
+				g.draw_arc(to, 46.0, 0.0, TAU, 32, Color(c, 0.8 * (1.0 - b)), 3.0, true)
+
+
+## Arcane Comet: thrown from the champion (d.pos, where they stood) in a high arc, landing COMET_FLIGHT
+## seconds later on d.tp, the spot where the target stood when the ability hit. It never follows the target.
+const COMET_FLIGHT := 0.825
+const COMET_RADIUS := 140.0
+
+
+func _comet_from() -> Vector2:
+	return Vector2(d.get("pos", _sp())) + Vector2(0, -80)
+
+
+func _comet_land() -> Vector2:
+	return Vector2(d.get("tp", d.get("pos", Vector2.ZERO)))
+
+
+## Point on the comet's arc, u from 0 (leaving the champion) to 1 (impact).
+func _comet_pos(u: float) -> Vector2:
+	var a := _comet_from()
+	var b := _comet_land()
+	var height := 260.0 + 0.35 * a.distance_to(b)
+	var ctrl := a.lerp(b, 0.5) + Vector2(0, -height * 2.0)
+	u = clampf(u, 0.0, 1.0)
+	return a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
+
+
+func _comet(g: CanvasItem, f: float, _tp: Vector2) -> void:
+	var land := _comet_land()
 	var blue := Color(0.5, 0.65, 1.0)
-	if t < land:
-		var u := t / land
-		var start := tp + Vector2(260, -620)
-		var p := start.lerp(tp, ease(u, 1.8))
-		var dir := (tp - start).normalized()
-		for i in 10:
-			g.draw_circle(p - dir * i * 16.0, 16.0 - i * 1.3, Color(blue.lerp(Color(0.8, 0.4, 1.0), i / 10.0), 0.7 - i * 0.06))
-		soft(g, p, 46.0, blue, 1.0)
-		g.draw_circle(p, 9.0, Color(1, 1, 1, 1))
-		# Targeting circle on the ground while it falls.
-		ring(g, tp, 140.0, Color(blue, 0.3 + 0.4 * u), 2.5)
+	var violet := Color(0.8, 0.45, 1.0)
+	if t < COMET_FLIGHT:
+		var u := t / COMET_FLIGHT
+		# Launch flash on the champion.
+		if t < 0.2:
+			var lf := 1.0 - t / 0.2
+			soft(g, _comet_from(), 70.0, blue, lf)
+			ring(g, Vector2(d.get("pos", _sp())), 30.0 + 90.0 * (1.0 - lf), Color(blue, lf), 4.0)
+		# Tail: the last stretch of the arc, thinning out behind the head.
+		for i in 14:
+			var uu := u - i * 0.022
+			if uu <= 0.0:
+				break
+			var q := _comet_pos(uu)
+			g.draw_circle(q, 15.0 - i * 0.95, Color(blue.lerp(violet, i / 14.0), 0.75 - i * 0.05))
+		var head := _comet_pos(u)
+		soft(g, head, 52.0, blue, 1.0)
+		g.draw_circle(head, 11.0, Color(0.85, 0.9, 1.0, 1.0))
+		g.draw_circle(head, 6.0, Color(1, 1, 1, 1))
+		# The impact circle fills in as it falls.
+		ring(g, land, COMET_RADIUS, Color(blue, 0.35 + 0.45 * u), 3.0)
+		ring(g, land, COMET_RADIUS * u, Color(violet, 0.5 * u), 2.0)
 	else:
-		var b := clampf((t - land) / (dur - land), 0.0, 1.0)
-		soft(g, tp + Vector2(0, -20), 150.0, blue, 1.0 - b)
-		ring(g, tp, 60.0 + 140.0 * b, Color(0.8, 0.6, 1.0, 1.0 - b), 7.0)
+		var b := clampf((t - COMET_FLIGHT) / (dur - COMET_FLIGHT), 0.0, 1.0)
+		var flash := 1.0 - clampf(b / 0.35, 0.0, 1.0)
+		g.draw_circle(land + Vector2(0, -15), 40.0 * flash, Color(1, 1, 1, flash))
+		soft(g, land + Vector2(0, -20), 170.0, blue, 1.0 - b)
+		ring(g, land, 50.0 + 150.0 * b, Color(violet, 1.0 - b), 8.0)
+		ring(g, land, 30.0 + 100.0 * b, Color(1, 1, 1, 0.8 * (1.0 - b)), 3.0)
 
 
-func _comet_ground(f: float, tp: Vector2) -> void:
-	if t < 0.65:
-		ring(self, tp, 140.0, Color(0.1, 0.1, 0.3, 0.25), 6.0)
+func _comet_ground(f: float, _tp: Vector2) -> void:
+	var land := _comet_land()
+	if t < COMET_FLIGHT:
+		# Shadow of the incoming comet on the ground.
+		ring(self, land, COMET_RADIUS, Color(0.08, 0.06, 0.25, 0.35), 6.0)
+	else:
+		var b := clampf((t - COMET_FLIGHT) / 0.5, 0.0, 1.0)
+		ring(self, land, 40.0 + 70.0 * b, Color(0.1, 0.05, 0.2, 0.5 * (1.0 - b)), 14.0)
 
 
 func _phase(g: CanvasItem, f: float, sp: Vector2) -> void:
