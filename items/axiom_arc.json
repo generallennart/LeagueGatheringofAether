@@ -1,5 +1,6 @@
 {
   "name": "Axiom Arc",
+  "icon": "icons/axiom_arc.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

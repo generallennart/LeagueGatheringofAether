@@ -1,5 +1,6 @@
 {
   "name": "Doran's Shield",
+  "icon": "icons/dorans_shield.webp",
   "cost": 450,
   "rarity": "starter",
   "tags": [

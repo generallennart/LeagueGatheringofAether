@@ -1,5 +1,6 @@
 {
   "name": "Catalyst of Aeons",
+  "icon": "icons/catalyst_of_aeons.webp",
   "cost": 1300,
   "rarity": "epic",
   "from": [

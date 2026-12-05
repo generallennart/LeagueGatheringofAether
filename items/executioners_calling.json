@@ -1,5 +1,6 @@
 {
   "name": "Executioner's Calling",
+  "icon": "icons/executioners_calling.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Plated Steelcaps",
+  "icon": "icons/plated_steelcaps.webp",
   "cost": 1100,
   "rarity": "boots",
   "from": [

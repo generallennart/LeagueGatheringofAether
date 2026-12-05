@@ -1,5 +1,6 @@
 {
   "name": "Galeforce",
+  "icon": "icons/galeforce.webp",
   "cost": 3400,
   "rarity": "mythic",
   "from": [

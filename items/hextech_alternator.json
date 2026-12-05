@@ -1,5 +1,6 @@
 {
   "name": "Hextech Alternator",
+  "icon": "icons/hextech_alternator.webp",
   "cost": 1050,
   "rarity": "epic",
   "from": [

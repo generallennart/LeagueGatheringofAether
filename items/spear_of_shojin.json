@@ -1,5 +1,6 @@
 {
   "name": "Spear of Shojin",
+  "icon": "icons/spear_of_shojin.webp",
   "cost": 3300,
   "rarity": "legendary",
   "from": [

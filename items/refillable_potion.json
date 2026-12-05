@@ -1,5 +1,6 @@
 {
   "name": "Refillable Potion",
+  "icon": "icons/refillable_potion.webp",
   "cost": 150,
   "rarity": "consumable",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Lost Chapter",
+  "icon": "icons/lost_chapter.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

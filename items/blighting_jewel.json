@@ -1,5 +1,6 @@
 {
   "name": "Blighting Jewel",
+  "icon": "icons/blighting_jewel.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

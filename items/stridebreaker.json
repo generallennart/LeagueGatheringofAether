@@ -1,5 +1,6 @@
 {
   "name": "Stridebreaker",
+  "icon": "icons/stridebreaker.webp",
   "cost": 3300,
   "rarity": "mythic",
   "from": [

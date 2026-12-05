@@ -1,5 +1,6 @@
 {
   "name": "Blasting Wand",
+  "icon": "icons/blasting_wand.webp",
   "cost": 850,
   "rarity": "basic",
   "tags": [

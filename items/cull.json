@@ -1,5 +1,6 @@
 {
   "name": "Cull",
+  "icon": "icons/cull.webp",
   "cost": 450,
   "rarity": "starter",
   "tags": [

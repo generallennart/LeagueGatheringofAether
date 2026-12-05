@@ -1,5 +1,6 @@
 {
   "name": "Hexdrinker",
+  "icon": "icons/hexdrinker.webp",
   "cost": 1300,
   "rarity": "epic",
   "from": [

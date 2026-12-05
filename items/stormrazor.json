@@ -1,5 +1,6 @@
 {
   "name": "Stormrazor",
+  "icon": "icons/stormrazor.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

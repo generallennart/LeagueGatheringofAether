@@ -1,5 +1,6 @@
 {
   "name": "Runaan's Hurricane",
+  "icon": "icons/runaans_hurricane.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

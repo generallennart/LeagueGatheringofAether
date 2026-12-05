@@ -1,5 +1,6 @@
 {
   "name": "Vampiric Scepter",
+  "icon": "icons/vampiric_scepter.webp",
   "cost": 900,
   "rarity": "epic",
   "from": [

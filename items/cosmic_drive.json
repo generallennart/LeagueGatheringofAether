@@ -1,5 +1,6 @@
 {
   "name": "Cosmic Drive",
+  "icon": "icons/cosmic_drive.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

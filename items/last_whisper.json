@@ -1,5 +1,6 @@
 {
   "name": "Last Whisper",
+  "icon": "icons/last_whisper.webp",
   "cost": 1450,
   "rarity": "epic",
   "from": [

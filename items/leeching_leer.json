@@ -1,5 +1,6 @@
 {
   "name": "Leeching Leer",
+  "icon": "icons/leeching_leer.webp",
   "cost": 1300,
   "rarity": "epic",
   "from": [

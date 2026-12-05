@@ -1,5 +1,6 @@
 {
   "name": "Mercury's Treads",
+  "icon": "icons/mercurys_treads.webp",
   "cost": 1100,
   "rarity": "boots",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Umbral Glaive",
+  "icon": "icons/umbral_glaive.webp",
   "cost": 2300,
   "rarity": "legendary",
   "from": [

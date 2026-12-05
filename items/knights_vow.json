@@ -1,5 +1,6 @@
 {
   "name": "Knight's Vow",
+  "icon": "icons/knights_vow.webp",
   "cost": 2200,
   "rarity": "legendary",
   "from": [

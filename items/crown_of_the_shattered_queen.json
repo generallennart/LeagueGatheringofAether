@@ -1,5 +1,6 @@
 {
   "name": "Crown of the Shattered Queen",
+  "icon": "icons/crown_of_the_shattered_queen.webp",
   "cost": 2800,
   "rarity": "mythic",
   "from": [

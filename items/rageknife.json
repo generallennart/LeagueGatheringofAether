@@ -1,5 +1,6 @@
 {
   "name": "Rageknife",
+  "icon": "icons/rageknife.webp",
   "cost": 1200,
   "rarity": "epic",
   "from": [

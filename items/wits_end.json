@@ -1,5 +1,6 @@
 {
   "name": "Wit's End",
+  "icon": "icons/wits_end.webp",
   "cost": 3200,
   "rarity": "legendary",
   "from": [

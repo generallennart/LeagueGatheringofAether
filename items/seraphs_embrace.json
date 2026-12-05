@@ -1,5 +1,6 @@
 {
   "name": "Seraph's Embrace",
+  "icon": "icons/seraphs_embrace.webp",
   "cost": 3000,
   "rarity": "transform",
   "tags": [

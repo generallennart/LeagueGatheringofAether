@@ -1,5 +1,6 @@
 {
   "name": "Guardian Angel",
+  "icon": "icons/guardian_angel.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Maw of Malmortius",
+  "icon": "icons/maw_of_malmortius.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

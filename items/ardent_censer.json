@@ -1,5 +1,6 @@
 {
   "name": "Ardent Censer",
+  "icon": "icons/ardent_censer.webp",
   "cost": 2100,
   "rarity": "legendary",
   "from": [

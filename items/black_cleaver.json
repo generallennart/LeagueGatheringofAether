@@ -1,5 +1,6 @@
 {
   "name": "Black Cleaver",
+  "icon": "icons/black_cleaver.webp",
   "cost": 3100,
   "rarity": "legendary",
   "from": [

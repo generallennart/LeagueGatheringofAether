@@ -1,5 +1,6 @@
 {
   "name": "Hextech Rocketbelt",
+  "icon": "icons/hextech_rocketbelt.webp",
   "cost": 3200,
   "rarity": "mythic",
   "from": [

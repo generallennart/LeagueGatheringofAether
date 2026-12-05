@@ -1,5 +1,6 @@
 {
   "name": "The Collector",
+  "icon": "icons/the_collector.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

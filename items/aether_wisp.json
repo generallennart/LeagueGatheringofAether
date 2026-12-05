@@ -1,5 +1,6 @@
 {
   "name": "Aether Wisp",
+  "icon": "icons/aether_wisp.webp",
   "cost": 850,
   "rarity": "epic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Demonic Embrace",
+  "icon": "icons/demonic_embrace.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Manamune",
+  "icon": "icons/manamune.webp",
   "cost": 2900,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Dead Man's Plate",
+  "icon": "icons/dead_mans_plate.webp",
   "cost": 2900,
   "rarity": "legendary",
   "from": [

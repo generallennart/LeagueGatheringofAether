@@ -1,5 +1,6 @@
 {
   "name": "Doran's Ring",
+  "icon": "icons/dorans_ring.webp",
   "cost": 400,
   "rarity": "starter",
   "tags": [

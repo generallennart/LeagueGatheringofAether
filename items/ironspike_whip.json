@@ -1,5 +1,6 @@
 {
   "name": "Ironspike Whip",
+  "icon": "icons/ironspike_whip.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

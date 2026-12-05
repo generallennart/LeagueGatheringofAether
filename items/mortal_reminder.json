@@ -1,5 +1,6 @@
 {
   "name": "Mortal Reminder",
+  "icon": "icons/mortal_reminder.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

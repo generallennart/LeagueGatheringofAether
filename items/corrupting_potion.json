@@ -1,5 +1,6 @@
 {
   "name": "Corrupting Potion",
+  "icon": "icons/corrupting_potion.webp",
   "cost": 500,
   "rarity": "consumable",
   "from": [

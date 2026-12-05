@@ -1,5 +1,6 @@
 {
   "name": "Ravenous Hydra",
+  "icon": "icons/ravenous_hydra.webp",
   "cost": 3400,
   "rarity": "legendary",
   "from": [

@@ -264,7 +264,7 @@ static func _item(id: String, raw: Dictionary, holder: Dictionary, errors: Packe
 		ab.cooldown = a.get("cooldown", 60.0)
 		ab.consume = bool(a.get("consume", it.consumable))
 		it.active = ab
-	it.icon = texture(holder, raw.icon) if raw.has("icon") else null
+	it.icon = smooth_texture(texture(holder, raw.icon)) if raw.has("icon") else null
 	return it
 
 
@@ -1024,6 +1024,22 @@ static func texture(def: Dictionary, rel, _quiet := false) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	def.textures[key] = tex
 	return tex
+
+
+## Item icons are painted art drawn smaller than their size; the project's default filter is nearest
+## (for pixel sprites), which would make them jagged. This wraps the texture with mipmaps and
+## trilinear filtering for that one texture only.
+static func smooth_texture(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img: Image = tex.get_image()
+	if img == null:
+		return tex
+	img.generate_mipmaps()
+	var ct := CanvasTexture.new()
+	ct.diffuse_texture = ImageTexture.create_from_image(img)
+	ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return ct
 
 
 static func char_texture(char_id: String, rel) -> Texture2D:

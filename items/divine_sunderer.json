@@ -1,5 +1,6 @@
 {
   "name": "Divine Sunderer",
+  "icon": "icons/divine_sunderer.webp",
   "cost": 3300,
   "rarity": "mythic",
   "from": [

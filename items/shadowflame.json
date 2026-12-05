@@ -1,5 +1,6 @@
 {
   "name": "Shadowflame",
+  "icon": "icons/shadowflame.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

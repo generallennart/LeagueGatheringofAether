@@ -1,5 +1,6 @@
 {
   "name": "Boots of Swiftness",
+  "icon": "icons/boots_of_swiftness.webp",
   "cost": 900,
   "rarity": "boots",
   "from": [

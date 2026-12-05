@@ -1,5 +1,6 @@
 {
   "name": "Recurve Bow",
+  "icon": "icons/recurve_bow.webp",
   "cost": 700,
   "rarity": "epic",
   "from": [

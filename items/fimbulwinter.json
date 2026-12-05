@@ -1,5 +1,6 @@
 {
   "name": "Fimbulwinter",
+  "icon": "icons/fimbulwinter.webp",
   "cost": 2700,
   "rarity": "transform",
   "tags": [

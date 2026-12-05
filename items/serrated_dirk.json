@@ -1,5 +1,6 @@
 {
   "name": "Serrated Dirk",
+  "icon": "icons/serrated_dirk.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

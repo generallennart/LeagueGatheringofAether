@@ -1,5 +1,6 @@
 {
   "name": "Immortal Shieldbow",
+  "icon": "icons/immortal_shieldbow.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Warmog's Armor",
+  "icon": "icons/warmogs_armor.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

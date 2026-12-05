@@ -1,5 +1,6 @@
 {
   "name": "Sheen",
+  "icon": "icons/sheen.webp",
   "cost": 700,
   "rarity": "basic",
   "tags": [

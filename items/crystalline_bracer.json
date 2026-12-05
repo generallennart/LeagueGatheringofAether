@@ -1,5 +1,6 @@
 {
   "name": "Crystalline Bracer",
+  "icon": "icons/crystalline_bracer.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Warden's Mail",
+  "icon": "icons/wardens_mail.webp",
   "cost": 1000,
   "rarity": "epic",
   "from": [

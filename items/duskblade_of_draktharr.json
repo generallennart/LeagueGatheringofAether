@@ -1,5 +1,6 @@
 {
   "name": "Duskblade of Draktharr",
+  "icon": "icons/duskblade_of_draktharr.webp",
   "cost": 3100,
   "rarity": "mythic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Void Staff",
+  "icon": "icons/void_staff.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [
