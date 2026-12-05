@@ -29,6 +29,7 @@ var events: Array = []     # [frame, text] burned into the frames
 var shot := ""
 var shot_f0 := 0
 var _last_peak := 0
+var _last_clip := ""
 var psum := [0, 0, 0, 0]
 var costs: Array[int] = []   # WynnFx CPU per frame in the current shot (update + 3 draws, us)
 
@@ -107,6 +108,7 @@ func _ready() -> void:
 			"w": await _w("w")
 			"wava": await _w("wava")      # run with EXTRA="--blue_char=ava": an Ava ally inside W (quiet shield: no guard pose)
 			"side": await _side()
+			"wcycle": await _wcycle()
 			"e": await _e("e", false)
 			"ee": await _e("ee", true)
 			"r": await _r("r")
@@ -185,6 +187,14 @@ func _process(_d: float) -> void:
 		for u in [foe, dummy]:
 			if is_instance_valid(u):
 				u.hp = 1000000.0 if u.hp > 0.0 else u.hp
+	if c != null and c.sprite != null:
+		var clip := str(c.sprite.animation).get_slice("/", 0)
+		if clip != _last_clip:
+			_last_clip = clip
+			if shot != "":
+				events.append([frame, "clip " + clip])
+				if events.size() > 6:
+					events.pop_front()
 	var L2 := WynnFx.layer(w) if w != null else null
 	if L2 != null and shot == "five" and (frame - shot_f0) % 40 == 20:
 		var hist := {}
@@ -202,6 +212,8 @@ func _process(_d: float) -> void:
 	if label != null and w != null:
 		var txt := "%s   frame %d   t %.2f s   client: %s" % [shot, frame - shot_f0, (frame - shot_f0) / 30.0,
 			"Wynn's team" if w.local_team == c.team else "ENEMY team"]
+		if c.sprite != null:
+			txt += "   Wynn clip: %s f%d" % [str(c.sprite.animation).get_slice("/", 0), c.sprite.frame]
 		for e in events:
 			txt += "\n  %+.2f s  %s" % [(int(e[0]) - shot_f0) / 30.0, str(e[1])]
 		label.text = txt
@@ -326,6 +338,23 @@ func _w(name: String) -> void:
 	await _sec(1.0)
 	dummy.teleport(base + Vector2(1400, -900))
 	_mark(name, f0)
+
+
+## W start -> hold -> stop, close up: cast_w (rise) -> w_loop (levitating) -> w_end (settles); the overlay
+## lists each clip change.
+func _wcycle() -> void:
+	_reset()
+	cam_at = base
+	ally.teleport(base + Vector2(-170, -60))
+	ally.hp = ally.stats.max_hp * 0.5
+	foe.teleport(base + Vector2(1400, -900))
+	await _sec(0.4)
+	var f0 := frame
+	c.cast("w", c.global_position, 0)
+	await _sec(2.6)
+	c.command("stop", [])
+	await _sec(1.4)
+	_mark("wcycle", f0)
 
 
 ## Scale check: Wynn between her ally (G. by default) and the enemy (Margulon), idle, then one basic attack.
