@@ -114,13 +114,13 @@
       },
       "fidget": {
         "sheet": "sprites/fidget.webp",
-        "frame_width": 185,
-        "frame_height": 220,
+        "frame_width": 292,
+        "frame_height": 261,
         "frames": 16,
         "fps": 12,
         "anchor": [
-          92.8,
-          184.5
+          145.8,
+          225.5
         ]
       },
       "hurt": {
@@ -203,13 +203,13 @@
       },
       "exit@calm": {
         "sheet": "sprites/w_end.webp",
-        "frame_width": 238,
-        "frame_height": 296,
-        "frames": 8,
+        "frame_width": 246,
+        "frame_height": 265,
+        "frames": 12,
         "fps": 20,
         "anchor": [
-          118.8,
-          247.5
+          122.8,
+          216.5
         ]
       },
       "hurt@calm": {
