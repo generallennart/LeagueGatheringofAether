@@ -358,6 +358,8 @@ func _act(delta: float) -> void:
 					var ov = hooks.attack_override.call(self, attack_target)
 					if ov is Dictionary and bool(ov.get("finisher_anim", false)):
 						variant = ACT_FINISHER
+				# Restored: G's main merge 078bf2f lost this line (both parents had it), so attacks fired on frame 0.
+				begin_windup(ANIM_ATTACK, duration, global_position.direction_to(attack_target.global_position))
 				start_action(ANIM_ATTACK, variant, duration, minf(0.3, (period - duration) * 0.8))
 				if attack_def.get("lunge") is Dictionary and not attack_def.ranged:
 					_send_attack_lunge(attack_target, duration, variant)
