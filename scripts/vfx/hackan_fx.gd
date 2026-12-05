@@ -1,29 +1,83 @@
 class_name HackanFx
 extends RefCounted
-## Visuals for Hackan the Slasher (characters/hackan): blood, steel and crimson light. Everything here is drawn in
-## code with particles and played on every client; the gameplay never reads any of it, so it can be restyled freely
-## (colors below, or the sprite sheets made by tools/hackan_sprites/).
-##   HackanFx.play(w, d)   one-shot effects sent by HackanKit as World.fx("hkfx", d); d.k is the effect:
-##       leech (lifesteal on every basic attack), regen (passive heal), q_charge, q_sweep, x_hit (Q's extra
-##       attacks), w, w_pulse (an attack cut W's cooldown), e_charge, e_slash, e_hit, r
-##   HackanFx.state(w, d)  "hk_state" from the host: whether his W / R auras are up.
-## One HkLayer per world holds all particles in three layers: Ground (blood splats, cracks, the Q wind-up, the R pool,
-## under the units), Body (droplets, mist and dark slash edges, above them) and Glow (additive light: slash
-## cores, sparks, lifesteal motes, embers).
+## Visuals for Hackan the Slasher (characters/hackan): "blood and iron" (CHARS/hackan/work/PLAN.md section 5).
+##   slashes  = crescent bands: pink-white hot core on the cutting edge, crimson body, near-black blood on the
+##              trailing edge (normal-blend body + additive core)
+##   blood    = physical droplets that arc under gravity, splat on the ground and linger ~1.5 s; fine red mist
+##   ash      = dark flakes and a few dull crimson embers (never orange-dominant: orange sparks are G.'s language)
+##   iron     = pale steel-white sparks ONLY where metal scrapes (Q's dragged blade tip)
+##   light    = his eye slits and blade cracks: dim at full HP, brighter as he bleeds, white-hot eyes in R
+## Played on every client; the gameplay never reads any of it.
 ##
-## Particles live in the world: droplets fly with a height (z) under gravity and leave a splat where they land.
+##   HackanFx.play(w, d)   one-shot effects sent by HackanKit as World.fx("hkfx", d); d.k is the effect:
+##       leech (every basic attack heal), regen (passive heal), q_charge, q_sweep, x_hit (Q's extra attacks),
+##       w, w_pulse (an attack cut W's cooldown), e_charge, e_slash, e_hit, r
+##       optional (lead, NOTES "Requests"): cost (a health-cost spurt), death
+##   HackanFx.state(w, d)  "hk_state" {c, w, r} from the host: which of his auras are up. Every Hackan that sent
+##                         a state is tracked: basic-attack trails, eye/blade glow, low-HP vapor, the W shell (reads
+##                         the synced `shield`), R aura, afterimages, death and recall are driven from the synced unit.
+##
+## Sockets (blade_base, blade_mid, blade_tip, hand_R, hand_L, chest, head, eyes, pauldron, feet): HackanFx.socket()
+## reads, in order, (1) the engine's sprite sockets (sprite block "sockets": "sockets.json", Unit.socket), (2)
+## res://characters/hackan/fx/sockets.json (clip -> dir -> [frame -> {socket: [x, y, z]}], sheet px from the clip
+## anchor), (3) FALLBACK offsets tuned on the old 8-direction sprites. Basic-attack trails use the clip's "blade"
+## path (Unit.blade_path) when the sprite has one, else the blade_tip socket per frame, else an analytic arc.
+##
+## Performance: every particle/decal is a record in one HkLayer per world, drawn by three canvas items (ground,
+## body, additive glow); no nodes per effect. Hard caps MAX_PARTS / MAX_DECALS; above SOFT_PARTS cosmetic debris is
+## thinned. Bands and rings are single triangle-array commands.
 
-const BLOOD := Color(0.55, 0.02, 0.05)
-const BLOOD_DK := Color(0.28, 0.0, 0.02)
-const CRIMSON := Color(0.95, 0.08, 0.16)
-const HOT := Color(1.0, 0.55, 0.5)
-const CORE := Color(1.0, 0.93, 0.9)
-const EMBER := Color(1.0, 0.3, 0.08)
-const MAX_PARTS := 1600
-const MAX_DECALS := 260
+# --- palette (PLAN.md section 2) ---
+const BLOOD := Color(0.549, 0.024, 0.071)       # #8C0612
+const BLOOD_DK := Color(0.278, 0.0, 0.031)      # #470008
+const BLOOD_BK := Color(0.09, 0.0, 0.016)       # near-black blood edge
+const CRIMSON := Color(0.941, 0.086, 0.165)     # #F0162A
+const RIM := Color(1.0, 0.18, 0.18)             # #FF2E2E glow rim
+const GCORE := Color(1.0, 0.541, 0.478)         # #FF8A7A glow core
+const HOT := Color(1.0, 0.69, 0.659)            # #FFB0A8 hot slash core
+const CORE := Color(1.0, 0.902, 0.878)          # #FFE6E0 white-hot (R eyes, cutting edges)
+const EMBER := Color(1.0, 0.29, 0.10)           # #FF4A1A only as the dying tip of a crimson ember
+const ASH := Color(0.13, 0.10, 0.10)
+const SMOKE := Color(0.20, 0.07, 0.08)
+const STEEL := Color(0.86, 0.89, 0.94)          # iron sparks (scrapes only)
+const IRON := Color(0.23, 0.23, 0.25)           # #3A3A40
+const WARN := Color(1.0, 0.22, 0.18)            # enemy-readable telegraph (engine's warning red)
+
+const SQ := 0.62               # ground-plane squash for the camera tilt (same as Margulon/G.)
 const GRAV := 1500.0
+const MAX_PARTS := 1000
+const SOFT_PARTS := 220
+const MAX_DECALS := 200
+const SOFT_DECALS := 60
+const SHAKE := 1.0             # cosmetic camera shakes (E chop, R) on his own client only; the feel thread tunes it
+const HITSTOP_X := 0.06        # cosmetic freeze of the victim on each Q X cut
+const SHELL_N := 9             # W iron-blood plates
+const SPLATS := 6              # splat texture variants
+const CHAR := "hackan"
+const LOD_KINDS := ["mist", "ash", "ember", "spark", "chip", "smoke", "drop", "frag", "flame", "mote"]
+
+## Socket fallbacks for the old sprites: [forward, right, height] in world px (forward/right on the ground plane,
+## squashed by SQ on screen), per pose. Pose "" = idle/run/attack, "q" = Q charge (blade back and low), "e" = E raise
+## (blade overhead), "r" = R plant (blade driven into the ground in front). Heights are from his feet (foot()).
+## Measured on the old sheets (tools/hackan_fx --only=dbg); replaced by real sockets once anim delivers sockets.json.
+const FALLBACK := {
+	"": {"hand_R": [14, 26, 84], "hand_L": [10, -24, 88], "blade_base": [18, 30, 80], "blade_mid": [42, 44, 50],
+		"blade_tip": [64, 56, 16], "chest": [6, 0, 100], "head": [4, 0, 147], "eyes": [12, 0, 133], "pauldron": [0, -34, 136],
+		"pauldron_R": [0, 28, 132], "feet": [0, 0, 0]},
+	"q": {"hand_R": [-6, 26, 70], "blade_base": [-10, 30, 66], "blade_mid": [-48, 40, 34], "blade_tip": [-86, 48, 4]},
+	"e": {"hand_R": [4, 8, 196], "hand_L": [4, -8, 192], "blade_base": [4, 6, 200], "blade_mid": [8, 4, 252], "blade_tip": [12, 2, 304]},
+	"r": {"hand_R": [30, 6, 110], "hand_L": [30, -6, 110], "blade_base": [40, 0, 100], "blade_mid": [44, 0, 50], "blade_tip": [48, 0, 0]},
+}
+## The old sheets hold the blade differently in each of their 8 rows (pose ""): [base x, y, tip x, y] screen px from
+## the unit point at size 1, row 0 = facing right, clockwise.
+const BLADE8 := [[18, -20, 70, 79], [-11, -16, 11, 105], [-44, 10, -66, 87], [-29, -42, -99, 21],
+	[-15, -53, -70, -15], [7, -57, -7, -38], [26, -46, 70, -16], [29, -35, 88, 13]]
 
 static var _fx := {}
+static var _tex := {}
+static var _sockets = null
+static var profile := false       # the capture harness turns on the per-frame cost log
+static var trace := Callable()    # the capture harness lists events with it
 
 
 static func get_fx(w: World) -> HkLayer:
@@ -39,90 +93,378 @@ static func get_fx(w: World) -> HkLayer:
 	return f
 
 
+static func layer(w: World) -> HkLayer:
+	return get_fx(w)
+
+
 static func play(w: World, d: Dictionary) -> void:
 	var f := get_fx(w)
 	if f != null:
+		if trace.is_valid():
+			trace.call(d)
 		f.event(d)
 
 
 static func state(w: World, d: Dictionary) -> void:
 	var f := get_fx(w)
 	if f != null:
-		f.states[int(d.get("c", 0))] = d
+		f.set_state(d)
 
 
 static func unit(id) -> Unit:
 	if Game.world == null or id == null:
 		return null
+	if not (id is int or id is float):
+		return null
 	var u = Game.world.entities.get(int(id))
 	return u if is_instance_valid(u) and u is Unit else null
 
 
-## A tapered band along an arc (a sword slash seen from above): from angle a0 to a1, between radii r0 and r1,
-## thickest in the middle. `col_out` on the outer edge fading to `col_in` on the inner one.
-static func crescent(n: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: float, col_out: Color, col_in: Color,
-		seg := 28, taper_head := true) -> void:
-	if absf(a1 - a0) < 0.01 or r1 <= r0:
+# ================================================================ textures ===
+
+static func tex(name: String) -> Texture2D:
+	if _tex.has(name):
+		return _tex[name]
+	var t: Texture2D = null
+	match name:
+		"glow":
+			t = Vfx.glow()
+		"puff":
+			t = _make_puff(7)
+		"puff2":
+			t = _make_puff(19)
+		"flare":
+			t = _make_flare()
+		"flame":
+			t = _make_flame()
+		_:
+			if name.begins_with("splat"):
+				t = _make_splat(int(name.trim_prefix("splat")))
+	_tex[name] = t
+	return t
+
+
+## A soft, lumpy mist puff (64 px, white, alpha only): a few offset blobs so it never reads as a disc.
+static func _make_puff(sd: int) -> Texture2D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = sd
+	var blobs: Array[Vector3] = []
+	for i in 7:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.0, 0.3)
+		blobs.append(Vector3(0.5 + cos(a) * r, 0.5 + sin(a) * r, rng.randf_range(0.15, 0.28)))
+	for y in n:
+		for x in n:
+			var u := (x + 0.5) / n
+			var v := (y + 0.5) / n
+			var acc := 0.0
+			for b in blobs:
+				var dd := Vector2(u - b.x, v - b.y).length() / b.z
+				acc += maxf(0.0, 1.0 - dd * dd)
+			var edge := clampf(1.0 - Vector2(u - 0.5, v - 0.5).length() * 2.0, 0.0, 1.0)
+			var a2 := clampf(acc * 0.7, 0.0, 1.0) * edge
+			img.set_pixel(x, y, Color(1, 1, 1, a2 * a2 * (3.0 - 2.0 * a2)))
+	return ImageTexture.create_from_image(img)
+
+
+## A 4-point star (64 px): impact glints, the Q "ready" glint.
+static func _make_flare() -> Texture2D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var p := Vector2((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2.0
+			var r := p.length()
+			var core := maxf(0.0, 1.0 - r * 2.6)
+			var ax := maxf(0.0, 1.0 - absf(p.y) * 14.0) * maxf(0.0, 1.0 - absf(p.x))
+			var ay := maxf(0.0, 1.0 - absf(p.x) * 14.0) * maxf(0.0, 1.0 - absf(p.y))
+			var a := clampf(core * core + ax * ax + ay * ay + maxf(0.0, 1.0 - r) * 0.15, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
+
+
+## A blood splat (64 px, white, alpha only, already squashed to the ground plane): a lumpy main blob, a few
+## satellite drops and a slightly denser rim (reads as a wet edge when tinted). SPLATS variants.
+static func _make_splat(sd: int) -> Texture2D:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1000 + sd * 17
+	var blobs: Array[Vector3] = []
+	for i in 6:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.0, 0.12)
+		blobs.append(Vector3(cos(a) * r, sin(a) * r, rng.randf_range(0.14, 0.22)))
+	for i in rng.randi_range(2, 4):
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.28, 0.42)
+		blobs.append(Vector3(cos(a) * r, sin(a) * r, rng.randf_range(0.03, 0.06)))
+	for y in n:
+		for x in n:
+			var u := (x + 0.5) / n - 0.5
+			var v := ((y + 0.5) / n - 0.5) / SQ
+			var best := 0.0
+			for b in blobs:
+				var dd := Vector2(u - b.x, v - b.y).length() / b.z
+				best = maxf(best, 1.0 - dd)
+			var a2 := clampf(best * 6.0, 0.0, 1.0)
+			var rim := clampf(1.0 - best * 3.0, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a2 * (0.82 + 0.18 * rim)))
+	return ImageTexture.create_from_image(img)
+
+
+## A flame tongue (32x64, white, alpha only): round base, pointed wavy tip. R aura.
+static func _make_flame() -> Texture2D:
+	var w := 32
+	var h := 64
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var v := 1.0 - (y + 0.5) / h            # 0 bottom, 1 top
+			var u := (x + 0.5) / w - 0.5
+			var half := 0.44 * pow(maxf(1.0 - v, 0.0), 0.75) * (0.4 + 0.6 * clampf(v * 5.0, 0.0, 1.0))
+			var cx := 0.06 * sin(v * 7.0)
+			var d := absf(u - cx) / maxf(half, 0.001)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a * clampf((1.0 - v) * 1.6, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
+
+
+# ================================================================= sockets ===
+
+## Socket `name` of Hackan `u` as an offset from his unit position (screen px). See the header for the lookup order.
+static func socket(u: Unit, name: String, pose := "") -> Vector2:
+	if u == null:
+		return Vector2.ZERO
+	# (1) engine sockets (sprite block "sockets")
+	var si = u.sprite_info.get("socket_index") if u.sprite_info != null else null
+	if u.sprite != null and u.shown_clip != null and si is Dictionary and (si as Dictionary).has(name):
+		var e: Vector2 = u.socket(name)
+		if e != Vector2.INF:
+			return e - u.global_position
+	# (2) characters/hackan/fx/sockets.json
+	if _sockets == null:
+		_sockets = {}
+		var path := "res://characters/%s/fx/sockets.json" % CHAR
+		if FileAccess.file_exists(path):
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				_sockets = parsed
+	if u.sprite != null and u.shown_clip is Dictionary and not (_sockets as Dictionary).is_empty():
+		var key := str(u.shown_clip.get("name", "idle"))
+		var by_clip = _sockets.get(key)
+		if not (by_clip is Dictionary) and key.contains("#"):
+			var k := key.get_slice("#", 0).get_slice("@", 0)
+			by_clip = _sockets.get(k + str(int(key.get_slice("#", 1)) + 1))
+		if not (by_clip is Dictionary):
+			by_clip = _sockets.get(key.get_slice("@", 0).get_slice("#", 0), _sockets.get("idle"))
+		if by_clip is Dictionary:
+			var row = by_clip.get(str(u._row))
+			if row is Array and row.size() > 0:
+				var fr = row[clampi(u.sprite.frame, 0, row.size() - 1)]
+				if fr is Dictionary and fr.get(name) is Array:
+					var xy: Array = fr[name]
+					var s: float = float(u.sprite_info.scale) * float(u.stats.get("size", 1.0))
+					var off: Vector2 = Vector2(u.sprite_info.offset) * float(u.stats.get("size", 1.0))
+					return off + Vector2(float(xy[0]), float(xy[1])) * s + u._body_offset()
+	# (3) fallback offsets
+	if pose == "" and (name == "blade_base" or name == "blade_tip" or name == "blade_mid") and u.sprite_info != null and int(u.sprite_info.get("dirs", 1)) == 8:
+		var row := posmod(roundi(u._vis_face / (TAU / 8.0)), 8) if u._vis_face_on else posmod(roundi(u.face_angle / (TAU / 8.0)), 8)
+		var b: Array = BLADE8[row]
+		var bs := Vector2(float(b[0]), float(b[1]))
+		var tp := Vector2(float(b[2]), float(b[3]))
+		var o := tp if name == "blade_tip" else (bs if name == "blade_base" else bs.lerp(tp, 0.55))
+		return o * float(u.stats.get("size", 1.0)) + u._body_offset()
+	var tab: Dictionary = FALLBACK.get(pose, FALLBACK[""])
+	var base: Dictionary = FALLBACK[""]
+	var v: Array = tab.get(name, base.get(name, [0, 0, 90]))
+	return ground_off(u.face_angle, float(v[0]), float(v[1]), float(v[2])) * float(u.stats.get("size", 1.0)) + Vector2(0, foot(u)) + u._body_offset()
+
+
+## His feet below the unit point: the engine draws a unit's ground ring 0.75 x radius below it (Unit._draw).
+static func foot(u: Unit) -> float:
+	return 0.75 * u.radius if u != null else 50.0
+
+
+## True when the sprite carries real socket data (engine block or fx/sockets.json).
+static func has_sockets(u: Unit) -> bool:
+	if u != null and u.sprite_info != null and not (u.sprite_info.get("socket_index", {}) as Dictionary).is_empty():
+		return true
+	return _sockets is Dictionary and not (_sockets as Dictionary).is_empty()
+
+
+## A point `fwd` ahead, `right` to his right and `h` up, seen through the game camera (ground squashed by SQ).
+static func ground_off(face: float, fwd: float, right: float, h: float) -> Vector2:
+	var fd := Vector2.from_angle(face)
+	var rt := fd.rotated(PI * 0.5)
+	var g := fd * fwd + rt * right
+	return Vector2(g.x, g.y * SQ - h)
+
+
+# ========================================================== shape helpers ===
+
+## A quad strip (left edge L, right edge R, colours per rung on each side) as ONE triangle-array command.
+static func strip2(n: CanvasItem, L: PackedVector2Array, R: PackedVector2Array, CL: PackedColorArray, CR: PackedColorArray) -> void:
+	var m := mini(L.size(), R.size())
+	if m < 2:
 		return
 	var pts := PackedVector2Array()
+	pts.resize(m * 2)
 	var cols := PackedColorArray()
-	var inner := PackedVector2Array()
-	var icols := PackedColorArray()
+	cols.resize(m * 2)
+	var idx := PackedInt32Array()
+	idx.resize((m - 1) * 6)
+	for i in m:
+		pts[i * 2] = L[i]
+		pts[i * 2 + 1] = R[i]
+		cols[i * 2] = CL[i]
+		cols[i * 2 + 1] = CR[i]
+		if i > 0:
+			var b := (i - 1) * 6
+			var a := (i - 1) * 2
+			idx[b] = a
+			idx[b + 1] = a + 2
+			idx[b + 2] = a + 3
+			idx[b + 3] = a
+			idx[b + 4] = a + 3
+			idx[b + 5] = a + 1
+	RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(), idx, pts, cols)
+
+
+## A star-shaped polygon around `c` as one triangle fan (splats, pools, plates).
+static func fan(n: CanvasItem, c: Vector2, pts: PackedVector2Array, col: Color, col_c = null) -> void:
+	var m := pts.size()
+	if m < 3:
+		return
+	var vp := PackedVector2Array()
+	vp.resize(m + 1)
+	var vc := PackedColorArray()
+	vc.resize(m + 1)
+	vp[0] = c
+	vc[0] = col if col_c == null else (col_c as Color)
+	var idx := PackedInt32Array()
+	idx.resize(m * 3)
+	for i in m:
+		vp[i + 1] = pts[i]
+		vc[i + 1] = col
+		idx[i * 3] = 0
+		idx[i * 3 + 1] = i + 1
+		idx[i * 3 + 2] = (i + 1) % m + 1
+	RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(), idx, vp, vc)
+
+
+## A ring band on the ground (true circle: gameplay areas are not squashed) from r0 to r1, one command.
+static func ring(n: CanvasItem, c: Vector2, r0: float, r1: float, col_in: Color, col_out: Color, a0 := 0.0, a1 := TAU, seg := 48, sq := 1.0) -> void:
+	var L := PackedVector2Array()
+	var R := PackedVector2Array()
+	var CL := PackedColorArray()
+	var CR := PackedColorArray()
 	for i in seg + 1:
-		var u := float(i) / seg
+		var a := lerpf(a0, a1, float(i) / seg)
+		var d := Vector2(cos(a), sin(a) * sq)
+		L.append(c + d * r0)
+		R.append(c + d * r1)
+		CL.append(col_in)
+		CR.append(col_out)
+	strip2(n, L, R, CL, CR)
+
+
+## The crescent of a slash along an arc (centre c, radius r, angles a0 (tail) -> a1 (head)): `w` thick at the head,
+## tapering to the tail; the outer (cutting) edge gets `c_out`, the inner trailing edge `c_in`. `squash` < 1 tilts it
+## onto the ground plane.
+static func crescent(n: CanvasItem, c: Vector2, r: float, a0: float, a1: float, w: float, c_out: Color, c_in: Color,
+		seg := 28, squash := 1.0) -> void:
+	if absf(a1 - a0) < 0.01 or w <= 0.5:
+		return
+	var L := PackedVector2Array()
+	var R := PackedVector2Array()
+	var CL := PackedColorArray()
+	var CR := PackedColorArray()
+	for i in seg + 1:
+		var u := float(i) / seg                         # 0 tail .. 1 head
 		var a := lerpf(a0, a1, u)
-		var th: float = sin(PI * u) if taper_head else sin(PI * 0.5 * u + 0.0) * (1.0 - 0.15 * u)
-		th = pow(maxf(th, 0.0), 0.6)
-		var ro := r1
-		var ri := r1 - (r1 - r0) * th
-		pts.append(c + Vector2.from_angle(a) * ro)
-		cols.append(Color(col_out, col_out.a * (0.35 + 0.65 * th)))
-		inner.append(c + Vector2.from_angle(a) * ri)
-		icols.append(col_in)
-	for i in range(seg, -1, -1):
-		pts.append(inner[i])
-		cols.append(icols[i])
-	n.draw_polygon(pts, cols)
+		var th := pow(u, 0.8) * (1.0 - pow(maxf(u - 0.9, 0.0) * 10.0, 2.0) * 0.85)
+		var d := Vector2(cos(a), sin(a) * squash)
+		L.append(c + d * r)
+		R.append(c + d * (r - w * maxf(th, 0.02)))
+		CL.append(Color(c_out, c_out.a * (0.25 + 0.75 * u)))
+		CR.append(Color(c_in, c_in.a * u))
+	strip2(n, L, R, CL, CR)
 
 
 ## A thin lens shape from a to b (a blade streak), `w` wide in the middle.
-static func lens(n: CanvasItem, a: Vector2, b: Vector2, w: float, col_mid: Color, col_edge: Color, seg := 14) -> void:
+static func lens(n: CanvasItem, a: Vector2, b: Vector2, w: float, col_mid: Color, col_edge: Color, seg := 12) -> void:
 	var d := b - a
 	if d.length() < 1.0:
 		return
 	var nrm := d.normalized().orthogonal()
-	var pts := PackedVector2Array()
-	var cols := PackedColorArray()
+	var L := PackedVector2Array()
+	var R := PackedVector2Array()
+	var CL := PackedColorArray()
+	var CR := PackedColorArray()
 	for i in seg + 1:
 		var u := float(i) / seg
-		pts.append(a + d * u + nrm * w * 0.5 * sin(PI * u))
-		cols.append(col_edge.lerp(col_mid, sin(PI * u)))
-	for i in range(seg, -1, -1):
-		var u := float(i) / seg
-		pts.append(a + d * u - nrm * w * 0.5 * sin(PI * u))
-		cols.append(col_edge.lerp(col_mid, sin(PI * u)))
-	n.draw_polygon(pts, cols)
+		var s := sin(PI * u)
+		L.append(a + d * u + nrm * w * 0.5 * s)
+		R.append(a + d * u - nrm * w * 0.5 * s)
+		var c := col_edge.lerp(col_mid, s)
+		CL.append(c)
+		CR.append(c)
+	strip2(n, L, R, CL, CR)
+
+
+## Jagged irregular blob outline (a blood splat on the ground), radius r, `k` vertices.
+static func blob(rng: RandomNumberGenerator, r: float, k := 11, rough := 0.35) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var ph := rng.randf() * TAU
+	for i in k:
+		var a := ph + TAU * i / k
+		var rr := r * (1.0 - rough * 0.5 + rough * rng.randf())
+		pts.append(Vector2(cos(a) * rr, sin(a) * rr * SQ))
+	return pts
 
 
 ## Everything Hackan draws, one per world.
 class HkLayer extends Node2D:
 	var world: World
 	var states := {}          # Hackan net_id -> last "hk_state"
+	var hk := {}              # Hackan net_id -> tracked per-unit state (see _track)
 	var parts: Array = []     # particles (see _add)
-	var decals: Array = []    # ground marks: {p, r, rot, t, life, col, kind, seed, ...}
+	var decals: Array = []    # ground marks: {kind, p, t, life, ...}
 	var anims: Array = []     # timed shapes: {k, t, dur, ...}
+	var slowed := {}          # E victims: unit id -> {t, dur, ...}
 	var rng := RandomNumberGenerator.new()
 	var life := 0.0
-	var _aura_t := {}         # net_id -> emission accumulators
 	var ground: DrawNode
 	var glow: DrawNode
 	var tex: Texture2D
+	var puff: Texture2D
+	var puff2: Texture2D
+	var flare: Texture2D
+	var flame: Texture2D
+	var splats: Array[Texture2D] = []
+	var _poses := {}          # per-frame cache: Hackan id -> pose ("", q, e, r)
+	var _chest := {}          # per-frame cache: Hackan id -> chest socket (lifesteal motes home onto it)
+	var peak := 0
+	var cost_us := 0
+	var last_us := 0
+	var peak_us := 0
+	var prof := [0, 0, 0, 0]  # update / ground / body / glow us, summed (harness budget log)
 
 	func _ready() -> void:
 		z_index = 2
 		process_priority = 60
 		rng.randomize()
-		tex = Vfx.glow()
+		tex = HackanFx.tex("glow")
+		puff = HackanFx.tex("puff")
+		puff2 = HackanFx.tex("puff2")
+		flare = HackanFx.tex("flare")
+		flame = HackanFx.tex("flame")
+		for i in SPLATS:
+			splats.append(HackanFx.tex("splat%d" % i))
 		ground = DrawNode.new()
 		ground.draw_func = _draw_ground
 		ground.z_index = 0
@@ -140,42 +482,104 @@ class HkLayer extends Node2D:
 		if is_instance_valid(ground) and ground.get_parent() != self:
 			ground.queue_free()
 
+	func set_state(d: Dictionary) -> void:
+		var id := int(d.get("c", 0))
+		if id == 0:
+			return
+		states[id] = d
+		_track(id)
+
+	## Per-Hackan state; created by hk_state or any event that names him as the caster.
+	func _track(id: int) -> Dictionary:
+		var s = hk.get(id)
+		if s is Dictionary:
+			return s
+		var n := {"seq": -1, "drip": 0.0, "breath": 0.0, "aura": 0.0, "smoke": 0.0, "ghost": 0.0, "step": 0.0, "side": 1.0,
+			"pos": Vector2.INF, "vel": Vector2.ZERO, "dead": false, "r": false, "w": false, "flare": 0.0, "glow": 0.2,
+			"shell": {}, "qc": 0.0, "recall": 0.0, "drain": 0.0}
+		hk[id] = n
+		return n
+
 	# ------------------------------------------------------------ particles ---
-	## kind: "drop" (blood, falls and splats), "mist" (soft cloud), "spark" (additive streak), "mote" (additive,
-	## homes onto unit `home`), "ember" (additive, rises), "glint" (additive dot that only fades).
+	## kind: "drop" (blood: falls and splats), "mist"/"smoke" (soft puffs), "ash" (dark flake, drifts up), "chip"
+	## (stone/iron chip, falls), "frag" (W plate fragment), "spark" (additive streak), "ember" (additive dot, rises),
+	## "mote" (additive, homes onto unit `home`, screen space), "flame" (additive tongue), "glint" (flare star).
+	## p = ground point, z = height (screen y = p.y - z). Optional: fu (unit id: moves with it), g (gravity).
 	func _add(kind: String, p: Vector2, z: float, v: Vector2, vz: float, life_s: float, size: float, col: Color, extra := {}) -> void:
+		if parts.size() > SOFT_PARTS and LOD_KINDS.has(kind) and rng.randf() < float(parts.size() - SOFT_PARTS) / float(MAX_PARTS - SOFT_PARTS) * 3.0:
+			return
 		if parts.size() >= MAX_PARTS:
 			parts.pop_front()
 		var q := {"k": kind, "p": p, "z": z, "v": v, "vz": vz, "t": 0.0, "life": life_s, "s": size, "col": col, "drag": 0.0}
 		q.merge(extra, true)
+		if q.has("fu"):
+			var u := HackanFx.unit(q.fu)
+			q["last"] = u.global_position if u != null else p
 		parts.append(q)
 
 	func _blood(p: Vector2, z: float, dir: Vector2, n: int, speed: float, spread: float, up: float, size := 1.0) -> void:
 		for i in n:
 			var a := dir.angle() + rng.randf_range(-spread, spread)
-			var sp := speed * rng.randf_range(0.35, 1.0)
-			var dark := rng.randf() < 0.35
-			_add("drop", p + Vector2(rng.randf_range(-6, 6), rng.randf_range(-4, 4)), z, Vector2.from_angle(a) * sp,
-				up * rng.randf_range(0.4, 1.1), 2.0, rng.randf_range(2.2, 4.6) * size, BLOOD_DK if dark else BLOOD.lightened(rng.randf() * 0.15),
-				{"drag": 1.2})
+			var sp := speed * rng.randf_range(0.3, 1.0)
+			var dark := rng.randf() < 0.4
+			var col := BLOOD_DK if dark else BLOOD.lerp(CRIMSON, rng.randf() * 0.25)
+			_add("drop", p + Vector2(rng.randf_range(-5, 5), rng.randf_range(-3, 3)), z, Vector2.from_angle(a) * sp,
+				up * rng.randf_range(0.35, 1.1), 2.5, rng.randf_range(2.0, 4.4) * size, col, {"drag": 1.1})
 
-	func _mist(p: Vector2, z: float, n: int, r: float, col := BLOOD, life_s := 0.7) -> void:
+	func _mist(p: Vector2, z: float, n: int, r: float, col := BLOOD, life_s := 0.8, rise := 20.0) -> void:
 		for i in n:
 			var a := rng.randf() * TAU
-			_add("mist", p + Vector2.from_angle(a) * rng.randf() * r * 0.4, z + rng.randf_range(-10, 10), Vector2.from_angle(a) * rng.randf_range(20, 90),
-				rng.randf_range(-10, 30), life_s * rng.randf_range(0.7, 1.2), r * rng.randf_range(0.35, 0.7), col, {"drag": 2.5})
+			_add("mist", p + Vector2.from_angle(a) * rng.randf() * r * 0.4, z + rng.randf_range(-10, 10), Vector2.from_angle(a) * rng.randf_range(20, 80),
+				rise * rng.randf_range(0.5, 1.5), life_s * rng.randf_range(0.7, 1.25), r * rng.randf_range(0.45, 0.8), col,
+				{"drag": 2.2, "g": 0.0, "tx": rng.randi() % 2})
 
-	func _sparks(p: Vector2, z: float, dir: Vector2, n: int, speed: float, spread: float, col := HOT) -> void:
+	func _sparks(p: Vector2, z: float, dir: Vector2, n: int, speed: float, spread: float, col := CRIMSON, life_s := 0.3) -> void:
 		for i in n:
 			var a := dir.angle() + rng.randf_range(-spread, spread)
-			_add("spark", p, z, Vector2.from_angle(a) * speed * rng.randf_range(0.4, 1.0), rng.randf_range(-60, 160), rng.randf_range(0.18, 0.4),
-				rng.randf_range(1.4, 2.6), col, {"drag": 3.0})
+			_add("spark", p, z, Vector2.from_angle(a) * speed * rng.randf_range(0.4, 1.0), rng.randf_range(-40, 160),
+				life_s * rng.randf_range(0.6, 1.2), rng.randf_range(1.3, 2.4), col, {"drag": 3.0, "g": 700.0})
 
-	func _splat(p: Vector2, r: float, col := BLOOD, life_s := 4.5) -> void:
+	func _ash(p: Vector2, z: float, n: int, r: float, up := 60.0) -> void:
+		for i in n:
+			var a := rng.randf() * TAU
+			if rng.randf() < 0.3:
+				_add("ember", p + Vector2.from_angle(a) * rng.randf() * r, z, Vector2.from_angle(a) * rng.randf_range(10, 50), up * rng.randf_range(0.6, 1.6),
+					rng.randf_range(0.5, 1.0), rng.randf_range(1.2, 2.0), CRIMSON, {"g": -30.0, "drag": 1.5})
+			else:
+				_add("ash", p + Vector2.from_angle(a) * rng.randf() * r, z, Vector2.from_angle(a) * rng.randf_range(10, 60), up * rng.randf_range(0.6, 1.6),
+					rng.randf_range(0.6, 1.2), rng.randf_range(1.6, 3.0), ASH, {"g": -20.0, "drag": 1.2, "rot": rng.randf() * TAU, "av": rng.randf_range(-8, 8)})
+
+	func _glint(p: Vector2, size: float, col: Color, life_s := 0.18) -> void:
+		_add("glint", p, 0.0, Vector2.ZERO, 0.0, life_s, size, col, {"g": 0.0})
+
+	func _splat(p: Vector2, r: float, col := BLOOD, life_s := 1.6) -> void:
+		# level of detail: past SOFT_DECALS small splats are thinned (pools, cracks and the fissure never are)
+		if decals.size() > SOFT_DECALS and r < 14.0 and rng.randf() < float(decals.size() - SOFT_DECALS) / float(MAX_DECALS - SOFT_DECALS) * 1.5:
+			return
 		if decals.size() >= MAX_DECALS:
 			decals.pop_front()
-		decals.append({"kind": "splat", "p": p, "r": r, "rot": rng.randf() * TAU, "t": 0.0, "life": life_s, "col": col,
-			"seed": rng.randi() % 1000})
+		decals.append({"kind": "splat", "p": p, "r": r, "t": 0.0, "life": life_s, "col": col, "v": rng.randi() % SPLATS,
+			"fx": 1.0 if rng.randf() < 0.5 else -1.0})
+
+	func _pool(p: Vector2, r: float, life_s: float, grow := 0.6) -> void:
+		if decals.size() >= MAX_DECALS:
+			decals.pop_front()
+		decals.append({"kind": "pool", "p": p, "r": r, "t": 0.0, "life": life_s, "grow": grow, "pts": HackanFx.blob(rng, r, 14, 0.22)})
+
+	func _print(p: Vector2, dir: Vector2, side: float, life_s: float, a: float, big := false) -> void:
+		if decals.size() >= MAX_DECALS:
+			decals.pop_front()
+		var rt := dir.rotated(PI * 0.5) * side * (11.0 if big else 9.0)
+		decals.append({"kind": "print", "p": p + Vector2(rt.x, rt.y * SQ), "dir": dir, "t": 0.0, "life": life_s, "a": a, "big": big})
+
+	## Where a victim is hit (chest height, screen): from its sprite top when known.
+	func _hit_victim(u: Unit, p: Vector2) -> Vector2:
+		if u == null:
+			return p + Vector2(0, -50)
+		if u.sprite_info != null:
+			var top := float(u.sprite_info.get("top", 100.0)) * float(u.sprite_info.get("scale", 1.0)) * float(u.stats.get("size", 1.0))
+			return u.global_position + Vector2(0, -clampf(top * 0.45, 30.0, 90.0))
+		return u.global_position + Vector2(0, -maxf(u.radius, 20.0) * 0.9)
 
 	# --------------------------------------------------------------- events ---
 	func event(d: Dictionary) -> void:
@@ -184,473 +588,1272 @@ class HkLayer extends Node2D:
 		var dir: Vector2 = Vector2(d.get("dir", Vector2.RIGHT)).normalized()
 		if dir == Vector2.ZERO:
 			dir = Vector2.RIGHT
+		var cid := int(d.get("c", 0))
+		if cid != 0:
+			_track(cid)
 		match k:
 			"leech":
-				# A basic attack: blood sprays out of the target away from Hackan, and red motes fly back into him.
-				var from: Vector2 = d.get("from", p - dir * 100.0)
-				var away := (p - from).normalized()
-				if away == Vector2.ZERO:
-					away = Vector2.RIGHT
-				var n := clampi(int(float(d.get("n", 6))), 3, 30)
-				_blood(p, 48.0, away, 7 + n / 2, 340.0, 0.7, 260.0)
-				_mist(p + away * 10.0, 50.0, 3, 40.0, BLOOD, 0.5)
-				_sparks(p, 50.0, away, 5, 520.0, 0.5, HOT)
-				var home := int(d.get("c", 0))
-				for i in n:
-					var a := away.angle() + rng.randf_range(-1.9, 1.9)
-					_add("mote", p + Vector2(rng.randf_range(-10, 10), 0), 50.0 + rng.randf_range(-12, 12), Vector2.from_angle(a) * rng.randf_range(140, 300),
-						rng.randf_range(60, 240), 1.6, rng.randf_range(2.6, 4.4), CRIMSON.lightened(rng.randf() * 0.3),
-						{"home": home, "delay": 0.12 + 0.03 * i, "trail": []})
-				anims.append({"k": "hitflash", "p": p, "t": 0.0, "dur": 0.18, "dir": away})
+				_ev_leech(d, p)
 			"regen":
 				var u := HackanFx.unit(d.get("u"))
-				var c: Vector2 = u.global_position if u != null else p
-				var n := clampi(int(float(d.get("n", 3))), 1, 14)
-				for i in n:
-					_add("ember", c + Vector2(rng.randf_range(-28, 28), rng.randf_range(-8, 8)), rng.randf_range(10, 70), Vector2(rng.randf_range(-10, 10), 0),
-						rng.randf_range(40, 90), rng.randf_range(0.6, 1.0), rng.randf_range(2.0, 3.6), CRIMSON.lightened(0.25), {"home": int(d.get("u", 0)), "follow": true})
+				if u != null:
+					_track(u.net_id)
+					anims.append({"k": "regen", "u": u.net_id, "t": 0.0, "dur": 0.55, "n": clampi(int(float(d.get("n", 3))), 1, 14)})
 			"q_charge":
-				anims.append({"k": "q_charge", "u": int(d.get("u", 0)), "t": 0.0, "dur": float(d.get("dur", 1.0)), "r": float(d.get("r", 280.0)),
-					"inner": float(d.get("inner", 140.0)), "p": p, "dir": dir, "acc": 0.0})
+				var u := HackanFx.unit(d.get("u"))
+				if u == null:
+					return
+				var s := _track(u.net_id)
+				s.flare = 0.35
+				_cost(u)
+				anims.append({"k": "qc", "u": u.net_id, "t": 0.0, "dur": float(d.get("dur", 1.0)), "r": float(d.get("r", 560.0)),
+					"inner": float(d.get("inner", 280.0)), "dir": dir, "step": 0, "ready": false, "drip": 0.0, "scr": 0.0,
+					"last": Vector2.INF, "team": u.team})
 			"q_sweep":
-				anims.append({"k": "q_sweep", "p": p, "dir": dir, "t": 0.0, "dur": 0.6, "r": float(d.get("r", 280.0)),
-					"inner": float(d.get("inner", 140.0)), "acc": 0.0, "u": int(d.get("c", 0))})
-				_splat(p + dir * 40.0, 18.0, BLOOD_DK, 3.0)
+				var u := HackanFx.unit(d.get("u", d.get("c")))
+				anims.append({"k": "qs", "p": p, "dir": dir, "t": 0.0, "dur": 0.75, "r": float(d.get("r", 560.0)),
+					"inner": float(d.get("inner", 280.0)), "prev": 0.0, "u": u.net_id if u != null else 0})
+				_splat(p + dir * 50.0, 16.0, BLOOD_DK, 2.0)
+				_ash(p + dir * 60.0, 30.0, 6, 60.0, 80.0)
 			"x_hit":
-				var i := int(d.get("i", 0))
-				var from: Vector2 = d.get("from", p)
-				var away := (p - from).normalized()
-				if away == Vector2.ZERO:
-					away = Vector2.RIGHT
-				anims.append({"k": "x", "p": p, "t": 0.0, "dur": 0.32, "rot": 0.35 + i * 0.55 + rng.randf_range(-0.2, 0.2), "crit": bool(d.get("crit", false))})
-				_blood(p, 46.0, away, 10, 380.0, 1.1, 300.0, 1.1)
-				_mist(p, 46.0, 4, 50.0)
-				_sparks(p, 50.0, away.rotated(0.8), 6, 560.0, 0.4, CORE)
-				_sparks(p, 50.0, away.rotated(-0.8), 6, 560.0, 0.4, CORE)
+				_ev_x(d, p)
 			"w":
-				anims.append({"k": "w", "u": int(d.get("u", 0)), "p": p, "t": 0.0, "dur": 0.9})
-				_blood(p, 70.0, Vector2.UP, 26, 260.0, PI, 520.0, 0.9)
-				_mist(p, 40.0, 10, 70.0, BLOOD, 0.9)
-				for i in 24:
-					var a := TAU * i / 24.0
-					_add("ember", p + Vector2.from_angle(a) * 30.0, 10.0, Vector2.from_angle(a) * rng.randf_range(80, 220), rng.randf_range(80, 260),
-						rng.randf_range(0.5, 0.9), rng.randf_range(2.5, 4.0), EMBER if i % 3 == 0 else CRIMSON, {"drag": 1.5})
+				_ev_w(d)
 			"w_pulse":
 				var u := HackanFx.unit(d.get("u"))
-				var c: Vector2 = u.global_position if u != null else p
-				anims.append({"k": "w_pulse", "u": int(d.get("u", 0)), "p": c, "t": 0.0, "dur": 0.35})
-				for i in 8:
-					var a := TAU * i / 8.0 + rng.randf() * 0.4
-					_add("ember", c + Vector2.from_angle(a) * 30.0, rng.randf_range(30, 80), Vector2.from_angle(a) * 160.0, 60.0, 0.35,
-						rng.randf_range(1.8, 2.8), CRIMSON.lightened(0.2), {"drag": 3.0})
-			"e_charge":
-				anims.append({"k": "e_charge", "u": int(d.get("u", 0)), "t": 0.0, "dur": float(d.get("dur", 0.4)), "acc": 0.0})
-			"e_slash":
-				var ln := float(d.get("len", 700.0))
-				var wd := float(d.get("w", 100.0))
-				anims.append({"k": "e_slash", "p": p, "dir": dir, "t": 0.0, "dur": 0.75, "len": ln, "w": wd, "acc": 0.0, "done": 0.0})
-				# A glowing crack in the ground along the cut (a decal: jagged points fixed now).
-				var pts := PackedVector2Array()
-				var nrm := dir.orthogonal()
-				var steps := 22
-				for i in steps + 1:
-					var u := float(i) / steps
-					pts.append(p + dir * (40.0 + (ln - 40.0) * u) + nrm * rng.randf_range(-wd * 0.16, wd * 0.16) * sin(PI * u))
-				if decals.size() >= MAX_DECALS:
-					decals.pop_front()
-				decals.append({"kind": "crack", "pts": pts, "t": 0.0, "life": 3.0, "acc": 0.0, "w": wd, "p": p, "r": 0.0, "rot": 0.0, "col": BLOOD, "seed": 0})
-			"e_hit":
-				_blood(p, 40.0, Vector2.UP, 16, 220.0, PI, 560.0, 1.1)
-				_mist(p, 40.0, 5, 55.0)
-				anims.append({"k": "hitflash", "p": p, "t": 0.0, "dur": 0.22, "dir": dir})
-			"r":
-				anims.append({"k": "r", "u": int(d.get("u", 0)), "p": p, "t": 0.0, "dur": 1.3})
-				_blood(p, 90.0, Vector2.UP, 70, 520.0, PI, 900.0, 1.2)
-				_mist(p, 60.0, 18, 110.0, BLOOD, 1.2)
-				_mist(p, 20.0, 10, 140.0, BLOOD_DK, 1.6)
-				for i in 40:
+				if u != null:
+					anims.append({"k": "w_pulse", "u": u.net_id, "t": 0.0, "dur": 0.32})
+					var s := _track(u.net_id)
+					var sh: Dictionary = s.shell
+					if not sh.is_empty():
+						sh.flash = 0.25
+					# one shard pulse: a plate splinter flung out of the shell
+					var c := u.global_position
 					var a := rng.randf() * TAU
-					_add("spark", p, rng.randf_range(10, 120), Vector2.from_angle(a) * rng.randf_range(300, 900), rng.randf_range(100, 600),
-						rng.randf_range(0.3, 0.6), rng.randf_range(2.0, 3.4), CRIMSON.lightened(0.3) if i % 2 else EMBER, {"drag": 2.0})
-				for i in 6:
-					_splat(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20, 120), rng.randf_range(16, 30), BLOOD_DK, 6.0)
+					_add("frag", c + Vector2(cos(a), sin(a) * SQ) * 40.0, rng.randf_range(60, 110), Vector2(cos(a), sin(a)) * 260.0, 160.0, 0.5,
+						rng.randf_range(5, 7), BLOOD, {"rot": rng.randf() * TAU, "av": rng.randf_range(-14, 14), "drag": 2.0})
+			"e_charge":
+				var u := HackanFx.unit(d.get("u"))
+				if u != null:
+					var s := _track(u.net_id)
+					s.flare = 0.5
+					_cost(u)
+					anims.append({"k": "ec", "u": u.net_id, "t": 0.0, "dur": float(d.get("dur", 0.4)), "acc": 0.0})
+			"e_slash":
+				_ev_e(d, p, dir)
+			"e_hit":
+				var u := HackanFx.unit(d.get("u"))
+				var at := u.global_position if u != null else p
+				anims.append({"k": "geyser", "p": at, "t": 0.0, "dur": 0.7, "acc": 0.0})
+				_blood(at, 10.0, Vector2.UP, 18, 160.0, PI, 820.0, 1.15)
+				_mist(at, 30.0, 4, 60.0, BLOOD, 0.9, 120.0)
+				for i in 4:
+					_splat(at + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10, 50), rng.randf_range(9, 16), BLOOD, 2.2)
+				if u != null:
+					u.hit_stop(0.05)
+					slowed[u.net_id] = {"t": 0.0, "dur": 3.0, "drip": 0.0, "step": 0.0, "side": 1.0, "last": u.global_position}
+			"r":
+				_ev_r(d, p)
+			"cost":
+				var u := HackanFx.unit(d.get("u", d.get("c")))
+				if u != null:
+					_cost(u, true)
+			"death":
+				var u := HackanFx.unit(d.get("u", d.get("c")))
+				if u != null:
+					_death(u)
+
+	## The health cost of a cast: a small blood spurt from his chest (he pays), or a glint at his eyes in R.
+	## Played on q_charge, w and e_charge (the casts that cost health) until the kit sends "cost" itself.
+	func _cost(u: Unit, forced := false) -> void:
+		var s := _track(u.net_id)
+		if bool(s.get("cost_ev", false)) and not forced:
+			return
+		if forced:
+			s.cost_ev = true
+		var st: Dictionary = states.get(u.net_id, {})
+		if bool(st.get("r", false)):
+			_glint(u.global_position + HackanFx.socket(u, "eyes"), 26.0, CORE, 0.2)
+			return
+		var ch := u.global_position + HackanFx.socket(u, "chest")
+		var g := u.global_position.y + HackanFx.foot(u)
+		var fd := Vector2.from_angle(u.face_angle)
+		_blood(Vector2(ch.x, g), g - ch.y, fd.rotated(rng.randf_range(-0.6, 0.6)), 7, 150.0, 0.8, 260.0, 0.9)
+		_mist(Vector2(ch.x, g), g - ch.y, 2, 34.0, BLOOD, 0.5)
+
+	func _ev_leech(d: Dictionary, p: Vector2) -> void:
+		# A basic attack landed: blood sprays out of the victim away from him, a crimson cut-flash, and blood motes
+		# fly back into his chest (more of them with a bigger heal: n is 10 normally, up to 18 in R).
+		var from: Vector2 = d.get("from", p - Vector2.RIGHT * 100.0)
+		var away := (p - from).normalized()
+		if away == Vector2.ZERO:
+			away = Vector2.RIGHT
+		var tu := HackanFx.unit(d.get("u"))
+		var hp := _hit_victim(tu, p)
+		var z := p.y - hp.y
+		var home := int(d.get("c", 0))
+		var st: Dictionary = states.get(home, {})
+		var rage := bool(st.get("r", false))
+		var n := clampi(int(float(d.get("n", 10)) * 0.32), 2, 6)
+		_blood(p, z, away, 6 + n / 2, 330.0, 0.65, 240.0)
+		_mist(p + away * 12.0, z, 2, 38.0, BLOOD, 0.55)
+		_mist(p + away * 24.0, z, 1, 30.0, BLOOD_DK, 0.7)
+		_sparks(p, z, away, 4, 420.0, 0.45, CRIMSON, 0.22)
+		anims.append({"k": "hitflash", "p": hp, "t": 0.0, "dur": 0.16, "dir": away, "rage": rage})
+		var hu := HackanFx.unit(home)
+		if hu == null:
+			return
+		for i in n:
+			var a := (-away).angle() + rng.randf_range(-2.0, 2.0)
+			_add("mote", hp + Vector2(rng.randf_range(-10, 10), rng.randf_range(-10, 10)), 0.0, Vector2.from_angle(a) * rng.randf_range(120, 260) + Vector2(0, -120),
+				0.0, 1.6, rng.randf_range(2.4, 3.6) * (1.25 if rage else 1.0), (CRIMSON.lerp(HOT, 0.35) if rage else CRIMSON),
+				{"home": home, "delay": 0.1 + 0.035 * i, "trail": [], "g": 0.0, "rage": rage})
+
+	func _ev_x(d: Dictionary, p: Vector2) -> void:
+		var i := int(d.get("i", 0))
+		var from: Vector2 = d.get("from", p)
+		var away := (p - from).normalized()
+		if away == Vector2.ZERO:
+			away = Vector2.RIGHT
+		var tu := HackanFx.unit(d.get("u"))
+		var hp := _hit_victim(tu, p)
+		var z := p.y - hp.y
+		var crit := bool(d.get("crit", false))
+		anims.append({"k": "x", "p": hp, "t": 0.0, "dur": 0.46, "rot": away.angle() + 0.25 + i * 0.6 + rng.randf_range(-0.15, 0.15), "crit": crit})
+		_blood(p, z, away, 8, 400.0, 1.0, 300.0, 1.15)
+		_blood(p, z, away.rotated(0.9), 3, 300.0, 0.3, 200.0, 0.8)
+		_blood(p, z, away.rotated(-0.9), 3, 300.0, 0.3, 200.0, 0.8)
+		_mist(p, z, 3, 50.0)
+		_sparks(p, z, away.rotated(0.8), 4, 520.0, 0.3, HOT, 0.2)
+		_sparks(p, z, away.rotated(-0.8), 4, 520.0, 0.3, HOT, 0.2)
+		for j in 2:
+			_splat(p + away * rng.randf_range(30, 80) + Vector2(rng.randf_range(-20, 20), rng.randf_range(-10, 10)), rng.randf_range(8, 14), BLOOD, 1.8)
+		if tu != null:
+			tu.hit_stop(HITSTOP_X * (1.35 if crit else 1.0))
+
+	func _ev_w(d: Dictionary) -> void:
+		var u := HackanFx.unit(d.get("u"))
+		if u == null:
+			return
+		var s := _track(u.net_id)
+		s.flare = 0.45
+		_cost(u)
+		anims.append({"k": "wcast", "u": u.net_id, "t": 0.0, "dur": 0.7, "acc": 0.0})
+		# The shell: SHELL_N iron-blood plates that fly in and lock around him; it lives while his shield does.
+		var plates := []
+		for i in SHELL_N:
+			var upper := i >= 5
+			var a := TAU * (float(i) / 5.0 if not upper else (float(i - 5) + 0.5) / 4.0) + rng.randf_range(-0.12, 0.12)
+			plates.append({"a": a, "h": (128.0 if upper else 72.0) + rng.randf_range(-8, 8), "r": (44.0 if upper else 56.0) + rng.randf_range(-3, 3),
+				"w": rng.randf_range(20, 24) * (0.85 if upper else 1.0), "l": rng.randf_range(44, 54) * (0.8 if upper else 1.0),
+				"tilt": rng.randf_range(-0.25, 0.25), "alive": true, "crack": rng.randf(), "delay": 0.12 + 0.025 * i})
+		s.shell = {"t": 0.0, "plates": plates, "peak": 0.0, "flash": 0.0, "seen": false}
+		_ash(u.global_position, 20.0, 6, 50.0, 90.0)
+
+	func _ev_e(d: Dictionary, p: Vector2, dir: Vector2) -> void:
+		var ln := float(d.get("len", 700.0))
+		var wd := float(d.get("w", 100.0))
+		var u := HackanFx.unit(d.get("u", d.get("c")))
+		# The fissure: a jagged crack 700 x 100 along the line that opens with the blade, glows, then closes in 1 s.
+		var L := PackedVector2Array()
+		var R := PackedVector2Array()
+		var nrm := dir.orthogonal()
+		var steps := 30
+		var wob := 0.0
+		for i in steps + 1:
+			var f := float(i) / steps
+			var env := pow(sin(PI * clampf(f * 1.05, 0.0, 1.0)), 0.45)
+			wob = clampf(wob + rng.randf_range(-0.35, 0.35), -1.0, 1.0)
+			var c := p + dir * (36.0 + (ln - 36.0) * f) + nrm * wob * wd * 0.12
+			L.append(c + nrm * wd * 0.5 * env * rng.randf_range(0.55, 1.0))
+			R.append(c - nrm * wd * 0.5 * env * rng.randf_range(0.55, 1.0))
+		var branches := []
+		for i in 7:
+			var f := rng.randf_range(0.1, 0.92)
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var b0 := p + dir * (36.0 + (ln - 36.0) * f)
+			var bp := PackedVector2Array([b0])
+			var bd := (nrm * side + dir * rng.randf_range(-0.6, 0.6)).normalized()
+			for j in 4:
+				b0 += bd.rotated(rng.randf_range(-0.5, 0.5)) * rng.randf_range(14, 26)
+				bp.append(b0)
+			branches.append(bp)
+		if decals.size() >= MAX_DECALS:
+			decals.pop_front()
+		decals.append({"kind": "fissure", "p": p, "dir": dir, "len": ln, "w": wd, "L": L, "R": R, "br": branches, "t": 0.0,
+			"life": 2.6, "acc": 0.0, "done": 0.0})
+		anims.append({"k": "chop", "u": u.net_id if u != null else 0, "p": p, "dir": dir, "t": 0.0, "dur": 0.3})
+		if u != null and world != null and world.local_champion == u:
+			world.shake(4.0 * SHAKE)
+
+	func _ev_r(d: Dictionary, p: Vector2) -> void:
+		var u := HackanFx.unit(d.get("u"))
+		var c := u.global_position if u != null else p
+		var tip := c + (HackanFx.socket(u, "blade_tip", "r") if u != null else Vector2(0, 20))
+		if u != null:
+			var s := _track(u.net_id)
+			s.flare = 0.8
+		anims.append({"k": "r", "u": u.net_id if u != null else 0, "p": tip, "c": c, "t": 0.0, "dur": 1.5, "acc": 0.0})
+		_blood(tip, 20.0, Vector2.UP, 30, 420.0, PI, 820.0, 1.2)
+		_mist(c, 40.0, 10, 120.0, BLOOD, 1.3, 60.0)
+		_mist(c, 10.0, 5, 160.0, BLOOD_DK, 1.7, 10.0)
+		_ash(c, 20.0, 12, 90.0, 180.0)
+		for i in 12:
+			var a := rng.randf() * TAU
+			_add("chip", tip, 6.0, Vector2.from_angle(a) * rng.randf_range(120, 360), rng.randf_range(200, 520), 1.2, rng.randf_range(2.0, 4.0),
+				IRON.darkened(rng.randf() * 0.5), {"rot": rng.randf() * TAU, "av": rng.randf_range(-12, 12), "drag": 1.0})
+		# radial ground cracks from the planted blade
+		var cr := []
+		var nc := 9
+		for i in nc:
+			var a := TAU * i / nc + rng.randf_range(-0.2, 0.2)
+			var pts := PackedVector2Array([tip])
+			var q := tip
+			var len_c := rng.randf_range(120, 250)
+			var segs := 6
+			for j in segs:
+				var st := Vector2.from_angle(a + rng.randf_range(-0.45, 0.45)) * len_c / segs
+				q += Vector2(st.x, st.y * SQ)
+				pts.append(q)
+			cr.append(pts)
+		if decals.size() >= MAX_DECALS:
+			decals.pop_front()
+		decals.append({"kind": "rcrack", "p": tip, "cr": cr, "t": 0.0, "life": 3.2})
+		_pool(tip, 46.0, 4.0, 0.5)
+		if u != null and world != null and world.local_champion == u:
+			world.shake(7.0 * SHAKE)
+
+	func _death(u: Unit) -> void:
+		var s := _track(u.net_id)
+		if bool(s.get("died_fx", false)):
+			return
+		s.died_fx = true
+		s.drain = 1.6
+		s.shell = {}
+		_pool(u.global_position + Vector2(0, HackanFx.foot(u)), 52.0, 7.0, 1.6)
+		_blood(u.global_position, 60.0, Vector2.DOWN, 10, 90.0, PI, 80.0, 1.0)
+		_mist(u.global_position, 30.0, 4, 60.0, BLOOD_DK, 1.2, 30.0)
 
 	# -------------------------------------------------------------- process ---
 	func _process(delta: float) -> void:
+		var t0 := Time.get_ticks_usec()
 		life += delta
 		delta = minf(delta, 0.05)
+		_poses.clear()
+		_update_units(delta)
 		_update_anims(delta)
-		_update_auras(delta)
+		_update_slowed(delta)
 		_update_parts(delta)
-		for dc in decals:
-			dc.t = float(dc.t) + delta
-			if dc.kind == "crack":
-				# Red mist seeps out of the crack, thinning out as the slow fades.
-				var left := 1.0 - float(dc.t) / float(dc.life)
-				dc.acc = float(dc.acc) + delta * 30.0 * left
-				var pts: PackedVector2Array = dc.pts
-				while float(dc.acc) >= 1.0:
-					dc.acc = float(dc.acc) - 1.0
-					var at := pts[rng.randi_range(0, pts.size() - 1)]
-					_add("mist", at + Vector2(rng.randf_range(-10, 10), rng.randf_range(-6, 6)), rng.randf_range(0, 10), Vector2(rng.randf_range(-12, 12), 0),
-						rng.randf_range(25, 55), rng.randf_range(0.8, 1.3), rng.randf_range(16, 30), BLOOD if rng.randf() < 0.7 else CRIMSON, {"drag": 1.0})
-		decals = decals.filter(func(dc): return float(dc.t) < float(dc.life))
+		_update_decals(delta)
+		peak = maxi(peak, parts.size())
 		queue_redraw()
 		glow.queue_redraw()
 		if is_instance_valid(ground):
 			ground.queue_redraw()
+		if HackanFx.profile:
+			last_us = cost_us
+			if life > 1.0:
+				peak_us = maxi(peak_us, cost_us)
+			cost_us = Time.get_ticks_usec() - t0
+			prof[0] += cost_us
+
+	func _update_decals(delta: float) -> void:
+		var keep: Array = []
+		for dc in decals:
+			dc.t = float(dc.t) + delta
+			if float(dc.t) >= float(dc.life):
+				continue
+			if str(dc.kind) == "fissure":
+				var ft := float(dc.t)
+				var p0: Vector2 = dc.p
+				var d1: Vector2 = dc.dir
+				var ln := float(dc.len)
+				# spurts and chips race along with the head, then mist seeps out while it is open
+				var head := clampf(ft / 0.14, 0.0, 1.0) * ln
+				var done := float(dc.done)
+				while done + 80.0 <= head:
+					done += 80.0
+					var at := p0 + d1 * done
+					_blood(at, 4.0, Vector2.UP, 3, 140.0, PI, 560.0, 0.9)
+					for j in 1:
+						_add("chip", at, 4.0, d1.orthogonal() * rng.randf_range(-160, 160), rng.randf_range(200, 420), 1.0, rng.randf_range(2.0, 3.6),
+							IRON.darkened(0.3 + rng.randf() * 0.4), {"rot": rng.randf() * TAU, "av": rng.randf_range(-10, 10), "drag": 1.0})
+				dc.done = done
+				var open := _fissure_open(ft, float(dc.life))
+				dc.acc = float(dc.acc) + delta * 26.0 * open
+				while float(dc.acc) >= 1.0:
+					dc.acc = float(dc.acc) - 1.0
+					var at2 := p0 + d1 * rng.randf_range(40.0, ln)
+					_add("mist", at2, 0.0, Vector2(rng.randf_range(-10, 10), 0), rng.randf_range(30, 70), rng.randf_range(0.7, 1.2),
+						rng.randf_range(16, 28), BLOOD if rng.randf() < 0.7 else BLOOD_DK, {"drag": 1.0, "g": 0.0, "tx": rng.randi() % 2})
+			keep.append(dc)
+		decals = keep
 
 	func _update_parts(delta: float) -> void:
+		_chest.clear()
 		var keep: Array = []
 		for q in parts:
 			q.t = float(q.t) + delta
 			if float(q.t) >= float(q.life):
 				continue
 			var k: String = q.k
+			if q.has("fu"):
+				var fu := HackanFx.unit(q.fu)
+				if fu != null:
+					var lp: Vector2 = q.last
+					q.p = Vector2(q.p) + (fu.global_position - lp)
+					q.last = fu.global_position
 			if k == "mote":
+				# screen space: drifts out, then homes into his chest (or `to` socket) and is absorbed
 				var u := HackanFx.unit(q.get("home"))
+				var tr: Array = q.trail
+				tr.append(Vector2(q.p))
+				if tr.size() > 3:
+					tr.pop_front()
 				if float(q.t) > float(q.delay) and u != null and not u.dead:
-					# Homing: steer toward his chest, faster and faster; absorbed on arrival.
-					var target: Vector2 = u.global_position
-					var tz := 55.0 - float(q.z)
-					if q.has("blade"):
-						target = _blade(u)
-						tz = 50.0 - float(q.z)
-					elif q.has("over"):
-						tz = 150.0 - float(q.z)
-					var to: Vector2 = target - q.p
-					var pull := 2600.0 * (float(q.t) - float(q.delay) + 0.2)
-					q.v = Vector2(q.v).lerp(to.normalized() * minf(pull, 1400.0), minf(delta * 7.0, 1.0))
-					q.vz = lerpf(float(q.vz), tz * 6.0, minf(delta * 6.0, 1.0))
-					if to.length() < 22.0:
-						if not q.has("blade") and not q.has("over"):
-							anims.append({"k": "absorb", "u": int(q.home), "t": 0.0, "dur": 0.25})
+					var target: Vector2
+					if q.has("to"):
+						target = u.global_position + HackanFx.socket(u, str(q.to), str(q.get("pose", "")))
+					else:
+						var ck = _chest.get(u.net_id)
+						if ck == null:
+							ck = HackanFx.socket(u, "chest")
+							_chest[u.net_id] = ck
+						target = u.global_position + Vector2(ck)
+					var to: Vector2 = target - Vector2(q.p)
+					var pull := 2200.0 * (float(q.t) - float(q.delay) + 0.25)
+					q.v = Vector2(q.v).lerp(to.normalized() * minf(pull, 950.0), minf(delta * 8.0, 1.0))
+					if to.length() < 14.0:
+						if not q.has("to"):
+							anims.append({"k": "absorb", "u": int(q.home), "t": 0.0, "dur": 0.22, "rage": bool(q.get("rage", false))})
 						continue
 				else:
 					q.v = Vector2(q.v) * maxf(1.0 - 3.0 * delta, 0.0)
-					q.vz = float(q.vz) - 500.0 * delta
-				var tr: Array = q.trail
-				tr.append(Vector2(q.p) + Vector2(0, -float(q.z)))
-				if tr.size() > 6:
-					tr.pop_front()
-			elif k == "drop":
-				q.vz = float(q.vz) - GRAV * delta
-			elif k == "ember":
-				if bool(q.get("follow", false)):
-					var u2 := HackanFx.unit(q.get("home"))
-					if u2 != null:
-						q.p = Vector2(q.p) + (u2.global_position - Vector2(q.get("last", u2.global_position)))
-						q.last = u2.global_position
-				q.vz = float(q.vz) + 40.0 * delta
-			elif k == "spark":
-				q.vz = float(q.vz) - 700.0 * delta
+				q.p = Vector2(q.p) + Vector2(q.v) * delta
+				keep.append(q)
+				continue
 			var dr := float(q.drag)
 			if dr > 0.0:
 				q.v = Vector2(q.v) * maxf(1.0 - dr * delta, 0.0)
 			q.p = Vector2(q.p) + Vector2(q.v) * delta
+			var g := float(q.get("g", GRAV))
+			q.vz = float(q.vz) - g * delta
 			q.z = float(q.z) + float(q.vz) * delta
-			if float(q.z) <= 0.0:
+			if q.has("av"):
+				q.rot = float(q.get("rot", 0.0)) + float(q.av) * delta
+			if float(q.z) <= 0.0 and g > 0.0:
 				if k == "drop":
-					if rng.randf() < 0.55:
-						_splat(q.p, float(q.s) * rng.randf_range(1.6, 3.0), q.col)
+					if rng.randf() < 0.5:
+						_splat(q.p, float(q.s) * rng.randf_range(1.5, 2.6), q.col, rng.randf_range(1.3, 1.9))
 					continue
-				q.z = 0.0
-				q.vz = 0.0
+				if (k == "chip" or k == "frag") and float(q.vz) < -150.0:
+					q.vz = -float(q.vz) * 0.3
+					q.v = Vector2(q.v) * 0.5
+					q.z = 0.0
+				else:
+					q.z = 0.0
+					q.vz = 0.0
+					q.v = Vector2(q.v) * 0.6
+					q.av = 0.0
 			keep.append(q)
 		parts = keep
 
+	# ----------------------------------------------------------- per Hackan ---
+	func _pose(u: Unit) -> String:
+		var cached = _poses.get(u.net_id)
+		if cached != null:
+			return str(cached)
+		var r := _pose_scan(u)
+		_poses[u.net_id] = r
+		return r
+
+	func _pose_scan(u: Unit) -> String:
+		for a in anims:
+			if int(a.get("u", -1)) == u.net_id:
+				match str(a.k):
+					"qc":
+						return "q"
+					"ec":
+						return "e"
+					"r":
+						if float(a.t) < 0.9:
+							return "r"
+		return ""
+
+	func _update_units(delta: float) -> void:
+		# budget share: continuous emitters (drips, vapor, aura) thin out when many Hackans are on screen
+		var vis := 0
+		for id in hk.keys():
+			var uu := HackanFx.unit(id)
+			if uu != null and uu.visible and not uu.dead:
+				vis += 1
+		var share := clampf(2.0 / maxf(float(vis), 1.0), 0.35, 1.0)
+		for id in hk.keys():
+			var s: Dictionary = hk[id]
+			var u := HackanFx.unit(id)
+			if u == null:
+				hk.erase(id)
+				states.erase(id)
+				continue
+			var st: Dictionary = states.get(id, {})
+			var c := u.global_position
+			var last: Vector2 = s.pos
+			var vel := Vector2.ZERO
+			if last != Vector2.INF and delta > 0.0:
+				vel = (c - last) / delta
+				if vel.length() > 2000.0:
+					vel = Vector2.ZERO          # teleport/respawn
+			s.pos = c
+			s.vel = Vector2(s.vel).lerp(vel, 0.3)
+			var moving := Vector2(s.vel).length() > 40.0
+			s.flare = maxf(float(s.flare) - delta, 0.0)
+			var rage := bool(st.get("r", false)) and not u.dead
+			var wup := bool(st.get("w", false)) and not u.dead
+			# death: glow drains, a pool spreads (also without a "death" event from the kit)
+			if u.dead and not bool(s.dead):
+				_death(u)
+			if not u.dead and bool(s.dead):
+				s.died_fx = false
+			s.dead = u.dead
+			s.drain = maxf(float(s.drain) - delta, 0.0)
+			# R ended while he lives: the aura gutters out
+			if bool(s.r) and not rage and not u.dead:
+				anims.append({"k": "gutter", "u": int(id), "t": 0.0, "dur": 0.8})
+				var hd := HackanFx.socket(u, "head")
+				_ash(Vector2(c.x + hd.x, c.y), -hd.y, 14, 40.0, 60.0)
+				_mist(Vector2(c.x + hd.x, c.y), -hd.y, 4, 50.0, SMOKE, 1.0, 50.0)
+			s.r = rage
+			_update_shell(u, s, wup, delta)
+			s.w = wup
+			if u.dead or not u.visible:
+				continue
+			var miss := 1.0 - clampf(u.hp / maxf(float(u.stats.max_hp), 1.0), 0.0, 1.0)
+			# blade-crack glow: dim at full HP, brighter as he bleeds; Q charge steps it up; R blazes
+			var target := 0.18 + 0.82 * pow(miss, 1.3)
+			target = maxf(target, float(s.qc))
+			if rage:
+				target = 1.0
+			s.glow = lerpf(float(s.glow), target, minf(delta * 6.0, 1.0))
+			# basic-attack swing trails
+			if u._act_on and u.anim_act == Unit.ANIM_ATTACK and u._seen_seq != int(s.seq):
+				s.seq = u._seen_seq
+				_start_swing(u, rage, wup)
+			var pose := _pose(u)
+			# the blade drips, faster the more health he is missing
+			s.drip = float(s.drip) + delta * (0.5 + 5.0 * miss + (3.0 if rage else 0.0)) * share
+			while float(s.drip) >= 1.0:
+				s.drip = float(s.drip) - 1.0
+				var tip := c + HackanFx.socket(u, "blade_tip", pose)
+				var mid := c + HackanFx.socket(u, "blade_mid", pose)
+				var at := tip.lerp(mid, rng.randf() * 0.5)
+				var g := c.y + HackanFx.foot(u)
+				_add("drop", Vector2(at.x, g), maxf(g - at.y, 4.0), Vector2(rng.randf_range(-10, 10), 0), -30.0, 1.2, rng.randf_range(1.6, 2.6), BLOOD)
+			# low HP: red vapor breathes out of the helm slits (from 50% missing, scaling)
+			if miss > 0.5:
+				s.breath = float(s.breath) + delta * (3.0 + 16.0 * (miss - 0.5) / 0.5) * share
+				var eyes := HackanFx.socket(u, "eyes", pose)
+				var fd := Vector2.from_angle(u.face_angle)
+				while float(s.breath) >= 1.0:
+					s.breath = float(s.breath) - 1.0
+					_add("mist", Vector2(c.x + eyes.x + rng.randf_range(-5, 5), c.y), -eyes.y + rng.randf_range(-3, 3), Vector2(fd.x * rng.randf_range(10, 35), fd.y * 10.0),
+						rng.randf_range(35, 70), rng.randf_range(0.7, 1.1), rng.randf_range(10, 17), CRIMSON.darkened(0.05),
+						{"drag": 1.6, "g": 0.0, "tx": rng.randi() % 2, "fu": int(id)})
+			# recall: red mist circling him
+			if u.flags & Unit.F_RECALL:
+				s.recall = float(s.recall) + delta * 18.0
+				while float(s.recall) >= 1.0:
+					s.recall = float(s.recall) - 1.0
+					var a := life * 2.2 + rng.randf_range(-0.4, 0.4) + (PI if rng.randf() < 0.5 else 0.0)
+					var rr := rng.randf_range(54, 70)
+					_add("mist", c + Vector2(0, HackanFx.foot(u)) + Vector2(cos(a), sin(a) * SQ) * rr, rng.randf_range(4, 30), Vector2(-sin(a), cos(a) * SQ) * 90.0,
+						rng.randf_range(20, 60), rng.randf_range(0.6, 0.9), rng.randf_range(14, 22), BLOOD, {"drag": 0.4, "g": 0.0, "tx": rng.randi() % 2})
+			if rage:
+				_rage_aura(u, s, delta, moving, share)
+
+	func _rage_aura(u: Unit, s: Dictionary, delta: float, moving: bool, share: float) -> void:
+		var c := u.global_position
+		var id := u.net_id
+		# flame tongues from the shoulders and helm + dark smoke
+		s.aura = float(s.aura) + delta * 30.0 * share
+		while float(s.aura) >= 1.0:
+			s.aura = float(s.aura) - 1.0
+			var pick := rng.randf()
+			var at: Vector2
+			if pick < 0.38:
+				at = HackanFx.socket(u, "pauldron")
+			elif pick < 0.7:
+				at = HackanFx.socket(u, "pauldron_R")
+			else:
+				at = HackanFx.socket(u, "head")
+			at += Vector2(rng.randf_range(-12, 12), rng.randf_range(-6, 6))
+			_add("flame", Vector2(c.x + at.x, c.y), -at.y, Vector2(rng.randf_range(-12, 12), 0), rng.randf_range(90, 170), rng.randf_range(0.35, 0.6),
+				rng.randf_range(15, 23), CRIMSON, {"g": 0.0, "fu": id})
+		s.smoke = float(s.smoke) + delta * 6.0 * share
+		while float(s.smoke) >= 1.0:
+			s.smoke = float(s.smoke) - 1.0
+			var at2 := HackanFx.socket(u, "head" if rng.randf() < 0.5 else "pauldron")
+			_add("smoke", Vector2(c.x + at2.x, c.y), -at2.y + 10.0, Vector2(rng.randf_range(-15, 15), 0), rng.randf_range(50, 90), rng.randf_range(0.7, 1.1),
+				rng.randf_range(12, 20), SMOKE, {"g": 0.0, "drag": 0.8, "tx": rng.randi() % 2})
+		if moving and u.sprite != null:
+			s.ghost = float(s.ghost) - delta
+			if float(s.ghost) <= 0.0:
+				s.ghost = 0.075
+				u._ghost(c + u.sprite.position, Color(1.0, 0.1, 0.14, 0.55), 0.34)
+			# blood-pool footprints
+			s.step = float(s.step) + Vector2(s.vel).length() * delta
+			if float(s.step) >= 46.0:
+				s.step = 0.0
+				s.side = -float(s.side)
+				_print(c + Vector2(0, HackanFx.foot(u)), Vector2(s.vel).normalized(), float(s.side), 2.4, 0.85, true)
+
+	func _update_slowed(delta: float) -> void:
+		for id in slowed.keys():
+			var v: Dictionary = slowed[id]
+			var u := HackanFx.unit(id)
+			v.t = float(v.t) + delta
+			if u == null or u.dead or float(v.t) >= float(v.dur):
+				slowed.erase(id)
+				continue
+			var k := 1.0 - float(v.t) / float(v.dur)
+			var c := u.global_position
+			var hp := _hit_victim(u, c)
+			v.drip = float(v.drip) + delta * (3.0 + 12.0 * k)
+			while float(v.drip) >= 1.0:
+				v.drip = float(v.drip) - 1.0
+				_add("drop", c + Vector2(rng.randf_range(-14, 14), rng.randf_range(-4, 4)), (c.y - hp.y) * rng.randf_range(0.6, 1.1),
+					Vector2(rng.randf_range(-20, 20), 0), rng.randf_range(-20, 40), 1.2, rng.randf_range(2.2, 3.6), BLOOD if rng.randf() < 0.6 else BLOOD_DK)
+			var lp: Vector2 = v.last
+			var mv := c.distance_to(lp)
+			v.last = c
+			if mv > 0.5 and mv < 200.0:
+				v.step = float(v.step) + mv
+				if float(v.step) >= 30.0:
+					v.step = 0.0
+					v.side = -float(v.side)
+					_print(c + Vector2(0, HackanFx.foot(u)), (c - lp).normalized(), float(v.side), 2.2, 0.35 + 0.6 * k)
+
+	# --------------------------------------------------------------- swings ---
+	func _start_swing(u: Unit, rage: bool, wup: bool) -> void:
+		var clip = u.shown_clip
+		var hit := -1
+		var strike := -1
+		var nm := ""
+		if clip is Dictionary:
+			hit = int(clip.get("hit", -1))
+			strike = int(clip.get("strike", -1))
+			nm = str(clip.get("name", ""))
+		if hit > 0 and strike < 0:
+			strike = maxi(hit - 3, 0)
+		var v2 := nm.contains("#1") or nm.contains("attack2") or (nm == "" and u.anim_variant % 2 == 1)
+		anims.append({"k": "swing", "u": u.net_id, "seq": u._seen_seq, "t": 0.0, "dur": 9.0, "on": true, "pts": [],
+			"face": u.face_angle, "v2": v2, "rage": rage, "w": wup, "hit": hit, "strike": strike, "prog": 0.0, "lf": -1.0,
+			"wind": maxf(float(u.anim_windup), 0.12)})
+
+	## A point of the analytic swing (old sprites without blade data): `prog` 0..1 through the cut, outer = tip.
+	func _swing_pt(u: Unit, a: Dictionary, prog: float, outer: bool) -> Vector2:
+		var face := float(a.face)
+		var big := 1.2 if bool(a.rage) else 1.0
+		var ang: float
+		var h: float
+		if not bool(a.v2):
+			ang = face + lerpf(1.45, -1.35, prog)      # downward diagonal: his right, high -> his left, low
+			h = lerpf(150.0, 40.0, prog)
+		else:
+			ang = face + lerpf(-1.4, 1.45, prog)       # rising backhand: left, low -> right, high
+			h = lerpf(44.0, 140.0, prog)
+		var r := (104.0 if outer else 40.0) * big
+		if not outer:
+			h = lerpf(h, 100.0, 0.5)
+		return u.global_position + Vector2(0, HackanFx.foot(u)) + Vector2(cos(ang) * r, sin(ang) * r * SQ - h) * float(u.stats.get("size", 1.0))
+
+	func _swing_fade(a: Dictionary) -> float:
+		return (0.34 if bool(a.w) else 0.2) + (0.06 if bool(a.rage) else 0.0)
+
+	func _tick_swing(a: Dictionary, delta: float) -> bool:
+		var pts: Array = a.pts
+		var fade := _swing_fade(a)
+		for p in pts:
+			p.age = float(p.age) + delta
+		while not pts.is_empty() and float(pts[0].age) >= fade:
+			pts.pop_front()
+		var u := HackanFx.unit(a.u)
+		if bool(a.on):
+			if u == null or u.dead or u._seen_seq != int(a.seq) or not u._act_on:
+				a.on = false
+			else:
+				var prog := float(a.prog)
+				var np := prog
+				var ff := float(u._frame_f)
+				if int(a.hit) > 0 and ff >= 0.0:
+					np = clampf((ff - float(a.strike) + 0.3) / (float(a.hit) - float(a.strike) + 0.6), 0.0, 1.0)
+				else:
+					var w := float(a.wind)
+					np = clampf((float(a.t) - w * 0.45) / (w * 0.6), 0.0, 1.0)
+				var clip = u.shown_clip
+				var socketed := HackanFx.has_sockets(u)
+				if clip is Dictionary and not (clip.get("blade", {}) as Dictionary).is_empty() and ff >= 0.0:
+					# real blade path from the sprite (dense samples between the frames)
+					var lf := float(a.lf)
+					if lf < 0.0:
+						lf = float(a.strike) - 0.001
+					var at := u.global_position + u._body_offset()
+					for smp in u.blade_path(clip, u._row, lf + 0.0001, ff):
+						var tip3: Vector3 = smp[1]
+						var base3: Vector3 = smp[2]
+						pts.append({"tip": at + Vector2(tip3.x, tip3.y), "base": at + Vector2(base3.x, base3.y), "age": 0.0})
+					a.lf = ff
+				elif socketed:
+					if np > 0.0 and np < 1.0:
+						pts.append({"tip": u.global_position + HackanFx.socket(u, "blade_tip"), "base": u.global_position + HackanFx.socket(u, "blade_base"), "age": 0.0})
+				elif np > prog:
+					var sub := clampi(int((np - prog) * 40.0) + 1, 1, 10)
+					for i in sub:
+						var f := lerpf(prog, np, float(i + 1) / sub)
+						pts.append({"tip": _swing_pt(u, a, f, true), "base": _swing_pt(u, a, f, false), "age": (np - f) * 0.05})
+				if np >= 1.0 and prog < 1.0:
+					# the edge flashes as the cut ends
+					var tp := _swing_pt(u, a, 1.0, true) if not socketed else u.global_position + HackanFx.socket(u, "blade_tip")
+					_glint(tp, 20.0, HOT, 0.12)
+				a.prog = np
+				if np >= 1.0:
+					a.on = false
+				if bool(a.on) and np > 0.2 and rng.randf() < 0.5 and not pts.is_empty():
+					# dark blood flicks off the blade
+					var last: Dictionary = pts[pts.size() - 1]
+					var tp2: Vector2 = last.tip
+					var g := u.global_position.y + HackanFx.foot(u)
+					_add("drop", Vector2(tp2.x, g), maxf(g - tp2.y, 2.0), Vector2(rng.randf_range(-60, 60), rng.randf_range(-20, 20)), 60.0, 1.2,
+						rng.randf_range(1.6, 2.6), BLOOD_DK)
+		return bool(a.on) or not pts.is_empty()
+
+	## The swing crescent: near-black trailing edge + crimson body (normal blend, which 0) or hot core (additive, 1).
+	func _draw_swing(n: CanvasItem, a: Dictionary, which: int) -> void:
+		var pts: Array = a.pts
+		var m := pts.size()
+		if m < 2:
+			return
+		var fade := _swing_fade(a)
+		var rage := bool(a.rage)
+		var tipv := PackedVector2Array()
+		var inner := PackedVector2Array()
+		var ka := PackedFloat32Array()
+		for i in m:
+			var p: Dictionary = pts[i]
+			var k := pow(clampf(1.0 - float(p.age) / fade, 0.0, 1.0), 1.3)
+			var tail := clampf(float(i) / maxf(m - 1, 1) * 1.6, 0.0, 1.0)     # thin toward the old end
+			var head := 1.0 - pow(clampf((float(i) - (m - 3)) / 3.0, 0.0, 1.0), 2.0) * 0.5
+			var tip: Vector2 = p.tip
+			var base: Vector2 = p.base
+			tipv.append(tip)
+			inner.append(tip.lerp(base, 0.5 * (0.15 + 0.85 * k) * tail * head))
+			ka.append(k * (0.4 + 0.6 * tail))
+		if which == 0:
+			# near-black blood edge, then the crimson body over it
+			var L2 := PackedVector2Array()
+			var R2 := PackedVector2Array()
+			var C2 := PackedColorArray()
+			var C3 := PackedColorArray()
+			var CL := PackedColorArray()
+			var CM := PackedColorArray()
+			for i in m:
+				var base2: Vector2 = pts[i].base
+				L2.append(inner[i].lerp(tipv[i], 0.2))
+				R2.append(inner[i].lerp(base2, 0.22))
+				C2.append(Color(BLOOD_BK, 0.75 * ka[i]))
+				C3.append(Color(BLOOD_BK, 0.0))
+				CL.append(Color(CRIMSON, (1.0 if rage else 0.92) * ka[i]))
+				CM.append(Color(BLOOD, 0.85 * ka[i]))
+			HackanFx.strip2(n, L2, R2, C2, C3)
+			HackanFx.strip2(n, tipv, inner, CL, CM)
+		else:
+			var R := PackedVector2Array()
+			var CL2 := PackedColorArray()
+			var CR2 := PackedColorArray()
+			for i in m:
+				R.append(tipv[i].lerp(inner[i], 0.16))
+				CL2.append(Color(CRIMSON.lerp(HOT, 0.75 if rage else 0.5), (1.0 if rage else 0.85) * ka[i]))
+				CR2.append(Color(CRIMSON, 0.0))
+			HackanFx.strip2(n, tipv, R, CL2, CR2)
+			if bool(a.w):
+				# W's faint after-trail: a second, offset ghost of the cut
+				var L3 := PackedVector2Array()
+				var R3 := PackedVector2Array()
+				var C4 := PackedColorArray()
+				var C5 := PackedColorArray()
+				for i in m:
+					var base3: Vector2 = pts[i].base
+					L3.append(tipv[i].lerp(base3, 0.15) + Vector2(0, 7))
+					R3.append(tipv[i].lerp(base3, 0.5) + Vector2(0, 7))
+					C4.append(Color(CRIMSON, 0.4 * ka[i]))
+					C5.append(Color(CRIMSON, 0.0))
+				HackanFx.strip2(n, L3, R3, C4, C5)
+
+	# -------------------------------------------------------------- W shell ---
+	func _update_shell(u: Unit, s: Dictionary, wup: bool, delta: float) -> void:
+		var sh: Dictionary = s.shell
+		if sh.is_empty():
+			return
+		sh.t = float(sh.t) + delta
+		sh.flash = maxf(float(sh.get("flash", 0.0)) - delta, 0.0)
+		var amt := u.shield
+		if amt > 0.0:
+			sh.seen = true
+		sh.peak = maxf(float(sh.peak), amt)
+		var plates: Array = sh.plates
+		var alive := 0
+		for pl in plates:
+			if bool(pl.alive):
+				alive += 1
+		var gone := u.dead or (float(sh.t) > 0.5 and amt <= 0.0) or (float(sh.t) > 1.0 and not wup and not bool(sh.seen)) or float(sh.t) > 8.0
+		if gone:
+			for pl in plates:
+				if bool(pl.alive):
+					_shatter_plate(u, pl, true)
+			var g := u.global_position.y + HackanFx.foot(u)
+			var ch := u.global_position + HackanFx.socket(u, "chest")
+			_mist(Vector2(ch.x, g), g - ch.y, 5, 70.0, BLOOD, 0.8, 40.0)
+			anims.append({"k": "shatter", "p": ch, "t": 0.0, "dur": 0.3})
+			s.shell = {}
+			return
+		var frac := amt / maxf(float(sh.peak), 1.0) if float(sh.peak) > 0.0 else 1.0
+		sh.frac = frac
+		var want := clampi(ceili(frac * SHELL_N - 0.001), 1, SHELL_N)
+		while alive > want:
+			# lose the plate nearest the camera first (the damage reads)
+			var best: Dictionary = {}
+			var by := -INF
+			for pl in plates:
+				if bool(pl.alive):
+					var yy := sin(float(pl.a) + life * 0.5) + rng.randf() * 0.3
+					if yy > by:
+						by = yy
+						best = pl
+			if best.is_empty():
+				break
+			_shatter_plate(u, best, false)
+			alive -= 1
+
+	## Screen position (x, y) of a plate + its depth (z > 0: in front of him).
+	func _plate_pos(u: Unit, pl: Dictionary, t: float) -> Vector3:
+		var lock := clampf((t - float(pl.delay)) / 0.22, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - lock, 3.0)
+		var a := float(pl.a) + life * 0.5
+		var r := float(pl.r) * lerpf(2.2, 1.0, e) * float(u.stats.get("size", 1.0))
+		var h := float(pl.h) + lerpf(70.0, 0.0, e) + sin(life * 2.0 + float(pl.a) * 3.0) * 2.5
+		var c := u.global_position + Vector2(0, HackanFx.foot(u))
+		return Vector3(c.x + cos(a) * r, c.y + sin(a) * r * SQ - h, sin(a))
+
+	func _shatter_plate(u: Unit, pl: Dictionary, all: bool) -> void:
+		pl.alive = false
+		var sh: Dictionary = _track(u.net_id).shell
+		var t := float(sh.get("t", 1.0))
+		var pp := _plate_pos(u, pl, t)
+		var g := u.global_position.y + HackanFx.foot(u)
+		var at := Vector2(pp.x, g)
+		var z := g - pp.y
+		var out := (Vector2(pp.x, pp.y) - (u.global_position + Vector2(0, -60))).normalized()
+		for i in (2 if all else 4):
+			_add("frag", at, z, (out * rng.randf_range(120, 300)).rotated(rng.randf_range(-0.6, 0.6)), rng.randf_range(80, 260), rng.randf_range(0.6, 1.0),
+				rng.randf_range(3.0, 6.0), BLOOD if rng.randf() < 0.6 else BLOOD_DK, {"rot": rng.randf() * TAU, "av": rng.randf_range(-16, 16), "drag": 1.2})
+		_sparks(at, z, out, 3, 380.0, 0.6, HOT, 0.22)
+		_glint(Vector2(pp.x, pp.y), 22.0, HOT, 0.12)
+		_blood(at, z, out, 3, 180.0, 0.6, 120.0, 0.8)
+
+	func _draw_shell(n: CanvasItem, u: Unit, sh: Dictionary, front: bool, which: int) -> void:
+		var plates: Array = sh.plates
+		var t := float(sh.t)
+		var frac := float(sh.get("frac", 1.0))
+		var fl := float(sh.get("flash", 0.0)) / 0.25
+		for pl in plates:
+			if not bool(pl.alive) or t < float(pl.delay):
+				continue
+			var pp := _plate_pos(u, pl, t)
+			if (pp.z > -0.05) != front:
+				continue
+			var lock := clampf((t - float(pl.delay)) / 0.22, 0.0, 1.0)
+			var c := Vector2(pp.x, pp.y)
+			var a := float(pl.a) + life * 0.5
+			var side := cos(a)                       # -1 = his left of the screen (lit by the key light)
+			var w := float(pl.w) * (0.55 + 0.45 * absf(sin(a)))
+			var l := float(pl.l)
+			var up := Vector2(0, -1).rotated(float(pl.tilt) + side * 0.25)
+			var rt := up.orthogonal()
+			var tipp := c + up * l * 0.62
+			var bot := c - up * l * 0.38
+			var lft := c + rt * w * 0.5 + up * l * 0.08
+			var rgt := c - rt * w * 0.5 + up * l * 0.02
+			var alpha := 1.0 if front else 0.75
+			if which == 0:
+				var lit := clampf(0.5 - side * 0.5, 0.0, 1.0)
+				var base_c := BLOOD_DK.lerp(BLOOD, 0.45 + 0.45 * lit)
+				# a dark rim, then two facets: the lit one and the shaded one
+				HackanFx.fan(n, c, PackedVector2Array([tipp, lft, bot, rgt]), Color(BLOOD_BK, alpha))
+				var t2 := c + (tipp - c) * 0.8
+				var l2 := c + (lft - c) * 0.8
+				var b2 := c + (bot - c) * 0.8
+				var r2 := c + (rgt - c) * 0.8
+				n.draw_colored_polygon(PackedVector2Array([t2, l2, b2, c]), Color(base_c.lightened(0.15 * lit), alpha))
+				n.draw_colored_polygon(PackedVector2Array([t2, c, b2, r2]), Color(base_c.darkened(0.45), alpha))
+				n.draw_line(tipp, lft, Color(0.55, 0.56, 0.6, 0.85 * alpha * (0.4 + 0.6 * lit)), 1.3)
+				# cracks once the shield is damaged
+				if frac < 0.7:
+					var k := float(pl.crack)
+					var cp := c + up * l * (0.1 + 0.2 * k)
+					n.draw_line(t2.lerp(r2, 0.3), cp, Color(BLOOD_BK, alpha), 1.4)
+					n.draw_line(cp, b2.lerp(l2, 0.4 + 0.3 * k), Color(BLOOD_BK, alpha), 1.4)
+			else:
+				var g := (0.35 + 0.65 * (1.0 - lock)) + fl * 0.6
+				# the blood-light inside the plate: a glowing seam down its middle
+				n.draw_line(tipp.lerp(c, 0.2), bot.lerp(c, 0.3), Color(CRIMSON, 0.7 * g * alpha), 2.0, true)
+				n.draw_line(tipp, rgt, Color(CRIMSON, 0.35 * g * alpha), 1.2, true)
+				if lock < 1.0 and lock > 0.6:
+					n.draw_texture_rect(flare, Rect2(c - Vector2(14, 14), Vector2(28, 28)), false, Color(HOT, 0.9))
+				if frac < 0.7:
+					var k2 := float(pl.crack)
+					var cp2 := c + up * l * (0.1 + 0.2 * k2)
+					n.draw_line(tipp.lerp(rgt, 0.3), cp2, Color(CRIMSON, 0.8 * alpha), 1.2, true)
+					n.draw_line(cp2, bot.lerp(lft, 0.4 + 0.3 * k2), Color(CRIMSON, 0.7 * alpha), 1.1, true)
+
+	# ---------------------------------------------------------------- anims ---
 	func _update_anims(delta: float) -> void:
 		var keep: Array = []
 		for a in anims:
 			a.t = float(a.t) + delta
-			if float(a.t) >= float(a.dur):
-				if a.k == "q_charge":
-					var u0 := HackanFx.unit(a.get("u"))
-					if u0 != null:
-						anims_flash(u0.global_position)
+			var k := str(a.k)
+			if k == "swing":
+				if _tick_swing(a, delta):
+					keep.append(a)
 				continue
-			match str(a.k):
-				"q_charge":
-					# Crimson energy spirals into the blade; more and more of it.
+			if float(a.t) >= float(a.dur):
+				if k == "qc":
+					var s0: Dictionary = _track(int(a.u))
+					s0.qc = 0.0
+				continue
+			match k:
+				"qc":
+					_tick_qc(a, delta)
+				"qs":
+					_tick_qs(a)
+				"ec":
 					var u := HackanFx.unit(a.get("u"))
 					if u == null or u.dead:
 						continue
-					a.acc = float(a.acc) + delta * (40.0 + 120.0 * float(a.t) / float(a.dur))
-					var hand := _blade(u)
+					a.acc = float(a.acc) + delta * 90.0
+					var top := u.global_position + HackanFx.socket(u, "blade_tip", "e")
 					while float(a.acc) >= 1.0:
 						a.acc = float(a.acc) - 1.0
 						var ang := rng.randf() * TAU
-						var rr := rng.randf_range(60, 150)
-						_add("mote", hand + Vector2.from_angle(ang) * rr, rng.randf_range(20, 110), Vector2.from_angle(ang + PI * 0.5) * 260.0, 0.0,
-							0.5, rng.randf_range(1.8, 3.2), CRIMSON.lightened(rng.randf() * 0.4), {"home": int(a.u), "delay": 0.0, "trail": [], "blade": true})
-				"q_sweep":
-					# Droplets and sparks fly off the head of the sweep as it passes.
-					var f := _sweep_head(float(a.t))
-					var prev := float(a.get("prev", 0.0))
-					a.prev = f
-					var d0: Vector2 = a.dir
-					var steps := int((f - prev) * 26.0) + (1 if f > prev else 0)
-					for s in steps:
-						var hf := lerpf(prev, f, float(s + 1) / maxf(steps, 1))
-						var ang := d0.angle() - PI * 0.5 + PI * hf
-						var r := float(a.r)
-						var tip := Vector2(a.p) + Vector2.from_angle(ang) * r * rng.randf_range(0.6, 1.0)
-						var tang := Vector2.from_angle(ang + PI * 0.5)
-						_blood(tip, 50.0, (tang * 0.7 + Vector2.from_angle(ang) * 0.6).normalized(), 3, 520.0, 0.35, 220.0, 0.9)
-						_sparks(tip, 52.0, tang, 2, 700.0, 0.25, CORE if s % 2 == 0 else HOT)
-						if s % 3 == 0:
-							_mist(tip, 40.0, 1, 50.0, BLOOD, 0.6)
-				"e_charge":
+						_add("mote", top + Vector2.from_angle(ang) * rng.randf_range(50, 100), 0.0, Vector2.from_angle(ang + PI * 0.5) * 120.0, 0.0,
+							0.4, rng.randf_range(1.8, 2.8), HOT if rng.randf() < 0.3 else CRIMSON,
+							{"home": int(a.u), "delay": 0.0, "trail": [], "to": "blade_tip", "pose": "e"})
+				"wcast":
 					var u := HackanFx.unit(a.get("u"))
 					if u == null or u.dead:
 						continue
-					a.acc = float(a.acc) + delta * 140.0
-					var top: Vector2 = u.global_position
-					while float(a.acc) >= 1.0:
-						a.acc = float(a.acc) - 1.0
-						var ang := rng.randf() * TAU
-						_add("mote", top + Vector2.from_angle(ang) * rng.randf_range(50, 110), rng.randf_range(60, 200), Vector2.ZERO, 0.0,
-							0.4, rng.randf_range(1.8, 3.0), HOT if rng.randf() < 0.3 else CRIMSON, {"home": int(a.u), "delay": 0.0, "trail": [], "over": true})
-				"e_slash":
-					# Geysers of blood burst along the cut, a moment after the blade passes.
-					var ln := float(a.len)
-					var head := clampf(float(a.t) / 0.13, 0.0, 1.0) * ln
-					var done := float(a.done)
-					var p0: Vector2 = a.p
-					var d1: Vector2 = a.dir
-					while done + 70.0 <= head:
-						done += 70.0
-						var at := p0 + d1 * done
-						_blood(at, 10.0, Vector2.UP, 5, 180.0, PI, 640.0, 0.9)
-						_mist(at, 10.0, 2, 46.0, BLOOD, 0.7)
-						_sparks(at, 20.0, d1.orthogonal() * (1.0 if rng.randf() < 0.5 else -1.0), 3, 420.0, 0.5, HOT)
-					a.done = done
+					# blood runs from his fist up his arm (bright beads crawling from hand_L to the pauldron)
+					if float(a.t) < 0.4:
+						a.acc = float(a.acc) + delta * 40.0
+						while float(a.acc) >= 1.0:
+							a.acc = float(a.acc) - 1.0
+							var hand := u.global_position + HackanFx.socket(u, "hand_L")
+							_add("mote", hand + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4)), 0.0, Vector2(0, -80), 0.0, 0.35,
+								rng.randf_range(1.8, 2.6), CRIMSON, {"home": int(a.u), "delay": 0.0, "trail": [], "to": "pauldron"})
+						if rng.randf() < 0.5:
+							var hand2 := u.global_position + HackanFx.socket(u, "hand_L")
+							var g := u.global_position.y + HackanFx.foot(u)
+							_add("drop", Vector2(hand2.x, g), g - hand2.y, Vector2(rng.randf_range(-20, 20), 0), 0.0, 1.0, rng.randf_range(1.8, 2.8), BLOOD)
+				"r":
+					var u := HackanFx.unit(a.get("u"))
+					var c: Vector2 = a.c
+					if u != null:
+						c = u.global_position
+					# the mist pillar keeps rising for ~0.8 s
+					if float(a.t) < 0.8:
+						a.acc = float(a.acc) + delta * 46.0
+						while float(a.acc) >= 1.0:
+							a.acc = float(a.acc) - 1.0
+							_add("mist", c + Vector2(rng.randf_range(-26, 26), HackanFx.foot(u) + rng.randf_range(-8, 8)), rng.randf_range(0, 60), Vector2(rng.randf_range(-20, 20), 0),
+								rng.randf_range(260, 520), rng.randf_range(0.7, 1.1), rng.randf_range(22, 40), BLOOD if rng.randf() < 0.65 else BLOOD_DK,
+								{"g": 0.0, "drag": 0.6, "tx": rng.randi() % 2})
+				"geyser":
+					if float(a.t) < 0.35:
+						a.acc = float(a.acc) + delta * 60.0
+						var gp: Vector2 = a.p
+						while float(a.acc) >= 1.0:
+							a.acc = float(a.acc) - 1.0
+							_add("drop", gp + Vector2(rng.randf_range(-6, 6), rng.randf_range(-3, 3)), 6.0, Vector2(rng.randf_range(-60, 60), rng.randf_range(-30, 30)),
+								rng.randf_range(600, 900), 2.0, rng.randf_range(2.4, 4.2), BLOOD if rng.randf() < 0.7 else BLOOD_DK, {"drag": 0.6})
+				"regen":
+					var u := HackanFx.unit(a.get("u"))
+					if u != null and not bool(a.get("sp", false)):
+						a.sp = true
+						var ch := u.global_position + HackanFx.socket(u, "chest")
+						for i in mini(int(a.n), 6):
+							var ang := rng.randf() * TAU
+							_add("mote", ch + Vector2(cos(ang), sin(ang) * 0.7) * rng.randf_range(40, 60), 0.0, Vector2.ZERO, 0.0, 0.6, rng.randf_range(1.6, 2.4),
+								BLOOD.lerp(CRIMSON, 0.5), {"home": int(a.u), "delay": 0.05, "trail": []})
 			keep.append(a)
 		anims = keep
 
-	func anims_flash(at: Vector2) -> void:
-		anims.append({"k": "ready", "p": at, "t": 0.0, "dur": 0.2})
-
-	## Where his sword is (roughly): in front of him, at hip height.
-	func _blade(u: Unit) -> Vector2:
-		return u.global_position + Vector2.from_angle(u.face_angle) * 40.0
+	func _tick_qc(a: Dictionary, delta: float) -> void:
+		var u := HackanFx.unit(a.get("u"))
+		if u == null or u.dead:
+			a.t = 99.0
+			return
+		var s: Dictionary = _track(u.net_id)
+		var f := clampf(float(a.t) / float(a.dur), 0.0, 1.0)
+		# the cracks brighten in three steps (0.25 / 0.5 / 0.75 s), each with a pulse
+		var step := mini(int(f * 4.0), 3)
+		s.qc = 0.4 + 0.2 * step
+		if step > int(a.step):
+			a.step = step
+			var bm := u.global_position + HackanFx.socket(u, "blade_mid", "q")
+			_glint(bm, 20.0 + 8.0 * step, CRIMSON, 0.16)
+			_ash(Vector2(bm.x, u.global_position.y + HackanFx.foot(u)), u.global_position.y + HackanFx.foot(u) - bm.y, 2, 16.0, 50.0)
+		if f >= 0.8 and not bool(a.ready):
+			a.ready = true
+			anims.append({"k": "ready", "u": u.net_id, "t": 0.0, "dur": 0.26})
+		var c := u.global_position
+		var tip := c + HackanFx.socket(u, "blade_tip", "q")
+		var g := c.y + HackanFx.foot(u)
+		# blood drips from the tip
+		a.drip = float(a.drip) + delta * (6.0 + 10.0 * f)
+		while float(a.drip) >= 1.0:
+			a.drip = float(a.drip) - 1.0
+			_add("drop", Vector2(tip.x + rng.randf_range(-4, 4), g), maxf(g - tip.y, 2.0) + 4.0, Vector2(rng.randf_range(-10, 10), 0), -20.0, 1.0,
+				rng.randf_range(1.8, 2.8), BLOOD)
+		# moving: the tip scrapes the ground (steel sparks) and cuts a thin glowing groove behind him
+		var vel: Vector2 = s.vel
+		var gp := Vector2(tip.x, maxf(tip.y, g - 4.0))
+		if vel.length() > 40.0:
+			var back := -vel.normalized()
+			a.scr = float(a.scr) + delta * 34.0
+			while float(a.scr) >= 1.0:
+				a.scr = float(a.scr) - 1.0
+				var sp := STEEL if rng.randf() < 0.75 else HOT
+				_add("spark", gp + Vector2(rng.randf_range(-3, 3), 0), 2.0, (back.rotated(rng.randf_range(-0.7, 0.7)) * rng.randf_range(160, 380)),
+					rng.randf_range(80, 240), rng.randf_range(0.12, 0.26), rng.randf_range(1.0, 1.6), sp, {"drag": 3.5, "g": 900.0})
+			var lp: Vector2 = a.last
+			if lp != Vector2.INF and lp.distance_to(gp) > 6.0 and lp.distance_to(gp) < 120.0:
+				if decals.size() >= MAX_DECALS:
+					decals.pop_front()
+				decals.append({"kind": "groove", "a": lp, "b": gp, "t": 0.0, "life": 2.2})
+				a.last = gp
+			elif lp == Vector2.INF or lp.distance_to(gp) >= 120.0:
+				a.last = gp
+		else:
+			a.last = gp
 
 	func _sweep_head(t: float) -> float:
-		var f := clampf(t / 0.16, 0.0, 1.0)
-		return 1.0 - pow(1.0 - f, 3.0)
+		var f := clampf(t / 0.17, 0.0, 1.0)
+		return 1.0 - pow(1.0 - f, 2.6)
 
-	func _update_auras(delta: float) -> void:
-		for id in states.keys():
-			var st: Dictionary = states[id]
-			var u := HackanFx.unit(id)
-			if u == null:
-				states.erase(id)
-				continue
-			if u.dead or not u.visible:
-				continue
-			var acc: Dictionary = _aura_t.get(id, {"w": 0.0, "r": 0.0, "drip": 0.0, "ghost": 0.0})
-			_aura_t[id] = acc
-			var c := u.global_position
-			# Moving: from his position over the last frames (clients don't know other units' velocity).
-			var last: Vector2 = acc.get("pos", c)
-			var vel: Vector2 = (c - last) / maxf(delta, 0.001)
-			acc.pos = c
-			acc.vel = Vector2(acc.get("vel", Vector2.ZERO)).lerp(vel, 0.3)
-			var moving := Vector2(acc.vel).length() > 40.0
-			# Always: his blade drips blood, faster the more health he is missing.
-			var miss := 1.0 - clampf(u.hp / maxf(float(u.stats.max_hp), 1.0), 0.0, 1.0)
-			acc.drip = float(acc.drip) + delta * (0.6 + 6.0 * miss)
-			while float(acc.drip) >= 1.0:
-				acc.drip = float(acc.drip) - 1.0
-				var tip := c + Vector2(u.facing * 62.0, 0) + Vector2(rng.randf_range(-6, 6), 0)
-				_add("drop", tip, rng.randf_range(20, 40), Vector2(rng.randf_range(-15, 15), 0), -40.0, 1.0, rng.randf_range(1.6, 2.6), BLOOD)
-			# Low on health: faint red vapor breathes out of his helm.
-			if miss > 0.65:
-				acc.breath = float(acc.get("breath", 0.0)) + delta * (4.0 + 12.0 * (miss - 0.65) / 0.35)
-				while float(acc.breath) >= 1.0:
-					acc.breath = float(acc.breath) - 1.0
-					_add("mist", c + Vector2(u.facing * rng.randf_range(6, 16), rng.randf_range(-4, 4)), rng.randf_range(100, 115),
-						Vector2(u.facing * rng.randf_range(10, 40), 0), rng.randf_range(25, 50), rng.randf_range(0.7, 1.1), rng.randf_range(8, 14),
-						CRIMSON.darkened(0.2), {"drag": 1.5})
-			if bool(st.get("w", false)):
-				acc.w = float(acc.w) + delta * 26.0
-				while float(acc.w) >= 1.0:
-					acc.w = float(acc.w) - 1.0
-					var a := rng.randf() * TAU
-					_add("ember", c + Vector2.from_angle(a) * rng.randf_range(20, 45), rng.randf_range(0, 60), Vector2.ZERO, rng.randf_range(110, 220),
-						rng.randf_range(0.4, 0.7), rng.randf_range(2.0, 3.4), CRIMSON if rng.randf() < 0.7 else EMBER, {"home": int(id), "follow": true})
-				if moving:
-					var back := -Vector2(acc.vel).normalized()
-					_add("spark", c + back * 30.0 + Vector2(rng.randf_range(-24, 24), rng.randf_range(-10, 10)), rng.randf_range(20, 90), back * 500.0, 0.0,
-						0.18, 1.6, Color(CRIMSON, 0.8), {"drag": 4.0})
-			if bool(st.get("r", false)):
-				acc.r = float(acc.r) + delta * 70.0
-				while float(acc.r) >= 1.0:
-					acc.r = float(acc.r) - 1.0
-					var a := rng.randf() * TAU
-					var rr := rng.randf_range(10, 55)
-					_add("ember", c + Vector2.from_angle(a) * rr, rng.randf_range(0, 20), Vector2.from_angle(a) * 10.0, rng.randf_range(160, 380),
-						rng.randf_range(0.35, 0.75), rng.randf_range(2.6, 5.0), EMBER if rng.randf() < 0.35 else CRIMSON, {"home": int(id), "follow": true, "flame": true})
-				if moving:
-					# A trail of blood vapor behind him.
-					acc.trail = float(acc.get("trail", 0.0)) + delta * 30.0
-					var back2 := -Vector2(acc.vel).normalized()
-					while float(acc.trail) >= 1.0:
-						acc.trail = float(acc.trail) - 1.0
-						_add("mist", c + back2 * rng.randf_range(10, 40) + Vector2(rng.randf_range(-20, 20), rng.randf_range(-8, 8)), rng.randf_range(20, 100),
-							back2 * rng.randf_range(20, 60), rng.randf_range(5, 30), rng.randf_range(0.5, 0.8), rng.randf_range(16, 28),
-							BLOOD if rng.randf() < 0.6 else CRIMSON.darkened(0.1), {"drag": 1.2})
-				if moving and u.sprite != null:
-					acc.ghost = float(acc.ghost) - delta
-					if float(acc.ghost) <= 0.0:
-						acc.ghost = 0.07
-						u._ghost(c + u.sprite.position, Color(1.0, 0.08, 0.12, 0.5), 0.32)
+	func _tick_qs(a: Dictionary) -> void:
+		# droplets, crimson streaks and ash fly off the head of the wave as it passes
+		var f := _sweep_head(float(a.t))
+		var prev := float(a.prev)
+		a.prev = f
+		if f <= prev:
+			return
+		var d0: Vector2 = a.dir
+		var a0 := d0.angle() + PI * 0.5
+		var steps := int((f - prev) * 22.0) + 1
+		var R := float(a.r) * (0.6 + 0.4 * f)
+		for s in steps:
+			var hf := lerpf(prev, f, float(s + 1) / steps)
+			var ang := a0 - PI * hf
+			var tip := Vector2(a.p) + Vector2.from_angle(ang) * R * rng.randf_range(0.7, 1.0)
+			var tang := Vector2.from_angle(ang - PI * 0.5)
+			_blood(tip, 40.0, (tang * 0.6 + Vector2.from_angle(ang) * 0.7).normalized(), 2, 460.0, 0.35, 220.0, 0.9)
+			_sparks(tip, 42.0, tang, 1, 620.0, 0.25, HOT if s % 2 == 0 else CRIMSON, 0.25)
+			if s % 2 == 0:
+				_mist(tip, 30.0, 1, 50.0, BLOOD, 0.6)
+				_ash(tip, 30.0, 1, 20.0, 60.0)
+
+	func _fissure_open(t: float, life_s: float) -> float:
+		var o := clampf(t / 0.14, 0.0, 1.0)
+		var close := clampf((t - (life_s - 1.0)) / 1.0, 0.0, 1.0)
+		return o * (1.0 - close * close * (3.0 - 2.0 * close))
 
 	# ----------------------------------------------------------------- draw ---
-	## Ground layer: splats, cracks, the Q wind-up area, the R pool and W ring.
+	## Ground layer (under the units): splats, pools, prints, grooves, the fissure, cracks, the Q areas, R rings.
 	func _draw_ground(n: Node2D) -> void:
+		var t0 := Time.get_ticks_usec()
 		for dc in decals:
-			var fa := 1.0 - clampf((float(dc.t) - float(dc.life) * 0.6) / (float(dc.life) * 0.4), 0.0, 1.0)
-			if dc.kind == "splat":
-				var p: Vector2 = dc.p
-				var r := float(dc.r) * (0.6 + 0.4 * clampf(float(dc.t) / 0.12, 0.0, 1.0))
-				var col: Color = dc.col
-				n.draw_circle(p, r, Color(col.darkened(0.25), 0.8 * fa))
-				var sd := int(dc.seed)
-				for i in 5:
-					var a := float(dc.rot) + i * 1.7 + sd * 0.01
-					var off := Vector2.from_angle(a) * r * (0.7 + 0.25 * sin(sd + i * 3.0))
-					n.draw_circle(p + off, r * (0.28 + 0.12 * cos(sd * 0.3 + i)), Color(col.darkened(0.3), 0.75 * fa))
-				n.draw_circle(p + Vector2(-r * 0.25, -r * 0.25), r * 0.3, Color(col.lightened(0.25), 0.35 * fa))
-			elif dc.kind == "crack":
-				var pts: PackedVector2Array = dc.pts
-				var a2 := clampf(1.0 - float(dc.t) / float(dc.life), 0.0, 1.0)
-				n.draw_polyline(pts, Color(0.06, 0.0, 0.0, 0.85 * a2), 9.0, true)
-				n.draw_polyline(pts, Color(BLOOD, 0.9 * a2), 4.0, true)
-		for id in states.keys():
-			var st: Dictionary = states[id]
-			var u := HackanFx.unit(id)
-			if u == null or u.dead or not u.visible:
-				continue
-			var c := u.global_position
-			if bool(st.get("r", false)):
-				var pulse := 0.5 + 0.5 * sin(life * 7.0)
-				n.draw_circle(c, u.radius * 1.55, Color(BLOOD_DK, 0.55))
-				n.draw_arc(c, u.radius * (1.55 + 0.08 * pulse), 0, TAU, 48, Color(CRIMSON, 0.7), 3.0, true)
-				for i in 8:
-					var a := life * 1.4 + i * TAU / 8.0
-					n.draw_arc(c, u.radius * 1.9, a, a + 0.45, 8, Color(CRIMSON, 0.55), 4.0, true)
-			if bool(st.get("w", false)):
-				n.draw_arc(c, u.radius * (1.2 + 0.06 * sin(life * 10.0)), 0, TAU, 40, Color(CRIMSON, 0.5), 2.5, true)
+			var dt := float(dc.t)
+			var lf := float(dc.life)
+			match str(dc.kind):
+				"splat":
+					var fa := 1.0 - clampf((dt - lf * 0.55) / (lf * 0.45), 0.0, 1.0)
+					var p: Vector2 = dc.p
+					var gr := 0.55 + 0.45 * clampf(dt / 0.1, 0.0, 1.0)
+					var col: Color = dc.col
+					var dry := clampf(dt / lf, 0.0, 1.0)
+					var cc := col.darkened(0.2 + 0.35 * dry)
+					var r := float(dc.r) * 2.6 * gr
+					var tx: Texture2D = splats[int(dc.v)]
+					# fresh blood is wet and bright, then darkens as it dries
+					n.draw_texture_rect(tx, Rect2(p.x - r * 0.5 * float(dc.fx), p.y - r * 0.5, r * float(dc.fx), r), false,
+						Color(cc.lerp(CRIMSON, 0.25 * (1.0 - minf(dry * 3.0, 1.0))), 0.9 * fa))
+				"pool":
+					var fa2 := 1.0 - clampf((dt - lf * 0.7) / (lf * 0.3), 0.0, 1.0)
+					var g2 := clampf(dt / float(dc.grow), 0.0, 1.0)
+					g2 = 1.0 - pow(1.0 - g2, 2.0)
+					var p2: Vector2 = dc.p
+					var sp2 := PackedVector2Array()
+					for v in (dc.pts as PackedVector2Array):
+						sp2.append(p2 + v * g2)
+					HackanFx.fan(n, p2, sp2, Color(BLOOD_DK.darkened(0.2), 0.8 * fa2), Color(BLOOD, 0.85 * fa2))
+					n.draw_circle(p2 + Vector2(-float(dc.r) * 0.3 * g2, -float(dc.r) * 0.12 * g2), float(dc.r) * 0.22 * g2, Color(CRIMSON, 0.25 * fa2))
+				"print":
+					var fa3 := (1.0 - clampf((dt - lf * 0.5) / (lf * 0.5), 0.0, 1.0)) * float(dc.a)
+					var d: Vector2 = dc.dir
+					var p3: Vector2 = dc.p
+					var s := 1.25 if bool(dc.big) else 1.0
+					var dd := Vector2(d.x, d.y * SQ)
+					var sole := p3 + dd * 4.0 * s
+					var heel := p3 - dd * 6.0 * s
+					n.draw_circle(sole, 6.5 * s, Color(BLOOD, 0.85 * fa3))
+					n.draw_circle(sole + dd * 4.0 * s, 5.0 * s, Color(BLOOD, 0.85 * fa3))
+					n.draw_circle(heel, 4.6 * s, Color(BLOOD_DK, 0.9 * fa3))
+				"groove":
+					var k := clampf(dt / lf, 0.0, 1.0)
+					var fa4 := 1.0 - clampf((dt - lf * 0.6) / (lf * 0.4), 0.0, 1.0)
+					n.draw_line(dc.a, dc.b, Color(0.07, 0.03, 0.03, 0.75 * fa4), 4.0, true)
+					n.draw_line(dc.a, dc.b, Color(BLOOD.lerp(BLOOD_DK, k), 0.9 * fa4), 1.8, true)
+				"fissure":
+					_draw_fissure_ground(n, dc)
+				"rcrack":
+					var k5 := clampf(dt / lf, 0.0, 1.0)
+					var grow := clampf(dt / 0.18, 0.0, 1.0)
+					var fa5 := 1.0 - clampf((dt - lf * 0.6) / (lf * 0.4), 0.0, 1.0)
+					for cr in dc.cr:
+						var cp: PackedVector2Array = cr
+						var nn5 := int(grow * (cp.size() - 1)) + 1
+						if nn5 >= 2:
+							n.draw_polyline(cp.slice(0, nn5), Color(BLOOD_BK, 0.85 * fa5), 5.0 - 2.0 * k5, true)
+							n.draw_polyline(cp.slice(0, nn5), Color(BLOOD.lerp(BLOOD_DK, k5), 0.9 * fa5), 2.0, true)
 		for a in anims:
 			match str(a.k):
-				"q_charge":
-					var u := HackanFx.unit(a.get("u"))
-					if u == null or u.dead:
-						continue
-					var c := u.global_position
-					var dir: Vector2 = a.dir
-					var f := clampf(float(a.t) / float(a.dur), 0.0, 1.0)
-					var r := float(a.r)
-					var ri := float(a.inner)
-					var a0 := dir.angle() - PI * 0.5
-					var a1 := dir.angle() + PI * 0.5
-					# The half circle both teams see: faint, the outer half (where the extra attacks land) brighter,
-					# and a fill sweeping outward as the wind-up runs out.
-					_half(n, c, 0.0, r, a0, a1, Color(BLOOD_DK, 0.18))
-					_half(n, c, ri, r, a0, a1, Color(CRIMSON, 0.14 + 0.1 * f))
-					_half(n, c, 0.0, r * f, a0, a1, Color(CRIMSON, 0.16))
-					n.draw_arc(c, r, a0, a1, 40, Color(CRIMSON, 0.85), 3.0, true)
-					n.draw_arc(c, ri, a0, a1, 32, Color(HOT, 0.45), 2.0, true)
-					n.draw_line(c + Vector2.from_angle(a0) * 20.0, c + Vector2.from_angle(a0) * r, Color(CRIMSON, 0.6), 2.0, true)
-					n.draw_line(c + Vector2.from_angle(a1) * 20.0, c + Vector2.from_angle(a1) * r, Color(CRIMSON, 0.6), 2.0, true)
-				"q_sweep":
-					var fa := 1.0 - clampf((float(a.t) - 0.16) / 0.44, 0.0, 1.0)
+				"qc":
+					_draw_q_area(n, a)
+				"qs":
+					var t := float(a.t)
+					var head := _sweep_head(t)
+					var fa := 1.0 - clampf((t - 0.17) / 0.5, 0.0, 1.0)
 					var d0: Vector2 = a.dir
-					_half(n, a.p, 0.0, float(a.r), d0.angle() - PI * 0.5, d0.angle() + PI * 0.5, Color(BLOOD, 0.16 * fa))
-				"w":
-					var f := float(a.t) / float(a.dur)
-					var u := HackanFx.unit(a.get("u"))
-					var c: Vector2 = u.global_position if u != null else Vector2(a.p)
-					n.draw_arc(c, 40.0 + 190.0 * (1.0 - pow(1.0 - f, 3.0)), 0, TAU, 56, Color(CRIMSON, 0.8 * (1.0 - f)), 10.0 * (1.0 - f) + 2.0, true)
+					var a0 := d0.angle() + PI * 0.5
+					var aw := a0 - PI * head
+					var R := float(a.r)
+					var ri := float(a.inner)
+					# the ground the wave passed over darkens; the outer band (extra attacks) is lit
+					_sector(n, a.p, R * 0.45, R, aw, a0, Color(BLOOD_DK, 0.0), Color(BLOOD_DK, 0.2 * fa))
+					_sector(n, a.p, ri, R, aw, a0, Color(BLOOD, 0.0), Color(CRIMSON, 0.22 * fa))
 				"r":
 					var f := float(a.t) / float(a.dur)
 					var c: Vector2 = a.p
 					for i in 3:
-						var g := clampf(f * 1.6 - i * 0.18, 0.0, 1.0)
+						var g := clampf(f * 1.7 - i * 0.16, 0.0, 1.0)
 						if g <= 0.0 or g >= 1.0:
 							continue
-						n.draw_arc(c, 50.0 + 380.0 * (1.0 - pow(1.0 - g, 2.5)), 0, TAU, 72, Color(CRIMSON if i == 0 else BLOOD, 0.85 * (1.0 - g)), 16.0 * (1.0 - g) + 2.0, true)
-					n.draw_circle(c, 140.0 * minf(f * 4.0, 1.0), Color(BLOOD_DK, 0.45 * (1.0 - f)))
+						var rr := 40.0 + 400.0 * (1.0 - pow(1.0 - g, 2.4))
+						var wd := (26.0 if i == 0 else 12.0) * (1.0 - g) + 2.0
+						HackanFx.ring(n, c, maxf(rr - wd, 0.0), rr, Color(BLOOD_DK, 0.0), Color(BLOOD_BK if i > 0 else BLOOD, 0.75 * (1.0 - g)), 0.0, TAU, 64, SQ)
+					HackanFx.ring(n, c, 0.0, 150.0 * minf(f * 5.0, 1.0), Color(BLOOD_DK, 0.4 * (1.0 - f)), Color(BLOOD_DK, 0.0), 0.0, TAU, 40, SQ)
+		# auras under him and the plates behind him
+		for id in hk.keys():
+			var st: Dictionary = states.get(id, {})
+			var u := HackanFx.unit(id)
+			if u == null or u.dead or not u.visible:
+				continue
+			var c := u.global_position + Vector2(0, HackanFx.foot(u))
+			if bool(st.get("r", false)):
+				var pulse := 0.5 + 0.5 * sin(life * 6.0)
+				HackanFx.ring(n, c, 0.0, u.radius * 1.4, Color(BLOOD, 0.5), Color(BLOOD_DK, 0.0), 0.0, TAU, 20, 0.45)
+				HackanFx.ring(n, c, u.radius * (1.3 + 0.06 * pulse), u.radius * (1.4 + 0.06 * pulse), Color(CRIMSON, 0.0), Color(CRIMSON, 0.55), 0.0, TAU, 24, 0.45)
+			var sh: Dictionary = hk[id].shell
+			if not sh.is_empty():
+				_draw_shell(n, u, sh, false, 0)
+		if HackanFx.profile:
+			cost_us += Time.get_ticks_usec() - t0
+			prof[1] += Time.get_ticks_usec() - t0
 
-	func _half(n: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: float, col: Color) -> void:
-		if r1 <= r0 + 0.5:
+	func _draw_fissure_ground(n: CanvasItem, dc: Dictionary) -> void:
+		var dt := float(dc.t)
+		var open := _fissure_open(dt, float(dc.life))
+		var head := clampf(dt / 0.14, 0.0, 1.0)
+		var L: PackedVector2Array = dc.L
+		var R: PackedVector2Array = dc.R
+		var cut := mini(maxi(int(ceil((L.size() - 1) * head)) + 1, 2), L.size())
+		var d4: Vector2 = dc.dir
+		var nn := d4.orthogonal()
+		var mL := PackedVector2Array()
+		var mR := PackedVector2Array()
+		var iL := PackedVector2Array()
+		var iR := PackedVector2Array()
+		var lip := PackedVector2Array()
+		var lipr := PackedVector2Array()
+		var cb := PackedColorArray()
+		var cr := PackedColorArray()
+		var cl := PackedColorArray()
+		for i in cut:
+			var mid := (L[i] + R[i]) * 0.5
+			var lo := mid.lerp(L[i], open)
+			var ro := mid.lerp(R[i], open)
+			mL.append(lo)
+			mR.append(ro)
+			iL.append(mid.lerp(L[i], open * 0.42))
+			iR.append(mid.lerp(R[i], open * 0.42))
+			lip.append(lo + nn * 9.0 * open)
+			lipr.append(ro - nn * 9.0 * open)
+			cb.append(Color(BLOOD_BK, 0.92))
+			cr.append(Color(BLOOD, 0.95))
+			cl.append(Color(0.05, 0.02, 0.02, 0.45 * open))
+		# scorched lip + dark gash + the blood inside (the glow canvas lights it)
+		HackanFx.strip2(n, lip, lipr, cl, cl)
+		HackanFx.strip2(n, mL, mR, cb, cb)
+		HackanFx.strip2(n, iL, iR, cr, cr)
+		for bp in dc.br:
+			var bpp: PackedVector2Array = bp
+			var nb := int(clampf(dt / 0.25, 0.0, 1.0) * (bpp.size() - 1)) + 1
+			if nb >= 2 and open > 0.05:
+				n.draw_polyline(bpp.slice(0, nb), Color(BLOOD_BK, 0.85 * open), 2.5, true)
+
+	## A filled ring sector a0..a1 between r0 and r1 (inner colour -> outer colour), one command.
+	func _sector(n: CanvasItem, c: Vector2, r0: float, r1: float, a0: float, a1: float, ci: Color, co: Color) -> void:
+		if absf(a1 - a0) < 0.01 or r1 <= r0:
 			return
-		var pts := PackedVector2Array()
-		var seg := 32
-		for i in seg + 1:
-			pts.append(c + Vector2.from_angle(lerpf(a0, a1, float(i) / seg)) * r1)
-		if r0 <= 0.5:
-			pts.append(c)
-		else:
-			for i in range(seg, -1, -1):
-				pts.append(c + Vector2.from_angle(lerpf(a0, a1, float(i) / seg)) * r0)
-		n.draw_colored_polygon(pts, col)
+		var seg := clampi(int(absf(a1 - a0) * 9.0), 4, 30)
+		HackanFx.ring(n, c, r0, r1, ci, co, a0, a1, seg)
 
-	## Body layer (normal blend, above the units): droplets, mist, the dark edges of slashes.
+	## The Q wind-up area. His team: the half circle and the sweet-spot band 280-560 (where the extra attacks land),
+	## both filling with the charge. Enemies: the standard warning (outline + faint fill), no sweet spot.
+	func _draw_q_area(n: CanvasItem, a: Dictionary) -> void:
+		var u := HackanFx.unit(a.get("u"))
+		if u == null or u.dead:
+			return
+		var c := u.global_position
+		var dir: Vector2 = a.dir
+		var f := clampf(float(a.t) / float(a.dur), 0.0, 1.0)
+		var r := float(a.r)
+		var ri := float(a.inner)
+		var a0 := dir.angle() - PI * 0.5
+		var a1 := dir.angle() + PI * 0.5
+		var mine := world == null or world.local_team == int(a.team) or world.local_team > 1
+		var edge := CRIMSON if mine else WARN
+		if mine:
+			_sector(n, c, 0.0, ri, a0, a1, Color(BLOOD_DK, 0.05), Color(BLOOD_DK, 0.16))
+			_sector(n, c, ri, r, a0, a1, Color(CRIMSON, 0.10 + 0.12 * f), Color(CRIMSON, 0.16 + 0.16 * f))
+			_sector(n, c, ri, ri + (r - ri) * f, a0, a1, Color(CRIMSON, 0.0), Color(CRIMSON, 0.12))
+			HackanFx.ring(n, c, ri - 1.0, ri + 1.0, Color(HOT, 0.4), Color(HOT, 0.4), a0, a1, 28)
+		else:
+			_sector(n, c, 0.0, r, a0, a1, Color(WARN, 0.06), Color(WARN, 0.12))
+			_sector(n, c, 0.0, r * f, a0, a1, Color(WARN, 0.0), Color(WARN, 0.10))
+		HackanFx.ring(n, c, r - 3.0, r, Color(edge, 0.85), Color(edge, 0.85), a0, a1, 32)
+		n.draw_line(c + Vector2.from_angle(a0) * 24.0, c + Vector2.from_angle(a0) * r, Color(edge, 0.5), 2.0, true)
+		n.draw_line(c + Vector2.from_angle(a1) * 24.0, c + Vector2.from_angle(a1) * r, Color(edge, 0.5), 2.0, true)
+
+	## Body layer (normal blend, above the units): droplets, mist, ash, chips, plates and the dark parts of slashes.
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec()
 		for q in parts:
 			var k: String = q.k
 			var f := float(q.t) / float(q.life)
 			var p: Vector2 = Vector2(q.p) + Vector2(0, -float(q.z))
-			if k == "drop":
-				var v: Vector2 = Vector2(q.v) + Vector2(0, -float(q.vz))
-				var s := float(q.s)
-				var col: Color = q.col
-				var tail := v * 0.018
-				if tail.length() > s * 3.5:
-					tail = tail.normalized() * s * 3.5
-				draw_line(p - tail, p, Color(col, 0.9), s * 1.1, true)
-				draw_circle(p, s * 0.75, col)
-				draw_circle(p - Vector2(s * 0.25, s * 0.25), s * 0.28, Color(1, 0.6, 0.6, 0.5))
-			elif k == "mist":
-				var s2 := float(q.s) * (0.6 + 0.8 * f)
-				var col2: Color = q.col
-				var a := 0.38 * (1.0 - f)
-				draw_circle(p, s2, Color(col2, a * 0.45))
-				draw_circle(p, s2 * 0.6, Color(col2, a * 0.6))
+			match k:
+				"drop":
+					var v: Vector2 = Vector2(q.v) + Vector2(0, -float(q.vz))
+					var s := float(q.s)
+					var col: Color = q.col
+					var tail := v * 0.02
+					if tail.length() > s * 3.5:
+						tail = tail.normalized() * s * 3.5
+					if tail.length() > s * 0.8:
+						draw_line(p - tail, p, col, s * 1.3)
+					else:
+						draw_circle(p, s * 0.7, col)
+					if s > 3.2:
+						draw_circle(p - Vector2(s * 0.24, s * 0.24), s * 0.24, Color(1.0, 0.55, 0.55, 0.4))
+				"mist", "smoke":
+					var s2 := float(q.s) * (0.7 + 0.9 * f)
+					var col2: Color = q.col
+					var al := (0.5 if k == "mist" else 0.42) * (1.0 - f) * minf(float(q.t) * 8.0, 1.0)
+					var tx: Texture2D = puff if int(q.get("tx", 0)) == 0 else puff2
+					draw_texture_rect(tx, Rect2(p - Vector2(s2, s2), Vector2(s2, s2) * 2.0), false, Color(col2, al))
+				"ash":
+					var s3 := float(q.s)
+					var dv := Vector2.from_angle(float(q.get("rot", 0.0))) * s3
+					draw_line(p - dv, p + dv, Color(ASH, 0.85 * (1.0 - f)), s3 * 0.8)
+				"chip":
+					var s4 := float(q.s)
+					var r2 := float(q.get("rot", 0.0))
+					var col4: Color = q.col
+					var pts := PackedVector2Array([p + Vector2.from_angle(r2) * s4, p + Vector2.from_angle(r2 + 2.2) * s4 * 0.8, p + Vector2.from_angle(r2 + 4.0) * s4 * 0.9])
+					draw_colored_polygon(pts, Color(col4, 1.0 - maxf(f - 0.7, 0.0) / 0.3))
+				"frag":
+					var s5 := float(q.s)
+					var r3 := float(q.get("rot", 0.0))
+					var col5: Color = q.col
+					var al5 := 1.0 - maxf(f - 0.6, 0.0) / 0.4
+					var pts2 := PackedVector2Array([p + Vector2.from_angle(r3) * s5 * 1.4, p + Vector2.from_angle(r3 + 2.4) * s5 * 0.7, p + Vector2.from_angle(r3 + 3.6) * s5 * 0.8])
+					draw_colored_polygon(pts2, Color(col5, al5))
+					draw_line(pts2[0], pts2[1], Color(HOT, 0.6 * al5), 1.0)
 		for a in anims:
 			match str(a.k):
-				"q_sweep":
+				"swing":
+					_draw_swing(self, a, 0)
+				"qs":
 					var t := float(a.t)
 					var head := _sweep_head(t)
-					var fa := 1.0 - clampf((t - 0.16) / 0.44, 0.0, 1.0)
+					var fa := 1.0 - clampf((t - 0.17) / 0.4, 0.0, 1.0)
+					if fa <= 0.0:
+						continue
 					var d0: Vector2 = a.dir
-					var a0 := d0.angle() - PI * 0.5
-					var aw := a0 + PI * head
-					var r := float(a.r) * (1.0 + 0.06 * clampf((t - 0.16) / 0.4, 0.0, 1.0))
-					var tail := maxf(a0, aw - PI * (0.55 + 0.45 * clampf(t / 0.2, 0.0, 1.0)))
-					HackanFx.crescent(self, Vector2(a.p) + Vector2(0, -40), r * 0.5, r * 0.9, tail, aw, Color(BLOOD_DK, 0.55 * fa), Color(BLOOD_DK, 0.0), 30, false)
+					var a0 := d0.angle() + PI * 0.5
+					var aw := a0 - PI * head
+					var R := float(a.r) * (0.6 + 0.4 * head) * (1.0 + 0.05 * clampf((t - 0.17) / 0.4, 0.0, 1.0))
+					var tail := minf(a0, aw + PI * (0.5 + 0.5 * clampf(t / 0.2, 0.0, 1.0)))
+					var c := Vector2(a.p) + Vector2(0, -28)
+					HackanFx.crescent(self, c, R * 0.97, tail, aw, R * 0.3, Color(BLOOD_BK, 0.6 * fa), Color(BLOOD_BK, 0.0), 36)
+					HackanFx.crescent(self, c, R, tail, aw, R * 0.2, Color(CRIMSON.lerp(BLOOD, 0.2), 0.85 * fa), Color(BLOOD_DK, 0.0), 36)
 				"x":
-					var f2 := float(a.t) / float(a.dur)
-					var p2: Vector2 = Vector2(a.p) + Vector2(0, -46)
-					var L := 70.0 * (1.0 + (0.35 if bool(a.crit) else 0.0))
-					for s in [-1.0, 1.0]:
-						var dv := Vector2.from_angle(float(a.rot) + s * 0.75) * L
-						var g := clampf(f2 * 4.0, 0.0, 1.0)
-						HackanFx.lens(self, p2 - dv, p2 - dv + dv * 2.0 * g, 12.0, Color(BLOOD_DK, 0.9 * (1.0 - f2)), Color(BLOOD_DK, 0.0))
-				"e_slash":
-					var t3 := float(a.t)
-					var ln := float(a.len)
-					var head3 := clampf(t3 / 0.13, 0.0, 1.0)
-					var fa3 := 1.0 - clampf((t3 - 0.13) / 0.6, 0.0, 1.0)
-					var p3: Vector2 = a.p
-					var d3: Vector2 = a.dir
-					HackanFx.lens(self, p3 + d3 * 30.0 + Vector2(0, -30), p3 + d3 * (30.0 + (ln - 30.0) * head3) + Vector2(0, -10), float(a.w) * 0.95,
-						Color(BLOOD_DK, 0.8 * fa3), Color(BLOOD_DK, 0.0), 20)
+					var p2: Vector2 = a.p
+					var L := 64.0 * (1.3 if bool(a.crit) else 1.0)
+					var t2 := float(a.t)
+					var hold := clampf((t2 - 0.1) / (float(a.dur) - 0.1), 0.0, 1.0)
+					for si in 2:
+						var tt := t2 - 0.045 * si
+						if tt <= 0.0:
+							continue
+						var g := clampf(tt / 0.05, 0.0, 1.0)
+						var sg := 1.0 if si == 0 else -1.0
+						var dv := Vector2.from_angle(float(a.rot) + sg * 0.72) * L
+						HackanFx.lens(self, p2 - dv, p2 - dv + dv * 2.0 * g, 15.0, Color(BLOOD_BK, 0.85 * (1.0 - hold)), Color(BLOOD_BK, 0.0))
+						HackanFx.lens(self, p2 - dv, p2 - dv + dv * 2.0 * g, 9.0, Color(CRIMSON, 0.9 * (1.0 - hold)), Color(CRIMSON, 0.0))
+				"chop":
+					var u := HackanFx.unit(a.get("u"))
+					if u != null:
+						var f3 := float(a.t) / float(a.dur)
+						var fa3 := Vector2(a.dir).angle()
+						var top := u.global_position + HackanFx.ground_off(fa3, 10.0, 6.0, 250.0)
+						var bot := u.global_position + Vector2(0, HackanFx.foot(u)) + HackanFx.ground_off(fa3, 70.0, 0.0, 0.0)
+						var g3 := clampf(f3 / 0.3, 0.0, 1.0)
+						HackanFx.lens(self, top, top.lerp(bot, g3), 34.0, Color(BLOOD_BK, 0.6 * (1.0 - f3)), Color(BLOOD_BK, 0.0))
+						HackanFx.lens(self, top, top.lerp(bot, g3), 22.0, Color(CRIMSON, 0.85 * (1.0 - f3)), Color(CRIMSON, 0.0))
+		for id in hk.keys():
+			var u := HackanFx.unit(id)
+			if u == null or u.dead or not u.visible:
+				continue
+			var sh: Dictionary = hk[id].shell
+			if not sh.is_empty():
+				_draw_shell(self, u, sh, true, 0)
+		if HackanFx.profile:
+			cost_us += Time.get_ticks_usec() - t0
+			prof[2] += Time.get_ticks_usec() - t0
 
-	## Glow layer (additive): slash cores, sparks, motes, embers, flashes.
+	## Glow layer (additive): slash cores, sparks, motes, embers, flames, eyes, blade cracks, flashes.
 	func _draw_glow(n: Node2D) -> void:
+		var t0 := Time.get_ticks_usec()
 		for q in parts:
 			var k: String = q.k
 			var f := float(q.t) / float(q.life)
@@ -659,154 +1862,279 @@ class HkLayer extends Node2D:
 			match k:
 				"spark":
 					var v: Vector2 = Vector2(q.v) + Vector2(0, -float(q.vz))
-					var tail := v * 0.035
+					var tail := v * 0.03
 					n.draw_line(p - tail, p, Color(col, 1.0 - f), float(q.s), true)
 				"mote":
 					var tr: Array = q.trail
 					var s := float(q.s)
-					for i in tr.size():
-						var tp: Vector2 = tr[i]
-						n.draw_circle(tp, s * (0.35 + 0.5 * float(i) / maxf(tr.size(), 1)), Color(col, 0.25 + 0.4 * float(i) / maxf(tr.size(), 1)))
-					n.draw_texture_rect(tex, Rect2(p - Vector2(s, s) * 3.0, Vector2(s, s) * 6.0), false, Color(col, 0.7))
-					n.draw_circle(p, s * 0.6, Color(CORE, 0.8))
+					if tr.size() >= 2:
+						var pts := PackedVector2Array()
+						for tp in tr:
+							pts.append(tp)
+						pts.append(p)
+						n.draw_polyline(pts, Color(col, 0.35), s * 1.1, true)
+					n.draw_texture_rect(tex, Rect2(p - Vector2(s, s) * 2.6, Vector2(s, s) * 5.2), false, Color(col, 0.65))
+					n.draw_circle(p, s * 0.55, Color(CORE if bool(q.get("rage", false)) else HOT, 0.85))
 				"ember":
-					var s2 := float(q.s) * (1.0 - f * 0.7)
-					var c2 := col.lerp(EMBER, f) if bool(q.get("flame", false)) else col
-					n.draw_texture_rect(tex, Rect2(p - Vector2(s2, s2 * 1.4) * 2.4, Vector2(s2 * 4.8, s2 * 6.7)), false, Color(c2, 0.75 * (1.0 - f)))
+					var s2 := float(q.s) * (1.0 - f * 0.5)
+					var c2 := col.lerp(BLOOD, f)
+					n.draw_texture_rect(tex, Rect2(p - Vector2(s2, s2) * 2.2, Vector2(s2, s2) * 4.4), false, Color(c2, 0.8 * (1.0 - f)))
+				"flame":
+					var s3 := float(q.s) * (1.0 - 0.4 * f)
+					var c3 := CRIMSON.lerp(BLOOD, f).lerp(GCORE, maxf(0.0, 0.25 - f) * 1.6)
+					n.draw_texture_rect(flame, Rect2(p - Vector2(s3 * 0.8, s3 * 2.6), Vector2(s3 * 1.6, s3 * 3.2)), false,
+						Color(c3, 0.95 * (1.0 - f * f) * minf(float(q.t) * 10.0, 1.0)))
 				"glint":
-					n.draw_texture_rect(tex, Rect2(p - Vector2.ONE * float(q.s), Vector2.ONE * float(q.s) * 2.0), false, Color(col, 1.0 - f))
-		for id in states.keys():
-			var st: Dictionary = states[id]
+					var s4 := float(q.s) * (1.0 + 0.4 * f)
+					n.draw_texture_rect(flare, Rect2(p - Vector2(s4, s4), Vector2(s4, s4) * 2.0), false, Color(col, 1.0 - f))
+		# per Hackan: eyes, blade cracks, R aura light, W shell edges
+		for id in hk.keys():
+			var s: Dictionary = hk[id]
+			var st: Dictionary = states.get(id, {})
 			var u := HackanFx.unit(id)
-			if u == null or u.dead or not u.visible:
+			if u == null or not u.visible:
 				continue
 			var c := u.global_position
-			if bool(st.get("r", false)):
-				var pulse := 0.6 + 0.4 * sin(life * 9.0)
-				n.draw_texture_rect(tex, Rect2(c + Vector2(-90, -150), Vector2(180, 190)), false, Color(CRIMSON, 0.35 * pulse))
-				# Blood orbiting his chest.
-				for i in 5:
-					var a := life * 3.2 + i * TAU / 5.0
-					var op := c + Vector2(cos(a) * 62.0, -60.0 + sin(a) * 20.0)
-					n.draw_texture_rect(tex, Rect2(op - Vector2(9, 9), Vector2(18, 18)), false, Color(CRIMSON, 0.9))
-					n.draw_circle(op, 2.5, Color(HOT, 0.9))
-			if bool(st.get("w", false)):
-				n.draw_texture_rect(tex, Rect2(c + Vector2(-70, -120), Vector2(140, 150)), false, Color(CRIMSON, 0.16 + 0.06 * sin(life * 12.0)))
-				# The shield: a translucent red shell around him, a bright rim and a slow highlight running over it.
-				var sc := c + Vector2(0, -52)
-				var sr := maxf(u.radius, 40.0) * 1.35 + 3.0 * sin(life * 5.0)
-				n.draw_circle(sc, sr, Color(CRIMSON, 0.06))
-				n.draw_arc(sc, sr, 0, TAU, 48, Color(CRIMSON, 0.42), 3.0, true)
-				n.draw_arc(sc, sr * 0.93, 0, TAU, 48, Color(CRIMSON, 0.14), 6.0, true)
-				var ha := life * 1.6
-				n.draw_arc(sc, sr * 0.97, ha, ha + 0.9, 12, Color(HOT, 0.5), 2.5, true)
-				n.draw_arc(sc, sr * 0.97, ha + PI, ha + PI + 0.5, 8, Color(HOT, 0.3), 2.0, true)
+			var rage := bool(st.get("r", false))
+			var pose := _pose(u)
+			if u.dead:
+				var dr := float(s.drain) / 1.6
+				if dr > 0.0:
+					_blade_glow(n, c + HackanFx.socket(u, "blade_base"), c + HackanFx.socket(u, "blade_tip"), 0.8 * dr)
+				continue
+			_blade_glow(n, c + HackanFx.socket(u, "blade_base", pose), c + HackanFx.socket(u, "blade_tip", pose), float(s.glow))
+			# the eye slits (seen when he faces the camera half-way or more)
+			var face := sin(u.face_angle)
+			if face > -0.35:
+				var eyes := c + HackanFx.socket(u, "eyes", pose)
+				var fl := float(s.flare)
+				var vis := clampf((face + 0.35) / 0.5, 0.0, 1.0)
+				var miss := 1.0 - clampf(u.hp / maxf(float(u.stats.max_hp), 1.0), 0.0, 1.0)
+				var e := (0.45 + 0.55 * miss + fl * 1.4) * vis
+				var ec := CRIMSON.lerp(GCORE, clampf(fl * 2.0, 0.0, 1.0))
+				if rage:
+					e = 1.4 * vis
+					ec = CORE
+				var sx := 3.4 + 1.6 * absf(sin(u.face_angle))
+				var sz := 9.0 + 8.0 * clampf(e - 0.8, 0.0, 1.0)
+				n.draw_texture_rect(tex, Rect2(eyes - Vector2(sz, sz * 0.6), Vector2(sz * 2.0, sz * 1.2)), false, Color(RIM, 0.55 * minf(e, 1.0)))
+				for sgn in [-1.0, 1.0]:
+					var ep := eyes + Vector2(sgn * sx, 0)
+					n.draw_line(ep - Vector2(2.2, 0), ep + Vector2(2.2, 0), Color(ec, minf(e, 1.0)), 1.8, true)
+				if rage or fl > 0.2:
+					var fs := 18.0 * (1.0 if rage else fl)
+					n.draw_texture_rect(flare, Rect2(eyes - Vector2(fs, fs * 0.5), Vector2(fs * 2.0, fs)), false,
+						Color(CORE if rage else HOT, (0.5 + 0.2 * sin(life * 20.0)) * vis))
+			if rage:
+				var pulse := 0.6 + 0.4 * sin(life * 8.0)
+				n.draw_texture_rect(tex, Rect2(c + Vector2(-85, -175), Vector2(170, 200)), false, Color(CRIMSON, 0.36 * pulse))
+			var sh: Dictionary = s.shell
+			if not sh.is_empty():
+				_draw_shell(n, u, sh, true, 1)
+				var fr := float(sh.get("frac", 1.0))
+				n.draw_texture_rect(tex, Rect2(c + Vector2(-70, -150), Vector2(140, 160)), false, Color(CRIMSON, (0.08 + 0.06 * sin(life * 9.0)) * fr))
 		for dc in decals:
-			if dc.kind == "crack":
-				# The crack keeps glowing, fading out with the slow.
-				var gl := clampf(1.0 - float(dc.t) / float(dc.life), 0.0, 1.0)
-				var flick := 0.8 + 0.2 * sin(life * 13.0 + float(dc.t) * 3.0)
-				n.draw_polyline(dc.pts, Color(CRIMSON, 0.55 * gl * flick), 7.0, true)
-				n.draw_polyline(dc.pts, Color(EMBER, 0.7 * gl * gl), 2.0, true)
+			var dt := float(dc.t)
+			match str(dc.kind):
+				"groove":
+					var k2 := clampf(dt / 0.9, 0.0, 1.0)
+					if k2 < 1.0:
+						n.draw_line(dc.a, dc.b, Color(HOT.lerp(CRIMSON, k2), 0.9 * (1.0 - k2)), 1.6, true)
+				"fissure":
+					_draw_fissure_glow(n, dc)
+				"rcrack":
+					var k5 := clampf(dt / 1.6, 0.0, 1.0)
+					var grow := clampf(dt / 0.18, 0.0, 1.0)
+					if k5 < 1.0:
+						for cr in dc.cr:
+							var cp: PackedVector2Array = cr
+							var nn := int(grow * (cp.size() - 1)) + 1
+							if nn >= 2:
+								n.draw_polyline(cp.slice(0, nn), Color(CRIMSON.lerp(HOT, 1.0 - k5), 0.85 * (1.0 - k5)), 1.6, true)
 		for a in anims:
-			var t := float(a.t)
-			var f := t / float(a.dur)
-			match str(a.k):
-				"w_pulse":
-					var u := HackanFx.unit(a.get("u"))
-					var c5: Vector2 = (u.global_position if u != null else Vector2(a.p)) + Vector2(0, -52)
-					n.draw_arc(c5, 50.0 + 45.0 * f, 0, TAU, 40, Color(CRIMSON, 0.8 * (1.0 - f)), 5.0 * (1.0 - f) + 1.0, true)
-					n.draw_texture_rect(tex, Rect2(c5 - Vector2(55, 55), Vector2(110, 110)), false, Color(CRIMSON, 0.35 * (1.0 - f)))
-				"hitflash":
-					var p: Vector2 = Vector2(a.p) + Vector2(0, -46)
-					n.draw_texture_rect(tex, Rect2(p - Vector2(46, 46), Vector2(92, 92)), false, Color(CRIMSON, 0.9 * (1.0 - f)))
-					n.draw_circle(p, 10.0 * (1.0 - f), Color(CORE, 1.0 - f))
-				"absorb":
-					var u := HackanFx.unit(a.get("u"))
-					if u != null:
-						var p2 := u.global_position + Vector2(0, -55)
-						n.draw_texture_rect(tex, Rect2(p2 - Vector2(30, 30) * (1.0 + f), Vector2(60, 60) * (1.0 + f)), false, Color(CRIMSON, 0.5 * (1.0 - f)))
-				"ready":
-					var p3: Vector2 = Vector2(a.p) + Vector2(0, -50)
-					n.draw_texture_rect(tex, Rect2(p3 - Vector2(70, 70), Vector2(140, 140)), false, Color(HOT, 0.8 * (1.0 - f)))
-				"q_charge":
-					var u := HackanFx.unit(a.get("u"))
-					if u == null or u.dead:
+			_draw_anim_glow(n, a)
+		if HackanFx.profile:
+			cost_us += Time.get_ticks_usec() - t0
+			prof[3] += Time.get_ticks_usec() - t0
+
+	func _draw_fissure_glow(n: CanvasItem, dc: Dictionary) -> void:
+		var dt := float(dc.t)
+		var open := _fissure_open(dt, float(dc.life))
+		var head := clampf(dt / 0.14, 0.0, 1.0)
+		var L: PackedVector2Array = dc.L
+		var R: PackedVector2Array = dc.R
+		var cut := mini(maxi(int(ceil((L.size() - 1) * head)) + 1, 2), L.size())
+		var flick := 0.85 + 0.15 * sin(life * 17.0 + dt * 5.0)
+		var fresh := 1.0 - clampf((dt - 0.15) / 0.6, 0.0, 1.0)
+		var mid := PackedVector2Array()
+		var iL := PackedVector2Array()
+		var iR := PackedVector2Array()
+		var c0 := PackedColorArray()
+		var gC := PackedColorArray()
+		for i in cut:
+			var m := (L[i] + R[i]) * 0.5
+			mid.append(m)
+			iL.append(m.lerp(L[i], open * 0.32))
+			iR.append(m.lerp(R[i], open * 0.32))
+			c0.append(Color(CRIMSON, 0.0))
+			gC.append(Color(CRIMSON, 0.75 * open * flick))
+		# soft crimson light in the gash, a hot core line while fresh
+		HackanFx.strip2(n, iL, mid, c0, gC)
+		HackanFx.strip2(n, mid, iR, gC, c0)
+		if mid.size() >= 2:
+			n.draw_polyline(mid, Color(HOT.lerp(CORE, fresh), (0.35 + 0.6 * fresh) * open), 1.5 + 2.0 * fresh, true)
+		if head < 1.0:
+			var hp: Vector2 = mid[mid.size() - 1]
+			n.draw_texture_rect(tex, Rect2(hp - Vector2(60, 60), Vector2(120, 120)), false, Color(HOT, 0.9))
+
+	func _draw_anim_glow(n: CanvasItem, a: Dictionary) -> void:
+		var t := float(a.t)
+		var f := t / float(a.dur)
+		match str(a.k):
+			"swing":
+				_draw_swing(n, a, 1)
+			"w_pulse":
+				var u := HackanFx.unit(a.get("u"))
+				if u == null:
+					return
+				var c5 := u.global_position + HackanFx.socket(u, "chest")
+				var rr := 30.0 + 50.0 * f
+				HackanFx.crescent(n, c5, rr, -PI, PI, 4.0 * (1.0 - f) + 1.0, Color(CRIMSON, 0.8 * (1.0 - f)), Color(CRIMSON, 0.0), 40, SQ)
+				n.draw_texture_rect(tex, Rect2(c5 - Vector2(40, 40), Vector2(80, 80)), false, Color(CRIMSON, 0.35 * (1.0 - f)))
+			"hitflash":
+				var p: Vector2 = a.p
+				var sz := 42.0 if not bool(a.rage) else 54.0
+				n.draw_texture_rect(tex, Rect2(p - Vector2(sz, sz), Vector2(sz, sz) * 2.0), false, Color(CRIMSON, 0.85 * (1.0 - f)))
+				n.draw_texture_rect(flare, Rect2(p - Vector2(sz, sz) * 0.6, Vector2(sz, sz) * 1.2), false, Color(HOT, 1.0 - f))
+			"absorb":
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					var p2 := u.global_position + HackanFx.socket(u, "chest")
+					var s2 := 14.0 * (1.0 + f) * (1.3 if bool(a.rage) else 1.0)
+					n.draw_texture_rect(tex, Rect2(p2 - Vector2(s2, s2), Vector2(s2, s2) * 2.0), false, Color(CRIMSON, 0.4 * (1.0 - f)))
+			"ready":
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					var p3 := u.global_position + HackanFx.socket(u, "blade_mid", "q")
+					var s3 := 34.0 * (0.6 + 0.8 * sin(PI * minf(f * 1.3, 1.0)))
+					n.draw_texture_rect(flare, Rect2(p3 - Vector2(s3, s3), Vector2(s3, s3) * 2.0), false, Color(CORE, 1.0 - f))
+					n.draw_texture_rect(tex, Rect2(p3 - Vector2(s3, s3), Vector2(s3, s3) * 2.0), false, Color(CRIMSON, 0.7 * (1.0 - f)))
+			"qc":
+				var u := HackanFx.unit(a.get("u"))
+				if u == null or u.dead:
+					return
+				var bm := u.global_position + HackanFx.socket(u, "blade_mid", "q")
+				var s4 := 14.0 + 20.0 * f + 3.0 * sin(life * 28.0)
+				n.draw_texture_rect(tex, Rect2(bm - Vector2(s4, s4), Vector2(s4, s4) * 2.0), false, Color(CRIMSON, 0.4 + 0.4 * f))
+			"qs":
+				var head := _sweep_head(t)
+				var fa := 1.0 - clampf((t - 0.17) / 0.4, 0.0, 1.0)
+				if fa <= 0.0:
+					return
+				var d0: Vector2 = a.dir
+				var a0 := d0.angle() + PI * 0.5
+				var aw := a0 - PI * head
+				var R := float(a.r) * (0.6 + 0.4 * head) * (1.0 + 0.05 * clampf((t - 0.17) / 0.4, 0.0, 1.0))
+				var c := Vector2(a.p) + Vector2(0, -28)
+				var tail := minf(a0, aw + PI * (0.5 + 0.5 * clampf(t / 0.2, 0.0, 1.0)))
+				var ri := float(a.inner)
+				# the outer band (where the extra attacks land) is the hot part of the wave
+				HackanFx.crescent(n, c, R, tail, aw, maxf(R - ri, 20.0) * 0.3, Color(CRIMSON, 0.6 * fa), Color(CRIMSON, 0.0), 36)
+				HackanFx.crescent(n, c, R, minf(tail, aw + PI * 0.45), aw, R * 0.05, Color(CORE, 0.95 * fa), Color(HOT, 0.0), 30)
+				if head < 1.0:
+					var tip := c + Vector2.from_angle(aw) * R * 0.94
+					n.draw_texture_rect(tex, Rect2(tip - Vector2(56, 56), Vector2(112, 112)), false, Color(HOT, 0.85))
+					n.draw_texture_rect(flare, Rect2(tip - Vector2(34, 34), Vector2(68, 68)), false, Color(CORE, 0.9))
+			"x":
+				var p4: Vector2 = a.p
+				var L := 64.0 * (1.3 if bool(a.crit) else 1.0)
+				var hold := clampf((t - 0.1) / (float(a.dur) - 0.1), 0.0, 1.0)
+				for si in 2:
+					var tt := t - 0.045 * si
+					if tt <= 0.0:
 						continue
-					var b := _blade(u) + Vector2(0, -50)
-					var s := 16.0 + 40.0 * f + 6.0 * sin(life * 30.0)
-					n.draw_texture_rect(tex, Rect2(b - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(CRIMSON, 0.9))
-					n.draw_texture_rect(tex, Rect2(b - Vector2(s, s) * 0.4, Vector2(s, s) * 0.8), false, Color(CORE, 0.8))
-				"q_sweep":
-					var head := _sweep_head(t)
-					var fa := 1.0 - clampf((t - 0.16) / 0.44, 0.0, 1.0)
-					var d0: Vector2 = a.dir
-					var a0 := d0.angle() - PI * 0.5
-					var aw := a0 + PI * head
-					var r := float(a.r) * (1.0 + 0.06 * clampf((t - 0.16) / 0.4, 0.0, 1.0))
-					var c := Vector2(a.p) + Vector2(0, -40)
-					var tail := maxf(a0, aw - PI * (0.55 + 0.45 * clampf(t / 0.2, 0.0, 1.0)))
-					HackanFx.crescent(n, c, r * 0.62, r * 1.0, tail, aw, Color(CRIMSON, 0.8 * fa), Color(CRIMSON, 0.0), 30, false)
-					HackanFx.crescent(n, c, r * 0.86, r * 0.98, maxf(tail, aw - PI * 0.45), aw, Color(CORE, 0.9 * fa), Color(HOT, 0.0), 24, false)
-					if head < 1.0:
-						var tip := c + Vector2.from_angle(aw) * r * 0.9
-						n.draw_texture_rect(tex, Rect2(tip - Vector2(60, 60), Vector2(120, 120)), false, Color(HOT, 0.9))
-					# The outer half lights up where the extra attacks land.
-					var ri := float(a.inner)
-					n.draw_arc(c + Vector2(0, 40), (ri + r) * 0.5, a0, a0 + PI * head, 32, Color(CRIMSON, 0.12 * fa), r - ri, false)
-				"x":
-					var p4: Vector2 = Vector2(a.p) + Vector2(0, -46)
-					var L := 70.0 * (1.0 + (0.35 if bool(a.crit) else 0.0))
-					var g := clampf(f * 4.0, 0.0, 1.0)
-					for s2 in [-1.0, 1.0]:
-						var dv := Vector2.from_angle(float(a.rot) + s2 * 0.75) * L
-						HackanFx.lens(n, p4 - dv, p4 - dv + dv * 2.0 * g, 8.0, Color(CORE, 1.0 - f), Color(CRIMSON, 0.0))
-					n.draw_texture_rect(tex, Rect2(p4 - Vector2(50, 50), Vector2(100, 100)), false, Color(CRIMSON, 0.8 * (1.0 - f)))
-				"w":
-					var u := HackanFx.unit(a.get("u"))
-					var c2: Vector2 = u.global_position if u != null else Vector2(a.p)
-					# Three red ribbons spiral up around him.
-					for i in 3:
-						var pts := PackedVector2Array()
-						for j in 14:
-							var h := float(j) / 13.0
-							var ang := life * 0.0 + f * 9.0 + i * TAU / 3.0 + h * 3.5
-							pts.append(c2 + Vector2(cos(ang) * (55.0 - 15.0 * h), -10.0 - 150.0 * h * minf(f * 2.5, 1.0) + sin(ang) * 16.0))
-						n.draw_polyline(pts, Color(CRIMSON, 0.85 * (1.0 - f)), 6.0 * (1.0 - f) + 1.5, true)
-					n.draw_texture_rect(tex, Rect2(c2 + Vector2(-110, -170), Vector2(220, 220)), false, Color(CRIMSON, 0.6 * (1.0 - f)))
-				"e_charge":
-					var u := HackanFx.unit(a.get("u"))
-					if u == null or u.dead:
-						continue
-					var top := u.global_position + Vector2(0, -150)
-					var s3 := 20.0 + 50.0 * f
-					n.draw_texture_rect(tex, Rect2(top - Vector2(s3, s3), Vector2(s3, s3) * 2.0), false, Color(CRIMSON, 0.95))
-					n.draw_line(top + Vector2(0, -s3 * 1.4), top + Vector2(0, s3 * 1.4), Color(CORE, 0.9), 3.0, true)
-					n.draw_line(top + Vector2(-s3, 0), top + Vector2(s3, 0), Color(CORE, 0.6), 2.0, true)
-				"e_slash":
-					var ln := float(a.len)
-					var head3 := clampf(t / 0.13, 0.0, 1.0)
-					var fa3 := 1.0 - clampf((t - 0.13) / 0.6, 0.0, 1.0)
-					var p3: Vector2 = a.p
-					var d3: Vector2 = a.dir
-					var a3 := p3 + d3 * 30.0 + Vector2(0, -30)
-					var b3 := p3 + d3 * (30.0 + (ln - 30.0) * head3) + Vector2(0, -10)
-					HackanFx.lens(n, a3, b3, float(a.w) * 0.7, Color(CRIMSON, 0.95 * fa3), Color(CRIMSON, 0.0), 20)
-					HackanFx.lens(n, a3, b3, float(a.w) * 0.22, Color(CORE, fa3), Color(HOT, 0.0), 20)
-					if head3 < 1.0:
-						n.draw_texture_rect(tex, Rect2(b3 - Vector2(70, 70), Vector2(140, 140)), false, Color(HOT, 0.95))
-					# The glowing crack.
-					for dc in decals:
-						if dc.kind == "crack" and Vector2(dc.p) == p3:
-							var pts: PackedVector2Array = dc.pts
-							var cut := int(pts.size() * head3)
-							if cut >= 2:
-								n.draw_polyline(pts.slice(0, cut), Color(EMBER, 0.9 * fa3), 3.0, true)
-				"r":
-					var c4: Vector2 = a.p
-					# A pillar of blood-light and a bright flash.
-					var g := minf(f * 5.0, 1.0)
-					var fade := 1.0 - f
-					n.draw_texture_rect(tex, Rect2(c4 + Vector2(-60, -420 * g), Vector2(120, 420 * g + 30)), false, Color(CRIMSON, 0.85 * fade))
-					n.draw_texture_rect(tex, Rect2(c4 + Vector2(-22, -380 * g), Vector2(44, 380 * g + 20)), false, Color(CORE, 0.7 * fade))
-					n.draw_texture_rect(tex, Rect2(c4 - Vector2(220, 260), Vector2(440, 440)), false, Color(CRIMSON, 0.7 * fade * fade))
+					var g := clampf(tt / 0.05, 0.0, 1.0)
+					var sg := 1.0 if si == 0 else -1.0
+					var dv := Vector2.from_angle(float(a.rot) + sg * 0.72) * L
+					HackanFx.lens(n, p4 - dv, p4 - dv + dv * 2.0 * g, 5.0, Color(CORE, 1.0 - hold), Color(HOT, 0.0))
+				n.draw_texture_rect(tex, Rect2(p4 - Vector2(46, 46), Vector2(92, 92)), false, Color(CRIMSON, 0.75 * (1.0 - hold)))
+				if t < 0.12:
+					n.draw_texture_rect(flare, Rect2(p4 - Vector2(30, 30), Vector2(60, 60)), false, Color(CORE, 1.0 - t / 0.12))
+			"wcast":
+				var u := HackanFx.unit(a.get("u"))
+				if u == null:
+					return
+				var ch := u.global_position + HackanFx.socket(u, "chest")
+				var hand := u.global_position + HackanFx.socket(u, "hand_L")
+				n.draw_texture_rect(tex, Rect2(hand - Vector2(22, 22), Vector2(44, 44)), false, Color(CRIMSON, 0.8 * (1.0 - f)))
+				n.draw_texture_rect(tex, Rect2(ch - Vector2(90, 100), Vector2(180, 180)), false, Color(CRIMSON, 0.35 * (1.0 - f)))
+			"shatter":
+				var p5: Vector2 = a.p
+				n.draw_texture_rect(tex, Rect2(p5 - Vector2(80, 80), Vector2(160, 160)), false, Color(CRIMSON, 0.6 * (1.0 - f)))
+				n.draw_texture_rect(flare, Rect2(p5 - Vector2(40, 40), Vector2(80, 80)), false, Color(HOT, 0.8 * (1.0 - f)))
+			"ec":
+				var u := HackanFx.unit(a.get("u"))
+				if u == null or u.dead:
+					return
+				var top := u.global_position + HackanFx.socket(u, "blade_tip", "e")
+				var base := u.global_position + HackanFx.socket(u, "blade_base", "e")
+				_blade_glow(n, base, top, 0.6 + 0.6 * f)
+				var s6 := 16.0 + 36.0 * f
+				n.draw_texture_rect(tex, Rect2(top - Vector2(s6, s6), Vector2(s6, s6) * 2.0), false, Color(CRIMSON, 0.9))
+				n.draw_texture_rect(flare, Rect2(top - Vector2(s6, s6) * 0.7, Vector2(s6, s6) * 1.4), false, Color(HOT, 0.6 + 0.4 * f))
+			"chop":
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					var fa2 := Vector2(a.dir).angle()
+					var top2 := u.global_position + HackanFx.ground_off(fa2, 10.0, 6.0, 250.0)
+					var bot := u.global_position + Vector2(0, HackanFx.foot(u)) + HackanFx.ground_off(fa2, 70.0, 0.0, 0.0)
+					var g3 := clampf(f / 0.3, 0.0, 1.0)
+					HackanFx.lens(n, top2, top2.lerp(bot, g3), 8.0, Color(CORE, 1.0 - f), Color(HOT, 0.0))
+					if f < 0.5:
+						n.draw_texture_rect(tex, Rect2(bot - Vector2(70, 50), Vector2(140, 100)), false, Color(CRIMSON, 0.9 * (1.0 - f * 2.0)))
+			"geyser":
+				var p6: Vector2 = a.p
+				var g4 := minf(f * 4.0, 1.0)
+				var hh := 170.0 * g4
+				n.draw_texture_rect(tex, Rect2(p6 + Vector2(-26, -hh), Vector2(52, hh + 16)), false, Color(CRIMSON, 0.7 * (1.0 - f)))
+				n.draw_texture_rect(flare, Rect2(p6 - Vector2(36, 36), Vector2(72, 72)), false, Color(HOT, 0.8 * (1.0 - f)))
+			"r":
+				var c4: Vector2 = a.c
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					c4 = u.global_position
+				var g5 := minf(f * 5.0, 1.0)
+				var fade := 1.0 - f
+				n.draw_texture_rect(tex, Rect2(c4 + Vector2(-70, -460 * g5), Vector2(140, 460 * g5 + 30)), false, Color(CRIMSON, 0.75 * fade))
+				n.draw_texture_rect(tex, Rect2(c4 + Vector2(-20, -420 * g5), Vector2(40, 420 * g5 + 20)), false, Color(HOT, 0.6 * fade))
+				n.draw_texture_rect(tex, Rect2(c4 - Vector2(200, 220), Vector2(400, 380)), false, Color(CRIMSON, 0.55 * fade * fade))
+				var tp: Vector2 = a.p
+				if f < 0.4:
+					n.draw_texture_rect(flare, Rect2(tp - Vector2(80, 80), Vector2(160, 160)), false, Color(CORE, 1.0 - f / 0.4))
+			"gutter":
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					var hd := u.global_position + HackanFx.socket(u, "head")
+					n.draw_texture_rect(tex, Rect2(hd - Vector2(60, 50), Vector2(120, 120)), false, Color(CRIMSON, 0.4 * (1.0 - f)))
+			"regen":
+				var u := HackanFx.unit(a.get("u"))
+				if u != null:
+					var ch2 := u.global_position + HackanFx.socket(u, "chest")
+					var rr2 := 46.0 * (1.0 - f) + 6.0
+					HackanFx.crescent(n, ch2, rr2, -PI, PI, 3.0, Color(CRIMSON, 0.45 * f * (1.0 - f) * 4.0), Color(CRIMSON, 0.0), 32, 0.7)
+
+	## The blade's crimson crack light from base to tip at intensity k (0..1.4).
+	func _blade_glow(n: CanvasItem, base: Vector2, tip: Vector2, k: float) -> void:
+		if k <= 0.02:
+			return
+		var d := tip - base
+		var ln := d.length()
+		if ln < 4.0:
+			return
+		var nrm := d / ln
+		for i in 4:
+			var u := (float(i) + 0.5) / 4.0
+			var p := base + d * u
+			var s := 9.0 + 5.0 * k
+			n.draw_texture_rect(tex, Rect2(p - Vector2(s, s), Vector2(s, s) * 2.0), false, Color(CRIMSON, 0.22 * minf(k, 1.2)))
+		n.draw_line(base + nrm * 6.0, tip - nrm * 4.0, Color(RIM.lerp(GCORE, clampf(k - 0.6, 0.0, 1.0)), 0.35 * minf(k, 1.2)), 1.6, true)

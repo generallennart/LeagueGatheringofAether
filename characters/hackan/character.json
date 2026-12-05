@@ -162,6 +162,10 @@
         "w": "hackan_w",
         "r": "hackan_r"
       }
+    },
+    "windup_style": {
+      "color": "#e8303c",
+      "thin": true
     }
   },
   "stats": {
@@ -189,8 +193,10 @@
   },
   "attack": {
     "ranged": false,
-    "hit_vfx": "slash",
-    "color": "#c8102e"
+    "hit_vfx": "none",
+    "color": "#c8102e",
+    "hitstop": 0.045,
+    "punch": 2
   },
   "passive": {
     "name": "Bloodshed",
@@ -240,6 +246,13 @@
       "cast_time": 0,
       "effects": [
         {
+          "type": "buff",
+          "target": "self",
+          "id": "hackan_q_charge",
+          "duration": 1.0,
+          "anim_set": "charge"
+        },
+        {
           "type": "hackan_vfx",
           "fx": "q_charge",
           "at": "self",
@@ -277,8 +290,7 @@
                   "type": "damage",
                   "damage_type": "physical",
                   "amount": "[20, 30, 40, 50, 60][rank - 1]",
-                  "vfx": "slash",
-                  "color": "#c8102e"
+                  "vfx": "none"
                 }
               ]
             },
@@ -325,7 +337,8 @@
           "target": "self",
           "id": "hackan_w_shield",
           "amount": "[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp",
-          "duration": 5
+          "duration": 5,
+          "quiet": true
         },
         {
           "type": "buff",
@@ -407,8 +420,7 @@
               "type": "damage",
               "damage_type": "physical",
               "amount": "[20, 30, 40, 50, 60][rank - 1] + 0.2 * ad",
-              "vfx": "slash",
-              "color": "#c8102e"
+              "vfx": "none"
             },
             {
               "type": "slow",
