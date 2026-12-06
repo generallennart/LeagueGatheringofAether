@@ -889,6 +889,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					s.attack.rank = int(ctx.get("rank", 1))
 				if e.has("anim_set"):
 					s.anim_set = str(e.anim_set)
+				if bool(e.get("quiet_fx", false)):
+					s.quiet_fx = true
 				_add(u, s, e, ctx)
 				var c := _caster(ctx)
 				if c and u != c and u.is_champion and u.team == c.team:

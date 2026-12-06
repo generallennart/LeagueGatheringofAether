@@ -39,9 +39,10 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	only = str(args.get("only", "aa,aar,qs,qr,w,e,ee,r,low,death")).split(",")
 	var five := only.has("five")
+	# the death shot kills an ALLIED Hackan (the local champion dying would grey the screen)
 	Game.cmdline = {"auto": "practice", "map": str(args.get("map", "arena")), "char": "hackan", "bots_red": "1",
 		"red_char": str(args.get("red_char", "g")), "bots_blue": "4" if five else "1",
-		"blue_char": "hackan" if five else str(args.get("blue_char", "margulon"))}
+		"blue_char": "hackan" if (five or only.has("death")) else str(args.get("blue_char", "margulon"))}
 	if not args.has("stock"):
 		_final_json(Game.characters.get("hackan", {}))
 	add_child(load("res://scenes/main.tscn").instantiate())
@@ -106,6 +107,8 @@ func _ready() -> void:
 			"death": await _death()
 			"five": await _five()
 	var L := HackanFx.layer(w)
+	if L != null and "kprof" in L:
+		print("[hkprof] ", str(L.kprof))
 	print("[hkcap] done ", frame, " peak_parts ", L.peak if L != null else 0, " peak_us ", L.peak_us if L != null else 0)
 	get_tree().quit()
 
@@ -362,12 +365,22 @@ func _low() -> void:
 
 func _death() -> void:
 	_reset()
+	var ally: Champion = null
+	for ch in w.champions.values():
+		if ch.team == c.team and ch != c and str(ch.def.get("id", ch.def.get("name", ""))).to_lower().contains("hackan"):
+			ally = ch
+	if ally == null:
+		for ch in w.champions.values():
+			if ch.team == c.team and ch != c:
+				ally = ch
+	c.teleport(base + Vector2(-420, -200))
+	ally.teleport(base)
+	ally.hp = ally.stats.max_hp * 0.3
 	cam_at = base
-	keep_hp = false
-	await _sec(0.3)
+	await _sec(0.5)
 	var f0 := frame
-	c.take_damage(c.hp + c.shield + 50000.0, foe, "true", {})
-	await _sec(3.0)
+	ally.take_damage(ally.hp + ally.shield + 50000.0, foe, "true", {})
+	await _sec(4.0)
 	_mark("death", f0)
 
 

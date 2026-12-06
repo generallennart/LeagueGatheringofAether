@@ -314,7 +314,7 @@ and math functions, but cannot access object properties or call arbitrary engine
 | `grievous` | healing reduction: `amount` 0.4, `duration` 3 |
 | `slow` | `amount` 0.3 (0-1), `duration` 2, `decay` (fades toward `decay_to`, default 0, over the duration), `additive` (adds on top of the strongest other slow instead of only the strongest counting) |
 | `dot` / `hot` | `amount` per second 20, `duration` 3, `interval` 0.5, `damage_type`, `raw`, `vamp` (as on `damage`) |
-| `buff` | `duration` 4, `add` {stat: value}, `multiply` {stat: factor}; stacking: `max_stacks` 5 (+`stacks` per application, `refresh` true) - each stack adds the values again; `hidden` (no buff icon/particles); `attack` {...}: replaces basic-attack keys while it lasts (same keys as the character's `attack`, e.g. `{"ranged": true, "damage": "...", "damage_type": "magic", "on_hit": [...]}` - add `attack_range` with `add`) |
+| `buff` | `duration` 4, `add` {stat: value}, `multiply` {stat: factor}; stacking: `max_stacks` 5 (+`stacks` per application, `refresh` true) - each stack adds the values again; `hidden` (no buff icon/particles); `quiet_fx` true (no engine status particles or over-bar buff icon, still listed in the buff row: the kit's VFX layer shows it); `attack` {...}: replaces basic-attack keys while it lasts (same keys as the character's `attack`, e.g. `{"ranged": true, "damage": "...", "damage_type": "magic", "on_hit": [...]}` - add `attack_range` with `add`) |
 | `mark` | invisible stackable marker for bookkeeping: `id` (required), `duration` 5, `stacks` 1, `max_stacks` |
 | `remove` | removes your status with `id` from the target (`any_source`: from anyone), or `status`: "slow" (a whole type) |
 | `shield_break` | reduces the target's current shields by `amount` (0.5 = half); with `duration`, shields they gain meanwhile are reduced too |
@@ -1234,9 +1234,19 @@ See `characters/margulon/TEST.md`.
   (`Kits.add_look`), like ability projectiles' `look`; `p.look_state.src` is the attacker's net id.
 - **Quiet shields:** a `shield` effect with `"quiet": true` (an aura shield refreshed every tick, Wynn's W) doesn't
   put the unit in its `guard` clip and doesn't draw the engine's shield circle; the kit's VFX layer draws it. Synced
-  to guests (the shield value is sent negative when every shield on the unit is quiet).
+  to guests (the shield value is sent negative when every shield on the unit is quiet). Quiet shields also skip the
+  engine's shield-gain flash ring and the pale break particles (gated on the non-quiet shield amount, so it holds on
+  guests too).
+- **Buff `"quiet_fx": true`:** a `buff` effect (or a kit status `{"type": "buff", "quiet_fx": true}`) whose look the
+  kit's VFX layer draws: it doesn't set the unit's buff/debuff status flag, so there are no engine status particles
+  (the green-yellow specks) on the host or on guests. Limitation: the flag is all guests get, so the small `buff` icon
+  over the health bar goes too while only quiet buffs are up; the buff stays in the owner's buff row. Another normal
+  buff on the unit still shows both. Hackan's Q charge, W and R buffs.
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
-  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress.
+  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress. Add `"attacks": true`
+  to use the same colour/thin ring for basic-attack wind-ups (otherwise attacks keep the shared yellow ring; Hackan).
+- **`rules.hit_flash`** `1.35`: brightness of the engine hit flash (sprite modulate for ~0.1 s when hit; default 2.2,
+  1.0 = none). For dark sprites the default washes out (Hackan's dark iron + crimson cloak go pink-grey).
 - **`rules.merge_numbers`** `true`: this champion's damage and heal numbers on the same unit within one second (game
   time) grow one number instead of spawning a new one per tick.
 - **`rules.fx_events.hitstop`** `{"aa": [0.02, 1.0], "w": [0, 0]}`: per hit source [seconds, camera punch] for the

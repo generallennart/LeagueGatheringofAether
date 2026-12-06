@@ -165,8 +165,10 @@
     },
     "windup_style": {
       "color": "#e8303c",
-      "thin": true
-    }
+      "thin": true,
+      "attacks": true
+    },
+    "hit_flash": 1.35
   },
   "stats": {
     "max_hp": 660,
@@ -250,6 +252,7 @@
           "target": "self",
           "id": "hackan_q_charge",
           "duration": 1.0,
+          "quiet_fx": true,
           "anim_set": "charge"
         },
         {
@@ -345,6 +348,7 @@
           "target": "self",
           "id": "hackan_w",
           "duration": 5,
+          "quiet_fx": true,
           "add": {
             "bonus_attack_speed": [
               0.3,
@@ -457,6 +461,7 @@
           "target": "self",
           "id": "hackan_r",
           "duration": 10,
+          "quiet_fx": true,
           "add": {
             "move_speed_bonus": [
               0.25,
