@@ -185,7 +185,7 @@ static func q_zone(held: float) -> Dictionary:
 	var step := clampi(int(floor(held / Q_STEP + 0.0001)), 0, 8)
 	var reach := lerpf(Q_REACH0, Q_REACH1, step / 8.0)
 	return {"back": Q_BACK, "half_angle": deg_to_rad(Q_HALF), "inner": Q_INNER, "reach": reach,
-		"outer": Q_BACK + reach, "ready": held >= 1.0, "step": step}
+		"outer": minf(Q_BACK + reach, 1550.0), "center_max": Q_BACK + reach, "ready": held >= 1.0, "step": step}
 
 
 ## Annular sector of the Q zone between radii r0 and r1 from the apex (o = Sion's centre, dir = locked aim).

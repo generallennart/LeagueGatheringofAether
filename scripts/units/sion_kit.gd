@@ -23,7 +23,9 @@ const Q_HALF_ANGLE := 0.13962634015954636   # deg_to_rad(8.0)
 const Q_INNER := 720.0
 const Q_REACH_MIN := 500.0
 const Q_REACH_MAX := 850.0
+const Q_CONE := 1550.0       # 12.8 castConeDistance: the damage cone ends 1550 from the apex (750 in front of Sion)
 const Q_STARTUP := 0.1        # rules.q_startup default (G's deliberate deviation: League has none)
+const ATTACK_COMBAT_LOCK := 0.25   # 12.8 bug: no attacks for 0.25 s after entering champion combat
 const Q_LOCK := 0.25          # no action at all after the release (12.8: W included)
 const Q_INTERRUPT_CD := 2.0
 const E_LOCK := 0.25          # 12.8 bug: no attack/move/dash for 0.25 s after E fires
@@ -75,6 +77,7 @@ var crumbled := false      # synced: the zombie form died (the death clip is the
 var startup_left := 0.0    # Q: time left before the charge begins
 var q_lock := 0.0          # after a Q release: no action (W included, the 12.8 bug)
 var e_lock := 0.0          # after E fires: no attack, move or dash (12.8 bug)
+var e_after := 0.0         # the 0.25 s after e_lock ends: a move command ends a Q charge (12.8 bug, fixed 12.14)
 var r_ms := 345.0          # R: his move speed at cast
 var r_held := 0.0          # R: channel time when the slam was decided
 var r_root_left := 0.0     # R cast while rooted (12.8 bug): stands still that long while it ramps
@@ -128,16 +131,17 @@ func fx(k: String, d := {}) -> void:
 static func q_zone(held: float) -> Dictionary:
 	var step := clampi(floori(maxf(held, 0.0) / Q_STEP + 0.0001), 0, Q_STEPS)
 	var reach := Q_REACH_MIN + (Q_REACH_MAX - Q_REACH_MIN) * step / float(Q_STEPS)
-	return {"back": Q_BACK, "half_angle": Q_HALF_ANGLE, "inner": Q_INNER, "reach": reach, "outer": Q_BACK + reach,
+	return {"back": Q_BACK, "half_angle": Q_HALF_ANGLE, "inner": Q_INNER, "reach": reach, "outer": minf(Q_BACK + reach, Q_CONE), "center_max": Q_BACK + reach,
 		"ready": held >= 1.0 - 0.0001, "step": step}
 
 
 ## Whether a unit at `p` with radius `r` is hit by a Q with `zone` (q_zone) cast from `origin` toward `d`:
-## its centre is within the charged reach (outer), its edge touches the cone between `inner` and `outer`, and its
+## its centre is within the charged reach (center_max = 800 + reach from the apex), its edge touches the cone
+## between `inner` and `outer` (capped at 1550 from the apex, as in 12.8), and its
 ## edge does not touch the inner (cut-away) cone.
 static func q_hits(zone: Dictionary, origin: Vector2, d: Vector2, p: Vector2, r: float) -> bool:
 	var apex: Vector2 = origin - d * float(zone.back)
-	if p.distance_to(apex) > float(zone.outer):
+	if p.distance_to(apex) > float(zone.get("center_max", zone.outer)):
 		return false
 	var ha := float(zone.half_angle)
 	if _sector_distance(p, apex, d, ha, float(zone.inner), float(zone.outer)) > r:
@@ -190,8 +194,7 @@ func start_action(slot: String, cast_ctx: Dictionary) -> void:
 	if slot == "q":
 		action = STARTUP
 		c.cooldowns.q = 0.0
-		# 12.8 bug: a Q cast right after E (inside E's lockout) is released at once.
-		release_requested = e_lock > 0.0
+		release_requested = false
 		startup_left = q_startup()
 		fx("q_press", {"dir": dir, "startup": startup_left})
 		if startup_left <= 0.0:
@@ -246,9 +249,28 @@ func release_smash() -> bool:
 	return true
 
 
+## 12.8 bug (PN 12.14): "unable to attack for 0.25 s shortly after entering champion combat".
+func combat_attack_lock() -> bool:
+	return c.in_combat() and c.world.time - c.combat_start < ATTACK_COMBAT_LOCK
+
+
+## A move command while Q charges. 12.8 bug (PN 12.14): for 0.25 s after E's disable wore off, the Q charge's
+## movement lock was ignored, and moving then ended the charge early (released here). Returns true if it did.
+func move_during_q() -> bool:
+	if action in [SMASH, STARTUP] and e_after > 0.0:
+		release_smash()
+		return true
+	return false
+
+
 func tick_action(delta: float) -> void:
 	q_lock = maxf(q_lock - delta, 0.0)
-	e_lock = maxf(e_lock - delta, 0.0)
+	if e_lock > 0.0:
+		e_lock = maxf(e_lock - delta, 0.0)
+		if e_lock == 0.0:
+			e_after = E_LOCK
+	else:
+		e_after = maxf(e_after - delta, 0.0)
 	if action == STARTUP:
 		if c.has_status("silence"):
 			interrupt_smash()
@@ -415,7 +437,8 @@ func steer_to(aim: Vector2) -> void:
 ## Q or E pressed during R. In the first 0.25 s the camera stays free for this R; Q then also forces the leap
 ## at once (the 12.8 "R into Q" point-blank ult, stunned from the leap's bugged table). Returns true if consumed.
 func r_key(slot: String) -> bool:
-	if action != CHARGE or elapsed >= R_QE_WINDOW:
+	# 12.8: the window is 0.25 s from the start of the run (after the 0.05 s cast delay).
+	if action != CHARGE or r_channel() >= R_QE_WINDOW:
 		return false
 	cam_free = true
 	if cam_sent:
@@ -441,7 +464,7 @@ func _camera(on: bool) -> void:
 
 func rush(delta: float) -> void:
 	elapsed += delta
-	if elapsed >= R_QE_WINDOW - 0.0001 and not cam_sent:
+	if r_channel() >= R_QE_WINDOW - 0.0001 and not cam_sent:
 		cam_sent = true
 		if not cam_free:
 			_camera(true)
@@ -571,16 +594,20 @@ func _slam(from_leap: bool, why: String) -> void:
 	c.recompute_stats()
 	c.set_anim_lock(Unit.ANIM_CAST, 0.25)
 	var at := c.global_position
-	var stun := r_stun(r_held, from_leap)
-	fx("r_impact", {"dir": dir, "power": _rush_power(), "r": R_SLOW_R, "stun_r": R_STUN_R, "stun": stun, "why": why,
-		"held": r_held})
-	# Like his other abilities it doesn't damage structures.
-	for t: Unit in c.world.query(at, R_SLOW_R, c.team, "enemies", false):
+	# 12.8 (wiki): crashing into terrain only damages and slows; enemies are not knocked up or stunned.
+	var wall := why == "wall"
+	var stun := 0.0 if wall else r_stun(r_held, from_leap)
+	fx("r_impact", {"dir": dir, "power": _rush_power(), "r": R_SLOW_R, "stun_r": 0.0 if wall else R_STUN_R,
+		"stun": stun, "why": why, "held": r_held})
+	# The slam also damages turrets ("enemies, including turrets, hit by the slam are dealt the same damage").
+	for t: Unit in c.world.query(at, R_SLOW_R, c.team, "enemies", true):
+		if t.is_structure and not (t is Tower and not (t as Tower).is_inhibitor and not (t as Tower).is_nexus):
+			continue
 		if _can_hit(t):
 			_r_damage(t)
-		if Effects._blocked(t, ctx) or t.dead:
+		if Effects._blocked(t, ctx) or t.dead or t.is_structure:
 			continue
-		if at.distance_to(t.global_position) <= R_STUN_R + t.radius:
+		if not wall and at.distance_to(t.global_position) <= R_STUN_R + t.radius:
 			# Pulled a little toward the slam point while knocked up (0.5 s), stunned by charge time.
 			var pull := (at - t.global_position) * 0.5
 			_airborne(t, pull.limit_length(150.0), stun, ctx, 0.5)
@@ -642,6 +669,7 @@ func begin_death() -> void:
 	startup_left = 0.0
 	q_lock = 0.0
 	e_lock = 0.0
+	e_after = 0.0
 	rise_left = 1.5
 	crumbled = false
 	fx("z_fall", {"dur": 1.5})

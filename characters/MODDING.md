@@ -1270,7 +1270,7 @@ Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1
   starts (0 s of charge).
 - `sion.action` (synced): 0 idle, 1 Q charging, 2 R running, 3 Q startup, 4 R end leap (0.55 s, still unstoppable).
 - Static helpers (also for the VFX layer): `SionKit.q_zone(held)` -> {back 800, half_angle 8 deg, inner 720,
-  reach 500..850 in front of his centre (stepped every 0.25 s), outer = back + reach, ready (>= 1 s), step 0..8},
+  reach 500..850 in front of his centre (stepped every 0.25 s), outer = min(back + reach, 1550) (the cone; 12.8 castConeDistance), center_max = back + reach (where a unit's centre may be), ready (>= 1 s), step 0..8},
   `q_hits(zone, origin, dir, pos, radius)` (the Q hit test), `q_damage(rank, ad, held)`, `r_speed(start, channel)`,
   `r_stun(channel, leap)`, `surge_bonus(seconds_left)`, `decay_amount(level, tick)`, `launchable(unit)` (E).
 - **World fx `cam_follow`** (generic): `{"v": champion net id, "on": bool, "lead": px, "dur": s}`: the owner's camera

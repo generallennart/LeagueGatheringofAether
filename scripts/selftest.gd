@@ -526,16 +526,18 @@ func _test_sion() -> void:
 	var z2 := SionKit.q_zone(2.0)
 	ok = _check(z0.reach == 500.0 and z0.outer == 1300.0 and z0.step == 0 and not z0.ready
 		and z1.reach == 675.0 and z1.outer == 1475.0 and z1.step == 4 and z1.ready
-		and z2.reach == 850.0 and z2.outer == 1650.0 and z2.step == 8 and z2.inner == 720.0 and z2.back == 800.0
+		and z2.reach == 850.0 and z2.outer == 1550.0 and z2.center_max == 1650.0 and z2.step == 8 and z2.inner == 720.0 and z2.back == 800.0
 		and is_equal_approx(z2.half_angle, deg_to_rad(8.0)) and SionKit.q_zone(0.24).step == 0
 		and SionKit.q_zone(0.25).reach == 543.75 and SionKit.q_zone(0.99).step == 3, "Q zone 500/675/850 in 0.25 s steps") and ok
 	var o := Vector2.ZERO
 	var x := Vector2.RIGHT
 	ok = _check(SionKit.q_hits(z0, o, x, Vector2(480, 0), 0.0) and not SionKit.q_hits(z0, o, x, Vector2(520, 0), 0.0)
-		and SionKit.q_hits(z2, o, x, Vector2(840, 0), 0.0) and not SionKit.q_hits(z2, o, x, Vector2(-100, 0), 65.0)
+		and SionKit.q_hits(z2, o, x, Vector2(740, 0), 0.0) and not SionKit.q_hits(z2, o, x, Vector2(760, 0), 0.0)
+		and SionKit.q_hits(z2, o, x, Vector2(800, 0), 80.0) and not SionKit.q_hits(z2, o, x, Vector2(845, 0), 80.0)
+		and not SionKit.q_hits(z2, o, x, Vector2(-100, 0), 65.0)
 		and SionKit.q_hits(z2, o, x, Vector2(400, 150), 0.0) and not SionKit.q_hits(z2, o, x, Vector2(400, 250), 65.0)
 		and SionKit.q_hits(z2, o, x, Vector2(400, 250), 100.0) and SionKit.q_hits(z0, o, x, Vector2(100, 0), 65.0),
-		"Q hit test: reach by the centre, cone by the edge, inner 720 cut away") and ok
+		"Q hit test: reach by the centre (850), cone by the edge (ends 750 in front), inner 720 cut away") and ok
 	ok = _check(is_equal_approx(SionKit.q_damage(1, 68.0, 0.0), 60.6) and is_equal_approx(SionKit.q_damage(1, 68.0, 0.6), 85.9)
 		and is_equal_approx(SionKit.q_damage(1, 68.0, 1.0), 111.2) and is_equal_approx(SionKit.q_damage(1, 68.0, 2.0), 161.8)
 		and is_equal_approx(SionKit.q_damage(5, 100.0, 2.0), 555.0), "Q damage steps 60.6 / 85.9 / 111.2 / 161.8") and ok
@@ -654,16 +656,28 @@ func _test_sion() -> void:
 	c.cooldowns.q = 0.0
 	var q_in_lock := c.cast("q", at + Vector2(0, -400), 0)
 	var carrier_stun := false
+	var q_charging := false
 	for i in 30:
 		await get_tree().physics_frame
 		carrier_stun = carrier_stun or carrier.has_status("stun")
-	var q_auto: bool = c.sion.action == SionKit.IDLE and c.cooldowns.q > 9.0
+		q_charging = q_charging or c.sion.action == SionKit.SMASH
+		if c.sion.e_lock <= 0.0 and c.sion.e_after > 0.0 and c.sion.action == SionKit.SMASH:
+			break
+	# 12.8 bug: a move command in the 0.25 s after E's lockout ends the Q charge (released).
+	var in_window := c.sion.e_after > 0.0
+	c.command("move", [c.global_position])
+	for i in 3:
+		await get_tree().physics_frame
+	var q_auto: bool = q_charging and in_window and c.sion.action == SionKit.IDLE and c.cooldowns.q > 9.0
+	for i in 20:
+		await get_tree().physics_frame
+		carrier_stun = carrier_stun or carrier.has_status("stun")
 	await get_tree().create_timer(0.6).timeout
 	print("[scion] E: champion %.2f damage, armor %.2f, minion at x %.0f" % [before - foe.hp, foe.stats.armor, carrier.global_position.x])
 	ok = _check(fired and absf(foe.hp - (before - 65.0)) < 3.0 and foe.has_status("slow")
 		and is_equal_approx(foe.stats.armor, 25.6) and carrier.global_position.x > at.x + 450.0 and carrier_stun,
 		"E launches (and stuns) the minion beyond E range (damage %.2f, armor %.2f, minion x %.2f)" % [before - foe.hp, foe.stats.armor, carrier.global_position.x]) and ok
-	ok = _check(e_locked and q_in_lock and q_auto, "E lockout (no attacks), and a Q cast in it releases at once (12.8 bug)") and ok
+	ok = _check(e_locked and q_in_lock and q_auto, "E lockout (no attacks); Q cast in it charges, and a move in the 0.25 s after the lockout ends the charge (12.8 bug)") and ok
 	var raptor: Monster = world.spawn("monster", {"kind": "raptor", "pos": at + Vector2(0, 2000)})
 	var drake: Monster = world.spawn("monster", {"kind": "dragon", "pos": at + Vector2(400, 2000)})
 	ok = _check(SionKit.launchable(raptor) and not SionKit.launchable(drake) and SionKit.launchable(carrier),

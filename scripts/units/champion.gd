@@ -458,6 +458,8 @@ func command(cmd: String, args: Array) -> void:
 		pending_cast = null
 	match cmd:
 		"move":
+			if sion != null:
+				sion.move_during_q()   # 12.8 E-then-Q bug (see SionKit.move_during_q)
 			if args.size() > 0 and args[0] is Vector2:
 				cancel_attack_windup()
 				move_goal = world.map.clamp_inside(args[0])
@@ -2786,7 +2788,8 @@ func _zeri_nova_casting() -> bool:
 
 
 func can_attack() -> bool:
-	return (sion == null or (sion.action == SionKit.IDLE and sion.q_lock <= 0.0 and sion.e_lock <= 0.0)) \
+	return (sion == null or (sion.action == SionKit.IDLE and sion.q_lock <= 0.0 and sion.e_lock <= 0.0
+		and not sion.combat_attack_lock())) \
 		and not _zeri_nova_casting() and charging == null and super.can_attack()
 
 
