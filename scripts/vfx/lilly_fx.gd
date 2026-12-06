@@ -45,7 +45,7 @@ const PLUM_BLOOD := Color(0.5, 0.05, 0.22)     # Exsanguinate: dark plum-crimson
 const DIRT := Color(0.27, 0.2, 0.14)
 const EARTH := Color(0.13, 0.1, 0.07)          # dark turned earth (rise mounds)
 const CHAIN_C := Color(0.8, 0.74, 0.95)         # spectral silver-violet chain metal (texture has its own dark outline)
-const GHOST := Color(0.44, 0.54, 0.46)           # E hands: ashen dark-green ghost flesh over bone
+const ASH := Color(0.784, 0.8, 0.769)           # #C8CCC4 E hands: ashen bone (green/violet only as rim light)
 
 const CHAR := "lilly"
 const CARD_IDS := ["murder", "pox", "smokestax", "bloodmoney", "exsanguinate", "sawinhalf"]
@@ -128,7 +128,7 @@ static func has_warning(w: World) -> bool:
 # =================================================================== entry ===
 
 static func register_looks() -> void:
-	for n in ["glow", "flare", "smoke", "smoke2", "chain", "link", "flame", "hand", "coin", "bone", "clod", "drop"]:
+	for n in ["glow", "flare", "smoke", "smoke2", "chain", "link", "flame", "hand0", "coin", "bone", "clod", "drop"]:
 		tex(n)   # generate the runtime textures at load, not on the first cast
 	Kits.add_look("lilly_bolt", func(p: Projectile) -> void: _dress(p, "bolt"))
 	Kits.add_look("lilly_card", func(p: Projectile) -> void: _dress(p, "card"))
@@ -490,8 +490,9 @@ static func tex(name: String) -> Texture2D:
 			t = _make_link()
 		"flame":
 			t = _make_flame()
-		"hand":
-			t = _make_hand()
+		"hand0", "hand1", "hand2", "handrim0", "handrim1", "handrim2":
+			_make_hands()
+			return _tex[name]
 		"coin":
 			t = _make_coin()
 		"bone":
@@ -663,69 +664,114 @@ static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> Array:
 	return [(p - (a + ab * h)).length(), h]
 
 
-## A spectral, bony zombie hand reaching up (64 x 96; wrist at the bottom, fading into the ground): two forearm bones,
-## a knobbly wrist, long jointed fingers curling into hooked claws, a near-black outline baked in (R1 V-P1-3).
-## Luminance encodes the shading (bone ridges light, between the bones dark); alpha fades out at the wrist.
-static func _make_hand() -> Texture2D:
-	var W := 64
+## The E hands (review R2 V-P1-9): a skeletal zombie hand in three curl poses (72 x 96 each; wrist at the bottom,
+## fading into the ground), seen from the side so the clawing reads: two forearm bones, carpal knobs, four
+## metacarpals over a dark web, four jointed fingers and a thumb that bend over to one side and end in hooked claws.
+## pose 0 = reaching (already hooked at the tips, never an open flat palm), 1 = half curl, 2 = full claw (tips
+## pointing down, a raking hook). For each pose two textures: `hand<i>` = the bone (luminance = shading, near-black
+## outline baked in, tinted ashen at draw time) and `handrim<i>` = a soft band just OUTSIDE the outline (the ghost
+## light / dark bed: never over the bone itself).
+const HAND_CURL := [[0.2, 0.3, 0.5], [0.45, 0.65, 0.85], [0.7, 0.95, 1.1]]
+const HAND_W := 72
+
+static func _make_hands() -> void:
+	var W := HAND_W
 	var H := 96
-	var img := _img(W, H)
-	# [a, b, radius at a, radius at b, claw?]
-	var segs := [
-		[Vector2(27, 104), Vector2(28, 76), 3.0, 3.4, 0], [Vector2(37, 104), Vector2(36, 76), 2.6, 3.0, 0],   # forearm bones
-		[Vector2(25, 68), Vector2(40, 68), 6.0, 6.0, 0], [Vector2(26, 60), Vector2(40, 60), 5.5, 5.0, 0],    # palm
-		[Vector2(25, 56), Vector2(19, 38), 2.3, 2.0, 0], [Vector2(19, 38), Vector2(15, 25), 2.0, 1.7, 0],   # index
-		[Vector2(15, 25), Vector2(16, 14), 1.8, 1.0, 1], [Vector2(16, 14), Vector2(22, 11), 1.0, 0.1, 1],
-		[Vector2(31, 54), Vector2(29, 32), 2.5, 2.1, 0], [Vector2(29, 32), Vector2(29, 18), 2.1, 1.8, 0],   # middle
-		[Vector2(29, 18), Vector2(31, 7), 1.9, 1.0, 1], [Vector2(31, 7), Vector2(37, 6), 1.0, 0.1, 1],
-		[Vector2(37, 55), Vector2(41, 34), 2.3, 2.0, 0], [Vector2(41, 34), Vector2(45, 22), 2.0, 1.7, 0],   # ring
-		[Vector2(45, 22), Vector2(46, 12), 1.8, 1.0, 1], [Vector2(46, 12), Vector2(41, 7), 1.0, 0.1, 1],
-		[Vector2(41, 60), Vector2(49, 46), 2.1, 1.8, 0], [Vector2(49, 46), Vector2(55, 37), 1.8, 1.5, 0],   # little
-		[Vector2(55, 37), Vector2(56, 29), 1.6, 0.9, 1], [Vector2(56, 29), Vector2(52, 24), 0.9, 0.1, 1],
-		[Vector2(23, 67), Vector2(13, 57), 2.6, 2.2, 0], [Vector2(13, 57), Vector2(7, 47), 2.2, 1.8, 0],    # thumb
-		[Vector2(7, 47), Vector2(7, 38), 1.8, 1.0, 1], [Vector2(7, 38), Vector2(12, 34), 1.0, 0.1, 1],
+	# fingers: knuckle, base angle (0 = up, + = towards the curl side), phalanx lengths, radius at the knuckle
+	var fing := [
+		[Vector2(22, 54), -0.3, [14.0, 10.0, 8.0], 2.5],    # index
+		[Vector2(29, 51), -0.1, [15.5, 10.5, 8.0], 2.7],    # middle
+		[Vector2(36, 52), 0.1, [14.0, 9.5, 7.0], 2.5],      # ring
+		[Vector2(42, 56), 0.3, [11.0, 8.0, 6.0], 2.2],      # little
 	]
-	var knobs := [Vector2(32, 73), Vector2(19, 38), Vector2(15, 25), Vector2(29, 32), Vector2(29, 18), Vector2(41, 34),
-		Vector2(45, 22), Vector2(49, 46), Vector2(55, 37), Vector2(13, 57), Vector2(7, 47), Vector2(25, 56), Vector2(31, 54),
-		Vector2(37, 55), Vector2(41, 60)]
-	var OL := 1.8
-	for y in H:
-		for x in W:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var best := 99.0
-			var claw := false
-			var rad_at := 2.0
-			for sg in segs:
-				var r: Array = _seg_d(p, sg[0], sg[1])
-				var rad := lerpf(float(sg[2]), float(sg[3]), float(r[1]))
-				var d := float(r[0]) - rad
-				if d < best:
-					best = d
-					claw = int(sg[4]) == 1
-					rad_at = maxf(rad, 0.6)
-			for kn in knobs:
-				var dk := p.distance_to(kn) - 2.9
-				if dk < best:
-					best = dk
-					claw = false
-					rad_at = 3.3
-			var oa := clampf(OL + 0.8 - best, 0.0, 1.0)
-			if oa <= 0.0:
-				continue
-			var m := clampf(0.5 - best, 0.0, 1.0)
-			# rounded bone: bright ridge, darker sides; claws pale and hard
-			var depth := clampf(-best / rad_at, 0.0, 1.0)
-			var lum := 0.42 + 0.5 * depth
-			if claw:
-				lum = 0.75 + 0.25 * depth
-			# palm: dark hollows between the metacarpals
-			if y > 54 and y < 72 and x > 22 and x < 44:
-				lum *= 0.72 + 0.28 * absf(sin((x - 22.0) * 0.55))
-			var c := Color(0.04, 0.05, 0.04, oa).lerp(Color(lum, lum, lum, 1.0), m)
-			c.a *= smooth(96.0, 78.0, y + 0.5)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	for pose in 3:
+		var cu: Array = HAND_CURL[pose]
+		# [a, b, radius at a, radius at b, kind: 0 bone, 1 claw, 2 dark web]
+		var segs := [
+			[Vector2(28, 104), Vector2(29, 77), 3.0, 3.4, 0], [Vector2(37, 104), Vector2(36, 77), 2.6, 3.0, 0],   # forearm bones
+			[Vector2(27, 66), Vector2(36, 65), 5.0, 4.5, 2], [Vector2(25, 59), Vector2(39, 59), 4.0, 3.5, 2],    # palm web
+		]
+		var knobs := [Vector2(28, 74), Vector2(34, 73), Vector2(31, 70)]       # carpals
+		for fi in fing.size():
+			var fd: Array = fing[fi]
+			var p0: Vector2 = fd[0]
+			var ang: float = fd[1]
+			var ls: Array = fd[2]
+			var r0: float = fd[3]
+			segs.append([Vector2(29.0 + fi * 2.0, 71), p0, 2.2, 2.0, 0])         # metacarpal
+			knobs.append(p0)
+			for j in 3:
+				ang += float(cu[j])
+				var p1: Vector2 = p0 + Vector2(sin(ang), -cos(ang)) * float(ls[j])
+				var ra := r0 * (1.0 - 0.18 * j)
+				var rb := ra * 0.85 if j < 2 else 0.15
+				segs.append([p0, p1, ra, rb, 1 if j == 2 else 0])
+				if j < 2:
+					knobs.append(p1)
+				p0 = p1
+		# thumb: from the low inner side of the palm, curling over towards the fingers
+		var tp: Vector2 = Vector2(22, 68)
+		var ta := -1.0
+		var tl := [10.0, 8.0, 6.0]
+		segs.append([Vector2(28, 72), tp, 2.4, 2.4, 0])
+		for j in 3:
+			ta += [0.12, 0.28, 0.45][j] + 0.3 * pose * (0.6 + 0.2 * j)
+			var t1: Vector2 = tp + Vector2(sin(ta), -cos(ta)) * float(tl[j])
+			segs.append([tp, t1, 2.6 - 0.5 * j, (2.1 - 0.5 * j) if j < 2 else 0.15, 1 if j == 2 else 0])
+			if j < 2:
+				knobs.append(t1)
+			tp = t1
+		var img := _img(W, H)
+		var rim := _img(W, H)
+		var OL := 1.8
+		for y in H:
+			for x in W:
+				var p := Vector2(x + 0.5, y + 0.5)
+				var best := 99.0      # silhouette (bones + web)
+				var bb := 99.0        # bones only
+				var claw := false
+				var rad_at := 2.0
+				for sg in segs:
+					var sa: Vector2 = sg[0]
+					var sb: Vector2 = sg[1]
+					if p.x < minf(sa.x, sb.x) - 12.0 or p.x > maxf(sa.x, sb.x) + 12.0 or p.y < minf(sa.y, sb.y) - 12.0 or p.y > maxf(sa.y, sb.y) + 12.0:
+						continue
+					var r: Array = _seg_d(p, sa, sb)
+					var rad := lerpf(float(sg[2]), float(sg[3]), float(r[1]))
+					var d := float(r[0]) - rad
+					best = minf(best, d)
+					if int(sg[4]) != 2 and d < bb:
+						bb = d
+						claw = int(sg[4]) == 1
+						rad_at = maxf(rad, 0.6)
+				for kn in knobs:
+					var dk := p.distance_to(kn) - 2.7
+					best = minf(best, dk)
+					if dk < bb:
+						bb = dk
+						claw = false
+						rad_at = 3.0
+				var fade := smooth(96.0, 78.0, y + 0.5)
+				# rim: a soft band 1-6 px outside the dark outline
+				var ra2 := clampf(1.0 - (best - OL - 0.8) / 5.0, 0.0, 1.0) * clampf((best - OL + 0.2) / 1.2, 0.0, 1.0)
+				if ra2 > 0.0:
+					rim.set_pixel(x, y, Color(1, 1, 1, ra2 * ra2 * fade))
+				var oa := clampf(OL + 0.8 - best, 0.0, 1.0)
+				if oa <= 0.0:
+					continue
+				# rounded bone: bright ridge, darker sides; claws pale and hard; the web between the bones dark
+				var lum := 0.16
+				var m := clampf(0.5 - best, 0.0, 1.0)
+				if bb < 0.6:
+					var depth := clampf(-bb / rad_at, 0.0, 1.0)
+					lum = lerpf(0.16, (0.78 + 0.22 * depth) if claw else (0.5 + 0.48 * depth), clampf(0.6 - bb, 0.0, 1.0))
+				var c := Color(0.04, 0.035, 0.05, oa).lerp(Color(lum, lum, lum, 1.0), m)
+				c.a *= fade
+				img.set_pixel(x, y, c)
+		img.generate_mipmaps()
+		rim.generate_mipmaps()
+		_tex["hand%d" % pose] = ImageTexture.create_from_image(img)
+		_tex["handrim%d" % pose] = ImageTexture.create_from_image(rim)
 
 
 ## A gold coin (24 px): rim, embossed diamond, top-left light.
@@ -1028,6 +1074,7 @@ class LLayer extends Node2D:
 	var lines: Array = [] # E lines
 	var lines_hit := {}   # the E line that struck last (its victims get extra hands)
 	var e_pend: Array = []  # [unit id, t] E victims seen before their strike event
+	var hand_n := 0         # E hands spawned (alternates hard / moderate lean)
 	var hunts := {}       # unit id -> {t0, until}
 	var poxed := {}       # unit id -> time the Pox DoT ends
 	var rmarks := {}      # unit id -> R mark {t0, until, ally, c, pulse}
@@ -1765,7 +1812,7 @@ class LLayer extends Node2D:
 			var at: Vector2 = Vector2(st.p) + dir * L * s + o * randf_range(-0.4, 0.4) * W
 			if not _seen(at):
 				continue
-			_spawn_hand(at, s * 0.22 + randf() * 0.1, signf((at - Vector2(st.p)).dot(o)))
+			_spawn_hand(at, s * 0.26 + randf() * 0.14, signf((at - Vector2(st.p)).dot(o)))
 			if i % 2 == 0:
 				smoke(at, 2.0, 18.0, 50.0, Color(GRAVE.lerp(EARTH, 0.5), 0.6), randf_range(0.8, 1.2), Vector2(randf_range(-30, 30), 0), 30.0, 1, s * 0.22)
 			if i % 3 == 0:
@@ -1780,16 +1827,20 @@ class LLayer extends Node2D:
 		e_pend.clear()
 
 	## side: which side of the E centre line the hand stands on (+-1; 0 = at a victim): it leans out over that side,
-	## so the rows never stand up straight like sprouts.
+	## so the rows never stand up straight like sprouts. Every other hand leans hard (>= 0.45 rad), the rest 0.18-0.45;
+	## the claw beat adds up to 0.3 more towards the side its fingers curl to (review R2 V-P1-9).
 	func _spawn_hand(at: Vector2, delay: float, side := 0.0) -> void:
+		hand_n += 1
 		var sc := randf_range(0.7, 1.3)
-		var lean := 1.0 if randf() < 0.5 else -1.0
-		var rot := randf_range(-0.6, 0.6)
-		if side != 0.0:
-			rot = side * randf_range(0.15, 0.6)
-			lean = -side
-		spawn({"p": at, "life": randf_range(0.8, 1.0), "kind": "hand", "s0": 92.0 * sc, "flip": randf() < 0.5,
-			"rot": rot, "lean": lean, "delay": delay, "layer": 1, "dual": true, "ph": randf() * TAU, "keep": true})
+		var mag := randf_range(0.45, 0.8) if hand_n % 2 == 0 else randf_range(0.18, 0.45)
+		var sg := side if side != 0.0 else (1.0 if randf() < 0.5 else -1.0)
+		# the fingers curl over to the side it leans to (a raking hook); a few hard-leaning ones curl back against it
+		var flip := sg < 0.0
+		if mag >= 0.45 and randf() < 0.3:
+			flip = not flip
+		spawn({"p": at, "life": randf_range(0.75, 1.05), "kind": "hand", "s0": 92.0 * sc, "flip": flip,
+			"rot": sg * mag, "delay": delay, "layer": 1, "dual": true, "ph": randf() * TAU, "keep": true,
+			"gc": randf(), "cb": randf_range(0.12, 0.24)})
 
 	func _e_victim(v: Unit) -> void:
 		var hp := LillyFx.hitpos(v)
@@ -1863,37 +1914,84 @@ class LLayer extends Node2D:
 			w = maxf(w, 28.0)
 		return clampf(w * 1.05 + 10.0, 26.0, 90.0)
 
+	## R kill: the marked victim rises as her thrall (review R2 V-P1-8: no white-green bloom). Led by the R chains
+	## snapping off the corpse and dark smoke; the light stays inside the R sigil radius (`_ring_r`), one short small
+	## core (alpha <= 0.55, full <= 0.1 s), a narrow dim grave light, all on the fx canvases under the unit overlay.
+	## The engine's stock champion death flash (white, radius x3) is taken back first (see `_tame_stock_death`).
 	func _thrall(c: Unit, d: Dictionary) -> void:
 		var id := int(d.get("u", -1))
 		var p: Vector2 = d.get("p", Vector2.ZERO)
 		var r: float = maxf(float(d.get("r", 30.0)), 20.0)
 		thralls[id] = {"t0": t, "c": int(d.get("c", -1)), "dur": float(d.get("dur", 45.0)), "p": p, "r": r, "acc": 0.0}
+		_tame_stock_death(p)
 		if not _seen(p):
 			return
-		var R := r * 2.2
+		var rs := clampf(r * 1.05 + 10.0, 26.0, 90.0)     # the R sigil radius (same as `_ring_r`)
+		var R := rs * 1.15
 		var cracks: Array = []
 		for i in 6:
 			var a := TAU * (i + randf_range(-0.2, 0.2)) / 6.0
 			var pts := PackedVector2Array([Vector2(cos(a), sin(a) * SQ) * R * 0.3])
 			var cur := 0.3 * R
-			var L := R * randf_range(0.8, 1.1)
+			var L := R * randf_range(0.8, 1.0)
 			while cur < L:
-				cur += randf_range(8.0, 15.0)
+				cur += randf_range(7.0, 12.0)
 				var aa := a + randf_range(-0.3, 0.3)
 				pts.append(Vector2(cos(aa), sin(aa) * SQ) * cur)
 			cracks.append(pts)
-		spawn({"p": p, "life": 2.6, "kind": "crack", "cracks": cracks, "r": R, "col": DEEP.lerp(VIO, 0.4), "layer": 0, "rune": true})
-		spawn({"p": p, "life": 1.1, "kind": "beam", "s0": R * 0.6, "h": 160.0, "c0": VIO, "core": VIO.lerp(GRN, 0.4), "layer": 2})
-		for i in 10:
-			var a := randf() * TAU
-			smoke(p + Vector2(cos(a), sin(a) * SQ) * randf_range(R * 0.3, R * 1.2), 4.0, 24.0, 66.0, Color(SMOKE.lerp(DEEP, 0.3 + randf() * 0.5), 0.5),
-				randf_range(1.2, 1.9), Vector2(cos(a), sin(a) * SQ) * 30.0, randf_range(40, 90), 1, randf() * 0.4)
-		ring(p, R * 0.3, R * 1.6, 0.5, Color(DEEP.lerp(VIO, 0.5), 0.85), 4.0, SQ, 1, 0.05)
-		flare(p, 60.0, 70.0, Color(VIO.lerp(HOT, 0.4), 0.6), 0.25, 0.9)
-		soft(p, 60.0, 90.0, Color(VIO, 0.35), 0.4, 40.0, -1, Vector2.ZERO, 0.9)
-		for i in 10:
-			mote(p + Vector2(randf_range(-R, R) * 0.6, 0), randf_range(0, 20), randf_range(60, 140), randf_range(8, 13), Color(GRN, 0.85),
-				randf_range(0.7, 1.2), 0.8 + randf() * 0.4)
+		spawn({"p": p, "life": 2.2, "kind": "crack", "cracks": cracks, "r": R * 0.87, "col": DEEP.lerp(VIO, 0.4), "layer": 0, "rune": true})
+		var h := 70.0
+		var tu := LillyFx.any_unit(id)
+		if tu != null:
+			h = clampf(LillyFx.body_h(tu), 50.0, 120.0)
+		# the binding chains snap: heavy links fly off the corpse (normal blend, dark outlined texture)
+		for i in 12:
+			var a := TAU * (i + randf_range(-0.3, 0.3)) / 12.0
+			spawn({"p": p, "z": h * randf_range(0.25, 0.75), "v": Vector2(cos(a), sin(a) * SQ) * randf_range(110, 200), "vz": randf_range(60, 180),
+				"g": 760.0, "drag": 1.4, "life": randf_range(0.55, 0.8), "tex": LillyFx.tex("link"), "s0": 15.0, "s1": 12.0,
+				"rot": randf() * TAU, "av": randf_range(-12, 12), "c0": CHAIN_C, "cm": CHAIN_C.lerp(VIO, 0.35), "c1": Color(DEEP, 0.0),
+				"layer": 1, "aspect": 0.66, "kind": "bone", "bounce": 0.3})
+		# dark smoke rolling out from the body along the ground (a ring, never a ball over the corpse)
+		for i in 8:
+			var a := TAU * (i + randf()) / 8.0
+			var dv := Vector2(cos(a), sin(a) * SQ)
+			smoke(p + dv * rs * randf_range(0.35, 0.6), randf_range(4.0, 16.0), 18.0, 46.0, Color(SMOKE.lerp(DEEP, randf() * 0.35), 0.5),
+				randf_range(0.9, 1.4), dv * randf_range(40.0, 70.0), randf_range(14, 34), 1, randf() * 0.12)
+		ring(p, rs * 0.4, rs * 1.0, 0.45, Color(SMOKE, 0.7), 6.0, SQ, 1)
+		ring(p, rs * 0.3, rs * 0.95, 0.35, Color(DEEP.lerp(VIO, 0.5), 0.6), 2.5, SQ, 2, 0.04)
+		# one short small core at the chest (inside the sigil) and a narrow dim grave light (violet, green only at its heart)
+		flare(p, h * 0.5, minf(rs * 0.8, 44.0), Color(VIO.lerp(HOT, 0.3), 0.55), 0.18)
+		soft(p, h * 0.45, rs * 0.9, Color(DEEP.lerp(VIO, 0.4), 0.3), 0.3, rs * 1.0)
+		spawn({"p": p, "life": 0.6, "kind": "beam", "s0": rs * 0.55, "h": h * 1.3, "c0": DEEP.lerp(VIO, 0.45), "core": VIO.lerp(GRN, 0.35), "layer": 2})
+		for i in 6:
+			mote(p + Vector2(randf_range(-rs, rs) * 0.5, 0), randf_range(0, 16), randf_range(50, 110), randf_range(6, 9), Color(GRN, 0.7),
+				randf_range(0.6, 1.0), 0.15 + randf() * 0.35)
+
+	## The engine's stock champion death (fx_player `death` "champion": a white additive flash radius x3, a light smoke,
+	## coloured debris + white sparks) plays in the same frame just before the thrall event. When the victim rises as
+	## her thrall that bloom is the wrong read (review R2 V-P1-8), so the pieces just added at the victim's spot are
+	## taken back: the glow flash and the additive sparks are removed, the smoke is halved and darkened. Stock nodes elsewhere are
+	## never touched (the match is: added in the last few children of fx_layer, at this exact position).
+	func _tame_stock_death(p: Vector2) -> void:
+		if world == null or world.fx_layer == null:
+			return
+		var kids := world.fx_layer.get_children()
+		var n := kids.size()
+		for i in range(n - 1, maxi(n - 12, 0) - 1, -1):
+			var k = kids[i]
+			if not (k is Node2D) or (k as Node2D).position.distance_to(p) > 2.0 or k.is_queued_for_deletion():
+				continue
+			if k is Sprite2D and (k as Sprite2D).material != null:
+				k.queue_free()                       # the white glow flash
+			elif k is CPUParticles2D:
+				if (k as CPUParticles2D).material != null:
+					k.queue_free()                   # additive white sparks
+				else:
+					(k as CPUParticles2D).color = Color(SMOKE.lerp(PLUM, 0.5), 0.9)
+			elif k is AnimatedSprite2D:
+				# the stock smoke puff (scale radius/30, a ball over the whole body): half size, dark and thin
+				(k as AnimatedSprite2D).scale *= 0.5
+				(k as AnimatedSprite2D).modulate = Color(0.3, 0.22, 0.38, 0.55)
 
 	func _thrall_cast(d: Dictionary) -> void:
 		var p: Vector2 = d.get("p", Vector2.ZERO)
@@ -2532,44 +2630,51 @@ class LCanvas extends Node2D:
 			draw_multiline(segs, Color(GRAVE, 0.85 * fade), 4.0, true)
 			draw_multiline(segs, Color(col, 0.8 * fade * glowk), 1.6, true)
 
-	## One E hand: bursts out of the ground (0-0.2), hooks its claws (lean + squeeze), sinks back (last third).
-	## Body canvas: the bony hand in ashen dark-green ghost flesh with its dark outline, the earth torn at the wrist.
-	## Glow canvas: a thin green ghost-light over it and a violet/green under-glow at the wrist (no green glove).
+	## One E hand: bursts out of the ground reaching (0-0.2), the fingers curl into a raking claw on the beat (three
+	## curl poses, the hand leaning over towards its curl side), holds the hook and drags back down (last third).
+	## Body canvas: a dark violet-black bed just outside the outline, then the ashen bone (#C8CCC4) with its baked
+	## outline, the earth torn at the wrist. Glow canvas: the violet/green ghost light only in that edge band and a
+	## violet-green under-glow at the wrist; the bone itself is never tinted green (review R2 V-P1-9).
 	func _hand(q: Dictionary, f: float, pos: Vector2) -> void:
-		var tx := LillyFx.tex("hand")
 		var H: float = q.s0
-		var W := H * 0.667
+		var W := H * float(HAND_W) / 96.0
 		var up := LillyFx.ease_back(clampf(f / 0.2, 0.0, 1.0))
 		var down := clampf((f - 0.66) / 0.34, 0.0, 1.0)
 		var k := clampf(up, 0.0, 1.08) * (1.0 - down * down)
 		if k <= 0.02:
 			return
-		var claw := sin(clampf((f - 0.2) / 0.46, 0.0, 1.0) * PI)
-		var lean: float = float(q.get("lean", 1.0))
-		var rot: float = float(q.rot) + lean * 0.22 * claw + sin(float(q.t) * 18.0 + float(q.ph)) * 0.03
-		var sx := (-1.0 if bool(q.flip) else 1.0) * (1.0 - 0.1 * claw)
+		var cb: float = float(q.get("cb", 0.18))
+		var cp := clampf((f - cb) / 0.2, 0.0, 1.0)
+		var pose := 0 if cp < 0.3 else (1 if cp < 0.7 else 2)
+		var tx := LillyFx.tex("hand%d" % pose)
+		var rt := LillyFx.tex("handrim%d" % pose)
+		var cs := -1.0 if bool(q.flip) else 1.0          # the side the fingers curl to
+		var rot: float = float(q.rot) + cs * 0.3 * LillyFx.ease_out(cp) + sin(float(q.t) * 18.0 + float(q.ph)) * 0.025
 		var hh := H * minf(k, 1.0)
-		var src := Rect2(0, 0, 64, 96.0 * minf(k, 1.0))
-		var xf := Transform2D(0.0, pos) * Transform2D(rot, Vector2.ZERO) * Transform2D(0.0, Vector2(sx, 1.0 - 0.08 * claw), 0.0, Vector2.ZERO)
+		var src := Rect2(0, 0, HAND_W, 96.0 * minf(k, 1.0))
+		var xf := Transform2D(0.0, pos) * Transform2D(rot, Vector2.ZERO) * Transform2D(0.0, Vector2(cs, 1.0), 0.0, Vector2.ZERO)
 		var al := 1.0 - down
+		var dst := Rect2(-W * 0.45, -hh, W, hh)
 		if which == 1:
 			draw_set_transform(pos, 0.0, Vector2(1.0, SQ))
-			draw_circle(Vector2.ZERO, W * 0.42, Color(EARTH, 0.7 * al))
+			draw_circle(Vector2.ZERO, W * 0.4, Color(EARTH, 0.7 * al))
 			draw_set_transform(Vector2.ZERO)
 			draw_set_transform_matrix(xf)
-			# a dark violet ghost shroud a little bigger than the bones, then the ashen-green bone over it
-			draw_texture_rect_region(tx, Rect2(-W * 0.58, -hh * 1.05, W * 1.16, hh * 1.05), src, Color(DEEP.lerp(VIO, 0.25), 0.6 * al))
-			draw_texture_rect_region(tx, Rect2(-W * 0.5, -hh, W, hh), src, Color(GHOST, 0.95 * al))
+			draw_texture_rect_region(rt, dst, src, Color(SMOKE.lerp(DEEP, 0.35), 0.9 * al))
+			draw_texture_rect_region(tx, dst, src, Color(ASH, al))
 			draw_set_transform(Vector2.ZERO)
 			# clods of earth thrown up at the wrist in front of it
 			draw_set_transform(pos + Vector2(0, 2), 0.0, Vector2(1.0, SQ))
-			draw_arc(Vector2.ZERO, W * 0.36, 0.15, PI - 0.15, 12, Color(EARTH.lerp(DIRT, 0.4), 0.9 * al), 5.0, true)
+			draw_arc(Vector2.ZERO, W * 0.34, 0.15, PI - 0.15, 12, Color(EARTH.lerp(DIRT, 0.4), 0.9 * al), 5.0, true)
 			draw_set_transform(Vector2.ZERO)
 		else:
-			draw_texture_rect(LillyFx.tex("glow"), Rect2(pos - Vector2(W * 0.7, W * 0.35), Vector2(W * 1.4, W * 0.7)), false,
-				Color(VIO.lerp(GRN_DEEP, 0.35), 0.3 * al))
+			draw_texture_rect(LillyFx.tex("glow"), Rect2(pos - Vector2(W * 0.65, W * 0.3), Vector2(W * 1.3, W * 0.6)), false,
+				Color(VIO.lerp(GRN_DEEP, 0.35), 0.28 * al))
 			draw_set_transform_matrix(xf)
-			draw_texture_rect_region(tx, Rect2(-W * 0.5, -hh, W, hh), src, Color(GRN_DEEP.lerp(GRN, 0.5), (0.05 + 0.08 * claw) * al))
+			var gc: float = float(q.get("gc", 0.5))
+			var beat := 0.6 + 0.4 * sin(cp * PI)
+			draw_texture_rect_region(rt, dst, src, Color(VIO, (0.3 - 0.12 * gc) * beat * al))
+			draw_texture_rect_region(rt, Rect2(dst.position + Vector2(0, -1.5), dst.size), src, Color(GRN, (0.12 + 0.18 * gc) * beat * al))
 			draw_set_transform(Vector2.ZERO)
 
 	func _crescent(c: Vector2, r: float, a0: float, a1: float, w: float, col: Color) -> void:
