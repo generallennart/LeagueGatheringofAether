@@ -3730,6 +3730,8 @@ class LCanvas extends Node2D:
 					continue
 				var hp := c.global_position + LillyFx.socket(c, "card")
 				_hand_card(c, hp, tx2, str(st.card))
+				# enemies must still see WHICH card is loaded (review R3 P1-1): a 70 % float card stays over her head
+				_held_card(lay._over_center(c), tx2, 0.7, float(id), str(st.card))
 
 	## Her eye glints (violet, 1.5 px core + 3 px halo, brighter while casting) and the Q / E / R cast light at her hands
 	## (and the veil for Q / R), ramping to the clip's hit frame and fading in 3 frames after it.
