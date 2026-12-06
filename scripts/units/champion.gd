@@ -2999,7 +2999,7 @@ func die(killer = null) -> void:
 		sion.form = SionKit.ALIVE
 		sion.crumbled = true
 		sion.fx("z_crumble")
-		world.fx("death", {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id})
+		death_fx(killer)
 		return
 	if sion != null and not dead:
 		# Soul Furnace detonates if he dies with the shield still up; Unstoppable Onslaught slams where he falls.
@@ -3097,7 +3097,13 @@ func respawn() -> void:
 	hp = stats.max_hp
 	mana = stats.max_mana
 	flags = 0
-	world.fx("spawn", {"p": global_position, "c": team_color(), "r": radius * 2.0})
+	# rules "spawn_fx" (like death_fx): "none" skips the engine respawn puff, another value names a kit fx kind
+	# that gets {"k": "spawn", "c": net id, "p", "r"} instead.
+	var sfx_kind := str(fx_rule("spawn_fx", ""))
+	if sfx_kind == "":
+		world.fx("spawn", {"p": global_position, "c": team_color(), "r": radius * 2.0})
+	elif sfx_kind != "none":
+		world.fx(sfx_kind, {"k": "spawn", "c": net_id, "p": global_position, "r": radius * 2.0})
 	if world.jungle != null:
 		world.jungle.sync_team_buffs(self)
 	trigger("spawn", self)

@@ -19,26 +19,26 @@
       "attack": [
         {
           "sheet": "sprites/attack.webp",
-          "frame_width": 540,
-          "frame_height": 534,
+          "frame_width": 558,
+          "frame_height": 552,
           "frames": 8,
           "fps": 16,
           "anchor": [
-            270.0,
-            348.2
+            279.0,
+            357.2
           ],
           "strike": 3,
           "hit": 4
         },
         {
           "sheet": "sprites/attack2.webp",
-          "frame_width": 490,
-          "frame_height": 540,
+          "frame_width": 495,
+          "frame_height": 560,
           "frames": 8,
           "fps": 16,
           "anchor": [
-            245.0,
-            354.2
+            248.0,
+            365.2
           ],
           "strike": 3,
           "hit": 4
@@ -46,164 +46,176 @@
       ],
       "cast_e": {
         "sheet": "sprites/cast_e.webp",
-        "frame_width": 490,
-        "frame_height": 434,
+        "frame_width": 495,
+        "frame_height": 428,
         "frames": 8,
         "fps": 16,
         "anchor": [
-          245.0,
-          248.2
+          248.0,
+          233.2
         ],
         "hit": 4
       },
       "cast_q": {
         "sheet": "sprites/cast_q.webp",
-        "frame_width": 490,
-        "frame_height": 547,
+        "frame_width": 495,
+        "frame_height": 566,
         "frames": 10,
         "fps": 5,
         "anchor": [
-          245.0,
-          361.2
+          248.0,
+          371.2
         ],
         "hit": 9
       },
       "cast_q_recast": {
         "sheet": "sprites/cast_q_recast.webp",
-        "frame_width": 514,
-        "frame_height": 574,
+        "frame_width": 518,
+        "frame_height": 583,
         "frames": 7,
         "fps": 20,
         "anchor": [
-          257.0,
-          378.2
+          259.0,
+          387.2
         ],
         "hit": 2
       },
       "cast_r_recast": {
         "sheet": "sprites/cast_r_recast.webp",
-        "frame_width": 597,
-        "frame_height": 614,
+        "frame_width": 598,
+        "frame_height": 619,
         "frames": 8,
         "fps": 20,
         "anchor": [
-          298.0,
-          395.2
+          299.0,
+          400.2
         ],
         "hit": 3
       },
       "cast_w": {
         "sheet": "sprites/cast_w.webp",
-        "frame_width": 490,
-        "frame_height": 431,
+        "frame_width": 495,
+        "frame_height": 446,
         "frames": 7,
         "fps": 20,
         "anchor": [
-          245.0,
-          245.2
+          248.0,
+          251.2
         ],
         "hit": 3
       },
       "cast_w_recast": {
         "sheet": "sprites/cast_w_recast.webp",
-        "frame_width": 580,
-        "frame_height": 609,
+        "frame_width": 597,
+        "frame_height": 628,
         "frames": 7,
         "fps": 20,
         "anchor": [
-          290.0,
-          423.2
+          298.0,
+          433.2
         ],
         "hit": 3
       },
       "death": {
         "sheet": "sprites/death.webp",
-        "frame_width": 490,
+        "frame_width": 495,
         "frame_height": 428,
         "frames": 10,
         "fps": 8,
         "anchor": [
-          245.0,
-          242.2
+          248.0,
+          233.2
         ]
       },
       "fidget": {
         "sheet": "sprites/fidget.webp",
-        "frame_width": 516,
-        "frame_height": 451,
+        "frame_width": 522,
+        "frame_height": 466,
         "frames": 10,
         "fps": 10,
         "anchor": [
-          258.0,
-          262.2
+          261.0,
+          267.2
         ]
       },
       "hurt": {
         "sheet": "sprites/hurt.webp",
-        "frame_width": 490,
-        "frame_height": 428,
+        "frame_width": 495,
+        "frame_height": 426,
         "frames": 4,
         "fps": 16,
         "anchor": [
-          245.0,
-          242.2
+          248.0,
+          231.2
         ]
       },
       "idle": {
         "sheet": "sprites/idle.webp",
-        "frame_width": 490,
-        "frame_height": 429,
+        "frame_width": 495,
+        "frame_height": 426,
         "frames": 10,
         "fps": 8,
         "anchor": [
-          245.0,
-          243.2
+          248.0,
+          231.2
         ]
+      },
+      "q_flail": {
+        "sheet": "sprites/q_flail.webp",
+        "frame_width": 566,
+        "frame_height": 470,
+        "frames": 8,
+        "fps": 24,
+        "anchor": [
+          283.0,
+          275.2
+        ],
+        "hit": 2
       },
       "recall": {
         "sheet": "sprites/recall.webp",
-        "frame_width": 490,
-        "frame_height": 428,
+        "frame_width": 495,
+        "frame_height": 426,
         "frames": 8,
         "fps": 6,
         "anchor": [
-          245.0,
-          242.2
+          248.0,
+          231.2
         ],
         "loop_from": 3
       },
       "run": {
         "sheet": "sprites/run.webp",
-        "frame_width": 280,
-        "frame_height": 386,
+        "frame_width": 281,
+        "frame_height": 388,
         "frames": 12,
         "fps": 14,
         "anchor": [
           140.0,
-          312.2
+          314.2
         ],
         "speed": 345
       },
       "stun": {
         "sheet": "sprites/stun.webp",
-        "frame_width": 490,
-        "frame_height": 435,
+        "frame_width": 495,
+        "frame_height": 426,
         "frames": 6,
         "fps": 6,
         "anchor": [
-          245.0,
-          249.2
+          248.0,
+          231.2
         ]
       },
       "taunt": {
         "sheet": "sprites/taunt.webp",
-        "frame_width": 490,
-        "frame_height": 554,
+        "frame_width": 495,
+        "frame_height": 561,
         "frames": 8,
         "fps": 8,
         "anchor": [
-          245.0,
-          354.2
+          248.0,
+          355.2
         ]
       }
     },
@@ -212,7 +224,7 @@
         "idle": {
           "sheet": "sprites/charge.webp",
           "frame_width": 512,
-          "frame_height": 430,
+          "frame_height": 439,
           "frames": 10,
           "fps": 16,
           "anchor": [
@@ -224,7 +236,7 @@
         "run": {
           "sheet": "sprites/charge.webp",
           "frame_width": 512,
-          "frame_height": 430,
+          "frame_height": 439,
           "frames": 10,
           "fps": 16,
           "anchor": [
@@ -237,39 +249,39 @@
       "zombie": {
         "rise": {
           "sheet": "sprites/rise.webp",
-          "frame_width": 446,
-          "frame_height": 432,
+          "frame_width": 448,
+          "frame_height": 421,
           "frames": 10,
           "fps": 10,
           "anchor": [
-            223.0,
-            247.2
+            224.0,
+            229.2
           ],
           "hit": 5
         },
         "attack": [
           {
             "sheet": "sprites/zombie_attack.webp",
-            "frame_width": 444,
-            "frame_height": 538,
+            "frame_width": 456,
+            "frame_height": 553,
             "frames": 6,
             "fps": 18,
             "anchor": [
-              222.0,
-              364.2
+              228.0,
+              371.2
             ],
             "strike": 1,
             "hit": 2
           },
           {
             "sheet": "sprites/zombie_attack2.webp",
-            "frame_width": 522,
-            "frame_height": 537,
+            "frame_width": 544,
+            "frame_height": 556,
             "frames": 6,
             "fps": 18,
             "anchor": [
-              261.0,
-              363.2
+              272.0,
+              374.2
             ],
             "strike": 1,
             "hit": 2
@@ -277,46 +289,46 @@
         ],
         "death": {
           "sheet": "sprites/zombie_death.webp",
-          "frame_width": 588,
-          "frame_height": 493,
+          "frame_width": 598,
+          "frame_height": 492,
           "frames": 10,
           "fps": 8,
           "anchor": [
-            294.0,
-            246.2
+            299.0,
+            237.2
           ]
         },
         "hurt": {
           "sheet": "sprites/zombie_hurt.webp",
           "frame_width": 346,
-          "frame_height": 420,
+          "frame_height": 411,
           "frames": 4,
           "fps": 16,
           "anchor": [
             173.0,
-            246.2
+            229.2
           ]
         },
         "idle": {
           "sheet": "sprites/zombie_idle.webp",
           "frame_width": 346,
-          "frame_height": 422,
+          "frame_height": 411,
           "frames": 8,
           "fps": 10,
           "anchor": [
             173.0,
-            248.2
+            229.2
           ]
         },
         "run": {
           "sheet": "sprites/zombie_run.webp",
           "frame_width": 512,
-          "frame_height": 443,
+          "frame_height": 442,
           "frames": 10,
           "fps": 16,
           "anchor": [
             256.0,
-            245.2
+            235.2
           ],
           "speed": 420
         }
@@ -434,6 +446,7 @@
             "type": "area",
             "at": "self",
             "radius": 525,
+            "show": false,
             "effects": [
               {
                 "type": "damage",
@@ -542,6 +555,7 @@
             "type": "area",
             "at": "self",
             "radius": 500,
+            "show": false,
             "effects": []
           }
         ]
@@ -555,6 +569,19 @@
     "fx_events": {
       "fx": "sfx",
       "hits": true
+    },
+    "death_fx": "sfx",
+    "kill_fx": "sfx",
+    "spawn_fx": "sfx",
+    "hit_flash": 1.3,
+    "tints": {
+      "stun": "#c8968c"
+    },
+    "afterimages": false,
+    "windup_style": {
+      "color": "#c8361e",
+      "thin": true,
+      "line": false
     }
   }
 }

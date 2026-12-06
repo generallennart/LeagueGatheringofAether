@@ -555,6 +555,9 @@ func leap(why := "recast") -> void:
 	c.set_anim_lock(Unit.ANIM_CAST, R_LEAP_TIME + 0.05)
 	c.recompute_stats()
 	fx("r_leap", {"from": leap_from, "to": leap_to, "dur": R_LEAP_TIME, "dir": dir, "why": why})
+	# The jump itself is cosmetic: the body (sprite) rises on an arc over the 0.55 s with its ground shadow; the
+	# unit's position stays on the ground line (gameplay unchanged).
+	c.world.fx("arc", {"v": c.net_id, "d": R_LEAP_TIME, "h": 130.0, "always": true})
 
 
 func leap_tick(delta: float) -> void:

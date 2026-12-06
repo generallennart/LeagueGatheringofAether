@@ -69,7 +69,7 @@ func _ready() -> void:
 			k = "hit:" + str(d.get("s", ""))
 			if str(d.get("s", "")) == "aa" and shot == "aa":
 				print("[shit] %d %s %s" % [frame, shot, k])
-		elif k in ["q_smash", "w_boom", "w_break", "w_stack", "e_hurl", "r_impact", "z_rise", "z_crumble", "z_surge"]:
+		elif k in ["q_smash", "q_cancel", "w_on", "w_boom", "w_break", "w_stack", "e_roar", "e_hurl", "r_leap", "r_impact", "z_fall", "z_rise", "z_crumble", "z_surge"]:
 			print("[shit] %d %s %s" % [frame, shot, k])
 		for key in ["frac", "power", "held"]:
 			if d.has(key):
@@ -558,8 +558,7 @@ class GeoOverlay extends Node2D:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 
-## R recast leap (emulated until the kit sends r_leap: the harness stops the rush, sends r_leap, moves him 300 over
-## 0.55 s with a lift arc, then sends r_impact at the landing).
+## R recast leap through the real kit (pass 3: SionKit.leap sends r_leap + the "arc" jump, then r_impact).
 func _rl() -> void:
 	_reset()
 	c.teleport(base + Vector2(-700, 0))
@@ -571,21 +570,8 @@ func _rl() -> void:
 	var f0 := frame
 	c.cast("r", w.test_aim, 0)
 	await _sec(1.4)
-	c.sion.action = 0
-	var from := c.global_position
-	var to := from + Vector2(300, 0)
-	SionFx.play(w, {"k": "r_leap", "c": c.net_id, "p": from, "to": to, "dur": 0.55, "always": true})
-	var t0 := 0.0
-	while t0 < 0.55:
-		await get_tree().process_frame
-		t0 += 1.0 / 30.0
-		var k := clampf(t0 / 0.55, 0.0, 1.0)
-		c.global_position = from.lerp(to, k * k * (3.0 - 2.0 * k))
-		c.lift = sin(k * PI) * 110.0
-	c.lift = 0.0
-	SionFx.play(w, {"k": "r_impact", "c": c.net_id, "p": to, "dir": Vector2.RIGHT, "power": 0.47, "r": 500.0,
-		"stun_r": 300.0, "always": true})
-	await _sec(1.8)
+	c.cast("r", c.global_position, 0)
+	await _sec(2.4)
 	_mark("rl", f0)
 
 

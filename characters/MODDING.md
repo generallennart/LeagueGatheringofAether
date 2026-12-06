@@ -1242,10 +1242,12 @@ See `characters/margulon/TEST.md`.
 - **Basic-attack projectile look:** `"attack": {"look": "my_look"}` - the attack projectile is drawn by a kit look
   (`Kits.add_look`), like ability projectiles' `look`; `p.look_state.src` is the attacker's net id.
 - **Quiet shields:** a `shield` effect with `"quiet": true` (an aura shield refreshed every tick, Wynn's W) doesn't
-  put the unit in its `guard` clip and doesn't draw the engine's shield circle; the kit's VFX layer draws it. Synced
+  put the unit in its `guard` clip and doesn't draw the engine's shield circle; the kit's VFX layer draws it. Quiet
+  shields also skip the engine's pale shield-on flash ring and shield-break sparkle. Synced
   to guests (the shield value is sent negative when every shield on the unit is quiet).
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
-  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress.
+  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress. `"line": false` also leaves out the aim line and
+  arrow toward the target (Scion's E: his own VFX layer shows the roar).
 - **`rules.merge_numbers`** `true`: this champion's damage and heal numbers on the same unit within one second (game
   time) grow one number instead of spawning a new one per tick.
 - **`rules.fx_events.hitstop`** `{"aa": [0.02, 1.0], "w": [0, 0]}`: per hit source [seconds, camera punch] for the
@@ -1260,6 +1262,27 @@ See `characters/margulon/TEST.md`.
 - **Ability `hide_aim`** now also keeps the caster from turning toward the target spot when a cast-time cast starts.
 - **Animation sets for channels:** Wynn's W/E/R give themselves a hidden buff with `anim_set` (`calm`, `omni`,
   `pacify`) so `idle@calm` etc. loop while channelling; `exit@calm` plays when W ends.
+
+## Engine visual rules (Scion polish, generic: any character can use them)
+Read by `Unit.fx_rule` (character.json `"rules"`, cached per unit); a kit's VFX layer usually pairs with them.
+- **`rules.death_fx`** / **`rules.kill_fx`**: replaces the engine death puff (smoke cloud + flash). `death_fx` is the
+  character's own deaths, `kill_fx` every non-structure unit it kills (the victim's own `death_fx` wins). `"none"`
+  plays nothing; any other value names a kit fx kind (`Kits.add_fx`) that gets `{"k": "death", "c": rule owner's
+  net id, "v": the unit that died, "p", "r", "kind", "col"}` instead (fog-checked at `p` like the puff). Scion:
+  `"sfx"` both (SionFx draws a dust/ash knock-down for his kills; his own deaths are the furnace gutter / crumble).
+- **`rules.spawn_fx`**: the same for the champion's respawn at the fountain (`{"k": "spawn", "c", "p", "r"}`).
+- **`rules.hit_flash`** (number, default 2.2): the sprite's modulate multiplier during the hit flash. A pale sprite
+  blows out to white at 2.2; Scion uses 1.3.
+- **`rules.tints`** `{"stun": "#c8968c", "slow": ..., "sleep": ..., "dot": ...}`: the sprite tint for that status
+  instead of the engine default (yellow for stun turned Scion's lavender skin sickly green).
+- **`rules.afterimages`** `false`: no engine afterimages (fading copies above 820 px/s) for this character; its kit
+  draws its own motion trail (Scion's R).
+- **Unit meta `no_afterimage_until`** (World.time): a kit's VFX layer can mute the afterimages of any unit for a moment
+  (SionFx sets it on a minion flung by his E, which gets a smoke ribbon instead).
+- **World fx `arc`** `{"v": net id, "d": seconds, "h": px}` (existing): Scion's R end leap sends it so the body rises on
+  a jump arc with its ground shadow (cosmetic: the unit stays on the ground line).
+- Area effects with `"show": false` (existing) on Scion's W and R recasts: the engine's blast ring/flash is not drawn
+  (SionFx draws both at the true radii).
 
 ## Sion's kit (patch 12.8 copy, parts any character can use)
 Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1:1 copy of League's Sion at patch 12.8,
