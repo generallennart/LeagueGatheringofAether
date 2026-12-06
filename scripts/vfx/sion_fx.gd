@@ -1,32 +1,41 @@
 class_name SionFx
 extends RefCounted
-## Visuals for Sion "The Undead Juggernaut" (characters/sion). Events: CHARS/sion/work/lead/FX_EVENTS.md (kind
+## Visuals for Sion "The Undead Juggernaut" (characters/scion). Events: CHARS/sion/work/lead/FX_EVENTS.md (kind
 ## "sfx", sent by SionKit.fx / Champion hooks; landed hits come as GKit "hit" events through the same kind).
-## Visual language (PLAN.md sections 1, 2, 5):
-##   alive  = molten furnace fire (white-gold core #FFF1C2 -> #FFB347 -> ember edge #E8602C, embers #FF8A2A) +
-##            charcoal smoke (#2A2626) + rock/dust debris in the corpse-flesh/iron greys for weight
-##   zombie = grave-frost only (#F2FBFF core, #A9D8FF body, #4A86C8 edge, wisps #CFEAFF)
+## Visual language (pass 2, the Sion archetype; our own drawing, no Riot assets):
+##   alive  = blood-red / crimson soul energy (hot core #FFD0C8 -> #FF2A4A -> edge #B0102A, embers #FF5A3A) +
+##            dark smoke (#241E22) + rock/dust debris in the corpse-flesh/iron greys for weight
+##   zombie = the same soul fire intensified (#FFE2E2 core, #FF1A3A body, #7A0014 edge, wisps #FF4A60) + black
+##            smoke (#0C0A0B); no blue, no frost
+##   Q telegraph = League's shape exactly (SionFx.q_zone / SionKit.q_zone): crimson #C8102E body, #FF3B3B edge,
+##            hot edge #FFD0C8 once the stun is ready
 ##   verdigris (#4E8C7A) never glows (only the armor-shred plate glyph uses it, as a dull plate)
-## No purple, no blood red, no mint. Played on every client; gameplay never reads any of it.
+## Played on every client; gameplay never reads any of it. Gameplay areas are drawn at their true radii and shapes
+## (Q zone, W 525, R 300/500); nothing cosmetic draws a ring that could be mistaken for a hitbox.
 ##
 ##   SionFx.play(w, d)          one World.fx("sfx", d) event (d.k = event)
 ##   SionFx.register_looks()    projectile looks "sion_roar" (E shockwave) and "sion_hurl" (E-launched unit trail)
 ##   SionFx.socket_offset(u, n) anchor on Sion relative to his unit position (sockets.json when it exists)
+##   SionFx.q_zone(held)        the Q area at `held` seconds (SionKit.q_zone when the kit has it, else a mirror)
 ##
 ## Performance: one SLayer per world (all Sions share it), records drawn analytically by three canvas items
 ## (ground under units, body over units, additive glow); hard cap MAX_PARTS records (oldest dropped), above
 ## SOFT_PARTS cosmetic debris is thinned. No node per effect (one tiny binder node per E projectile).
 
-# --- palette (PLAN.md section 2) ---
-const F_CORE := Color(1.0, 0.945, 0.761)      # #FFF1C2 furnace core
-const F_BODY := Color(1.0, 0.702, 0.278)      # #FFB347 furnace body
-const F_EDGE := Color(0.91, 0.376, 0.173)     # #E8602C furnace edge
-const F_EMBER := Color(1.0, 0.541, 0.165)     # #FF8A2A embers
-const SMOKE := Color(0.165, 0.149, 0.149)     # #2A2626 charcoal smoke
-const G_CORE := Color(0.949, 0.984, 1.0)      # #F2FBFF grave-frost core
-const G_BODY := Color(0.663, 0.847, 1.0)      # #A9D8FF
-const G_EDGE := Color(0.29, 0.525, 0.784)     # #4A86C8
-const G_WISP := Color(0.812, 0.918, 1.0)      # #CFEAFF
+# --- palette ---
+const F_CORE := Color(1.0, 0.816, 0.784)      # #FFD0C8 soul-fire hot core
+const F_BODY := Color(1.0, 0.165, 0.29)       # #FF2A4A soul-fire core colour
+const F_EDGE := Color(0.69, 0.063, 0.165)     # #B0102A soul-fire edge
+const F_EMBER := Color(1.0, 0.353, 0.227)     # #FF5A3A embers
+const SMOKE := Color(0.141, 0.118, 0.133)     # #241E22 dark smoke
+const Z_CORE := Color(1.0, 0.886, 0.886)      # #FFE2E2 zombie: intensified soul fire
+const Z_BODY := Color(1.0, 0.102, 0.227)      # #FF1A3A
+const Z_EDGE := Color(0.478, 0.0, 0.078)      # #7A0014
+const Z_WISP := Color(1.0, 0.29, 0.376)       # #FF4A60
+const Z_SMOKE := Color(0.047, 0.039, 0.043)   # #0C0A0B black smoke
+const Q_BODY := Color(0.784, 0.063, 0.18)     # #C8102E Q telegraph body
+const Q_EDGE := Color(1.0, 0.231, 0.231)      # #FF3B3B Q telegraph edge
+const Q_HOT := Color(1.0, 0.816, 0.784)       # #FFD0C8 Q telegraph edge once the stun is ready
 const IRON := Color(0.227, 0.231, 0.251)      # #3A3B40
 const IRON_SH := Color(0.11, 0.11, 0.129)     # #1C1C21
 const STEEL := Color(0.604, 0.627, 0.659)     # #9AA0A8 edge steel
@@ -37,25 +46,29 @@ const BONE := Color(0.89, 0.851, 0.753)       # #E3D9C0
 const DUST := Color(0.639, 0.596, 0.525)      # #A39886 dust (flesh-rim grey)
 const DUST_MID := Color(0.561, 0.522, 0.467)  # #8F8577
 const ROCK := Color(0.337, 0.298, 0.259)      # #564C42 rock slabs / chips
-const ASH := Color(0.435, 0.471, 0.502)       # #6F7880 zombie ash
-const ASH_SH := Color(0.231, 0.255, 0.282)    # #3B4148
-const SCORCH := Color(0.2, 0.17, 0.15)        # #332B26 scorched ground (crack decals: warm, never ink-black)
+const ASH := Color(0.353, 0.322, 0.329)       # #5A5254 zombie ash
+const ASH_SH := Color(0.165, 0.141, 0.149)    # #2A2426
+const SCORCH := Color(0.18, 0.133, 0.141)     # #2E2224 scorched ground (crack decals: never ink-black)
 
 # --- tunables ---
-const MAX_PARTS := 380          # hard cap of records per world (oldest dropped)
-const SOFT_PARTS := 150         # above this, cosmetic debris is thinned progressively
-const BUDGET_US := 3000         # above this smoothed CPU per frame (layer total), cosmetic spawns are thinned too
+const MAX_PARTS := 320          # hard cap of records per world (oldest dropped)
+const SOFT_PARTS := 120         # above this, cosmetic debris is thinned progressively
+const BUDGET_US := 2400         # above this smoothed CPU per frame (layer total), cosmetic spawns are thinned too
 const GRAV := 1500.0
 const SQ := 0.62                # ground-plane squash for cosmetic ellipses (gameplay areas stay true circles)
-const CHAR := "sion"
+const CHAR := "scion"
 const Q_TIME := 2.0             # SionKit.Q_TIME
-const Q_W0 := 100.0             # Q hitbox half width at Sion ...
-const Q_W1 := 200.0             # ... and at the far end (SionKit._smash)
+const Q_STEP := 0.25            # the Q area grows every 0.25 s of charge (8 steps) ...
+const Q_REACH0 := 500.0         # ... from 500 in front of his centre (0 s) ...
+const Q_REACH1 := 850.0         # ... to 850 (2 s); mirror of SionKit.q_zone, used only if the kit lacks it
+const Q_BACK := 800.0           # cone apex behind his centre
+const Q_INNER := 720.0          # exclusion radius from the apex (80 behind his centre)
+const Q_HALF := 8.0             # cone half angle (degrees)
 const R_TOP := 950.0            # R top speed (SionKit.rush)
 const SHAKE := 1.0              # multiplier on every cosmetic camera shake below (feel tester tunes it)
 const SMASH_WAVE := 3200.0      # px/s the Q eruption travels along the cone
 const W_READY_GLOW := 1.55      # shell brightness once detonation is ready
-const MAX_SLABS := 18           # rock slabs alive at once per world (the costliest record to draw)
+const MAX_SLABS := 14           # rock slabs alive at once per world (the costliest record to draw)
 
 static var _layers := {}
 static var _tex := {}
@@ -65,6 +78,7 @@ const SOCKET_ALIAS := {"axe_tip": "sword_tip", "axe_head": "blade", "furnace": "
 static var profile := false     # harness: measure the layer's CPU per frame
 static var profile_kinds := false   # harness: also time each record kind this frame (adds overhead; such frames are not counted)
 static var trace: Callable      # harness: called with every event
+static var debug_held := -1.0   # harness: >= 0 overrides the Q charge time the telegraph is drawn at
 static var sub := {}            # harness: us per record kind / state pass (profile only)
 
 
@@ -128,6 +142,69 @@ static func form(u) -> int:
 static func action(u) -> int:
 	var s := kit(u)
 	return int(s.get("action")) if s != null else 0
+
+
+static func elapsed(u) -> float:
+	var s := kit(u)
+	return float(s.get("elapsed")) if s != null and s.get("elapsed") != null else 0.0
+
+
+## Whether the local player may see unit u's telegraphs (League: enemies see the Q area only while they see
+## Sion; in brush / fog it is hidden). Returns an alpha 0..1 (follows the fog fade of the unit itself).
+static func seen_a(w: World, u: Unit) -> float:
+	if u == null or w == null or not u.is_visible_in_tree():
+		return 0.0
+	if u.team == w.local_team:
+		return 1.0
+	if not w.can_see(u, w.local_team):
+		return 0.0
+	return clampf(u.modulate.a, 0.0, 1.0)
+
+
+# ================================================================ Q zone ===
+
+static var _kit_zone = null     # true once we know SionKit has q_zone (static), false if not
+static var _kit_script: Script
+
+## The Q area at `held` seconds of charge (League 12.8: a 16 deg cone whose apex is 800 behind Sion along the
+## locked direction, minus the 720 exclusion around the apex, out to 800 + reach; reach steps every 0.25 s from
+## 500 to 850). SionKit.q_zone is the source of truth; the mirror below is only used when the kit lacks it.
+static func q_zone(held: float) -> Dictionary:
+	if _kit_zone == null:
+		_kit_zone = false
+		var sc = load("res://scripts/units/sion_kit.gd")
+		if sc is Script:
+			_kit_script = sc
+			for m in (sc as Script).get_script_method_list():
+				if str(m.get("name", "")) == "q_zone":
+					_kit_zone = true
+	if _kit_zone:
+		var z = _kit_script.call("q_zone", held)
+		if z is Dictionary and z.has("outer"):
+			return z
+	var step := clampi(int(floor(held / Q_STEP + 0.0001)), 0, 8)
+	var reach := lerpf(Q_REACH0, Q_REACH1, step / 8.0)
+	return {"back": Q_BACK, "half_angle": deg_to_rad(Q_HALF), "inner": Q_INNER, "reach": reach,
+		"outer": Q_BACK + reach, "ready": held >= 1.0, "step": step}
+
+
+## Annular sector of the Q zone between radii r0 and r1 from the apex (o = Sion's centre, dir = locked aim).
+## Points: the inner arc from -half to +half, then the outer arc back (a closed convex outline, n segs per arc).
+static func q_poly(o: Vector2, dir: Vector2, z: Dictionary, r0: float, r1: float, n := 10) -> PackedVector2Array:
+	var apex := o - dir * float(z.back)
+	var half: float = z.half_angle
+	var a0 := dir.angle()
+	var pts := PackedVector2Array()
+	for i in n + 1:
+		pts.append(apex + Vector2.from_angle(a0 - half + 2.0 * half * i / n) * r0)
+	for i in n + 1:
+		pts.append(apex + Vector2.from_angle(a0 + half - 2.0 * half * i / n) * r1)
+	return pts
+
+
+## A point of the zone in polar form: radius r from the apex, lateral l in -1..1 across the cone.
+static func q_at(o: Vector2, dir: Vector2, z: Dictionary, r: float, l: float) -> Vector2:
+	return o - dir * float(z.back) + Vector2.from_angle(dir.angle() + float(z.half_angle) * l) * r
 
 
 # ================================================================ textures ===
@@ -211,7 +288,7 @@ static func _make_flame() -> Texture2D:
 
 # ================================================================= sockets ===
 
-## Anchor on Sion relative to his unit position (world px). With res://characters/sion/fx/sockets.json (anim
+## Anchor on Sion relative to his unit position (world px). With res://characters/scion/fx/sockets.json (anim
 ## worker, G.'s format: clip -> row -> [frame -> {name: [x, y]}], feet-relative sheet px times the sprite scale)
 ## it reads the shown frame; otherwise it falls back to estimates: the placeholder body (no sprite, drawn flat by
 ## SionKit.draw_body) or a 2.6 m hunched giant (sprite without sockets). Names: furnace, chest, eyes, head,
@@ -226,7 +303,7 @@ static func socket_offset(u: Unit, name: String) -> Vector2:
 			at = u.socket(str(SOCKET_ALIAS[name]))
 		if at != Vector2.INF:
 			return at - u.global_position
-	# 2. an fx-side characters/sion/fx/sockets.json (G.'s per-clip format), 3. estimates (_fallback)
+	# 2. an fx-side characters/scion/fx/sockets.json (G.'s per-clip format), 3. estimates (_fallback)
 	if _sockets == null:
 		_sockets = {}
 		var path := "res://characters/%s/fx/sockets.json" % CHAR
@@ -463,6 +540,9 @@ class SLayer extends Node2D:
 	var projs := {}       # projectile instance id -> roar / hurl state
 	var swing := {}       # caster id -> AA swing counter
 	var stun_at := {}     # caster id -> layer time of the last stunning Q smash
+	var leaps := {}       # caster id -> R end leap in flight (r_leap)
+	var pending := {}     # caster id -> a slam this layer plays itself if the kit's r_impact does not come
+	var last_impact := {} # caster id -> layer time of the last r_impact
 	var peak := 0
 	var cost_us := 0
 	var last_us := 0
@@ -471,6 +551,7 @@ class SLayer extends Node2D:
 	var _us0 := 0
 	var slabs := 0        # rock slabs alive (counted each update)
 	var load_us := 0.0    # smoothed CPU of the whole layer per frame (always measured: 4 clock reads per frame)
+	var _sc := {}         # socket cache: unit id -> {name: world position}, cleared every frame
 
 	func _ready() -> void:
 		z_index = 2
@@ -502,7 +583,7 @@ class SLayer extends Node2D:
 	func spawn(d: Dictionary, cos := true) -> void:
 		var n := parts.size()
 		if cos:
-			var drop := float(n - SOFT_PARTS) / float(MAX_PARTS - SOFT_PARTS) + (load_us - BUDGET_US) / 4000.0
+			var drop := float(n - SOFT_PARTS) / float(MAX_PARTS - SOFT_PARTS) + (load_us - BUDGET_US) / 2500.0
 			if drop > 0.0 and randf() < drop:
 				return
 		if n >= MAX_PARTS:
@@ -520,8 +601,17 @@ class SLayer extends Node2D:
 	func any_unit(id) -> Unit:
 		return SionFx.unit_of(world, id)
 
+	## Socket position in the world, cached per unit and frame (sprite sockets are looked up many times a frame).
 	func sock(u: Unit, name: String) -> Vector2:
-		return u.global_position + SionFx.socket_offset(u, name)
+		var c = _sc.get(u.net_id)
+		if c == null:
+			c = {}
+			_sc[u.net_id] = c
+		var p = c.get(name)
+		if p == null:
+			p = u.global_position + SionFx.socket_offset(u, name)
+			c[name] = p
+		return p
 
 	func shake(p: Vector2, amt: float) -> void:
 		if world != null and world.camera != null and amt > 0.0:
@@ -531,6 +621,7 @@ class SLayer extends Node2D:
 		if not is_instance_valid(world):
 			return
 		_us0 = Time.get_ticks_usec()
+		_sc.clear()
 		t += delta
 		var i := 0
 		var ns := 0
@@ -603,14 +694,14 @@ class SLayer extends Node2D:
 
 	# ------------------------------------------------------------ spawners --
 	## Sparks: velocity-stretched hot lines falling. Cap n <= 20.
-	func sparks(p: Vector2, dir: Vector2, n: int, speed := 520.0, spread := 1.3, z := 40.0, frost := false) -> void:
+	func sparks(p: Vector2, dir: Vector2, n: int, speed := 520.0, spread := 1.3, z := 40.0, zom := false) -> void:
 		for k in mini(n, 20):
 			var a := (dir.angle() if dir != Vector2.ZERO else randf() * TAU) + randf_range(-spread, spread)
 			var sp := speed * randf_range(0.45, 1.15)
 			spawn({"p": p, "z": z + randf_range(-10, 10), "v": Vector2.from_angle(a) * sp, "vz": randf_range(60.0, 420.0),
 				"g": 1700.0, "drag": 2.2, "life": randf_range(0.22, 0.45), "kind": "spark", "s0": randf_range(2.0, 3.4),
-				"s1": 1.0, "c0": G_CORE if frost else F_CORE, "cm": G_BODY if frost else F_EMBER,
-				"c1": Color(G_EDGE if frost else F_EDGE, 0.0), "layer": 2})
+				"s1": 1.0, "c0": Z_CORE if zom else F_CORE, "cm": Z_BODY if zom else F_EMBER,
+				"c1": Color(Z_EDGE if zom else F_EDGE, 0.0), "layer": 2})
 
 	## Dust puffs on the ground (under units) pushed along dir, or all around if dir is zero. Cap n <= 14.
 	func dust(p: Vector2, dir: Vector2, n: int, size := 70.0, speed := 160.0, life := 0.8, alpha := 0.5,
@@ -645,7 +736,7 @@ class SLayer extends Node2D:
 
 	## A rock slab bursting out of the ground (tilts, falls back, shadow, ember-lit underside while hot).
 	func slab(p: Vector2, size: float, up: float, delay: float, hot := 1.0) -> void:
-		if slabs >= MAX_SLABS:
+		if slabs >= MAX_SLABS or (load_us > BUDGET_US and randf() < (load_us - BUDGET_US) / 3000.0):
 			chips(p, 2, up, 120.0)
 			return
 		slabs += 1
@@ -659,25 +750,25 @@ class SLayer extends Node2D:
 			"pts": pts, "s0": size, "rot": randf_range(-0.4, 0.4), "av": randf_range(-5.0, 5.0), "hot": hot,
 			"delay": delay, "layer": 0}, false)
 
-	## Flame tongues rising/streaming (glow layer). frost = grave-frost palette. Cap n <= 12.
-	func flames(p: Vector2, v0: Vector2, n: int, size := 34.0, life := 0.45, spread := 70.0, frost := false,
+	## Flame tongues rising/streaming (glow layer). zom = the zombie palette. Cap n <= 12.
+	func flames(p: Vector2, v0: Vector2, n: int, size := 34.0, life := 0.45, spread := 70.0, zom := false,
 			delay := 0.0) -> void:
 		for k in mini(n, 12):
 			var v := v0 + Vector2(randf_range(-spread, spread), randf_range(-spread, spread) * 0.5)
 			spawn({"p": p + Vector2(randf_range(-8, 8), randf_range(-5, 5)), "v": v, "drag": 1.6, "acc": Vector2(0, -120),
 				"life": life * randf_range(0.7, 1.2), "tex": SionFx.tex("flame"), "s0": size * randf_range(0.7, 1.1),
-				"s1": size * 0.35, "str": 1.0, "c0": G_CORE if frost else F_CORE.lerp(F_BODY, 0.4), "cm": G_BODY if frost else F_EMBER,
-				"c1": Color(G_EDGE if frost else F_EDGE, 0.0), "layer": 2, "delay": delay})
+				"s1": size * 0.35, "str": 1.0, "c0": Z_CORE if zom else F_CORE.lerp(F_BODY, 0.4), "cm": Z_BODY if zom else F_EMBER,
+				"c1": Color(Z_EDGE if zom else F_EDGE, 0.0), "layer": 2, "delay": delay})
 
 	## Embers floating up with a flicker (glow layer). Cap n <= 16.
-	func embers(p: Vector2, n: int, spread := 40.0, up := 90.0, life := 0.9, frost := false, out := 60.0) -> void:
+	func embers(p: Vector2, n: int, spread := 40.0, up := 90.0, life := 0.9, zom := false, out := 60.0) -> void:
 		for k in mini(n, 16):
 			var a := randf() * TAU
 			spawn({"p": p + Vector2(randf_range(-spread, spread), randf_range(-spread, spread) * 0.6),
 				"v": Vector2.from_angle(a) * out * randf_range(0.2, 1.0) + Vector2(0, -up * randf_range(0.5, 1.3)),
 				"drag": 1.2, "acc": Vector2(randf_range(-20, 20), -30), "life": life * randf_range(0.6, 1.3), "kind": "ember",
-				"s0": randf_range(2.0, 3.6), "c0": G_CORE if frost else F_CORE, "cm": G_WISP if frost else F_EMBER,
-				"c1": Color(G_EDGE if frost else F_EDGE, 0.0), "ph": randf() * TAU, "layer": 2})
+				"s0": randf_range(2.0, 3.6), "c0": Z_CORE if zom else F_CORE, "cm": Z_WISP if zom else F_EMBER,
+				"c1": Color(Z_EDGE if zom else F_EDGE, 0.0), "ph": randf() * TAU, "layer": 2})
 
 	func flare(p: Vector2, size: float, col: Color, life := 0.16, rot := 0.0, delay := 0.0) -> void:
 		spawn({"p": p, "life": life, "tex": SionFx.tex("flare"), "s0": size, "s1": size * 0.35, "rot": rot, "c0": col,
@@ -697,30 +788,30 @@ class SLayer extends Node2D:
 			"c1": Color(col, 0.0), "layer": lay, "sq": sq, "delay": delay}, false)
 
 	## A ground crack star (dark groove + hot core while `hot`).
-	func crack(p: Vector2, size: float, life := 1.4, hot := 1.0, frost := false, nb := 6) -> void:
+	func crack(p: Vector2, size: float, life := 1.4, hot := 1.0, zom := false, nb := 6) -> void:
 		var br: Array = []
 		for i in nb:
 			var a := i * TAU / nb + randf_range(-0.35, 0.35)
 			br.append(SionFx.jag(Vector2.ZERO, a, size * randf_range(0.55, 1.0), 4, 0.45, SQ))
-		spawn({"p": p, "life": life, "kind": "crack", "br": br, "hot": hot, "frost": frost, "layer": 0}, false)
+		spawn({"p": p, "life": life, "kind": "crack", "br": br, "hot": hot, "zom": zom, "layer": 0}, false)
 
 	## Distortion arc (roar sound wave): arc around p facing angle `a`, half span `half`, radius r0 -> r1.
 	func arcwave(p: Vector2, a: float, half: float, r0: float, r1: float, life: float, w := 5.0, delay := 0.0,
-			frost := false) -> void:
+			zom := false) -> void:
 		spawn({"p": p, "life": life, "kind": "arcw", "a": a, "half": half, "r0": r0, "r1": r1, "w": w, "delay": delay,
-			"frost": frost, "layer": 1}, false)
+			"zom": zom, "layer": 1}, false)
 
-	## Weapon trail along pts (two passes: steel/frost body on the body canvas, ember/frost rim on the glow canvas).
-	func smear(pts: PackedVector2Array, w: float, life: float, frost: bool, heavy := false) -> void:
-		spawn({"p": pts[0], "life": life, "kind": "smear", "pts": pts, "w": w, "frost": frost, "heavy": heavy, "layer": 1}, false)
-		spawn({"p": pts[0], "life": life * 1.15, "kind": "smear", "pts": pts, "w": w * 1.6, "frost": frost, "heavy": heavy,
+	## Weapon trail along pts (two passes: steel/red body on the body canvas, ember/red rim on the glow canvas).
+	func smear(pts: PackedVector2Array, w: float, life: float, zom: bool, heavy := false) -> void:
+		spawn({"p": pts[0], "life": life, "kind": "smear", "pts": pts, "w": w, "zom": zom, "heavy": heavy, "layer": 1}, false)
+		spawn({"p": pts[0], "life": life * 1.15, "kind": "smear", "pts": pts, "w": w * 1.6, "zom": zom, "heavy": heavy,
 			"rim": true, "layer": 2}, false)
 
 	## A homing wisp from `a` into a socket of unit `home` (or to the point `to`).
-	func wisp(a: Vector2, home: int, life: float, size: float, frost: bool, ctrl: Vector2, on_end = null,
+	func wisp(a: Vector2, home: int, life: float, size: float, zom: bool, ctrl: Vector2, on_end = null,
 			sockname := "furnace", delay := 0.0, small := false, to = null) -> void:
 		var d := {"p": a, "a": a, "home": home, "sock": sockname, "life": life, "kind": "wisp", "s0": size,
-			"frost": frost, "ctrl": ctrl, "layer": 2, "delay": delay, "small": small}
+			"zom": zom, "ctrl": ctrl, "layer": 2, "delay": delay, "small": small}
 		if to is Vector2:
 			d.b = to
 		if on_end is Callable:
@@ -751,6 +842,8 @@ class SLayer extends Node2D:
 			"r_start": _r_start(u, d)
 			"r_full": _r_full(u, d)
 			"r_impact": _r_impact(u, d)
+			"r_leap": _r_leap(u, d)
+			"r_wall": _r_wall(u, d)
 			"z_fall": _z_fall(u, d)
 			"z_rise": _z_rise(u, d)
 			"z_surge": _z_surge(u, d)
@@ -776,7 +869,7 @@ class SLayer extends Node2D:
 			"r": _r_hit(v, dir, champ)
 
 	# --- AA. Alive: alternating heavy cleave (horizontal arc) / overhead chop (vertical arc into the target), steel
-	# body + ember rim, impact flare + sparks + dust. Zombie: fast frost hacks across the target, cold sparks, a
+	# body + ember rim, impact flare + sparks + dust. Zombie: fast red hacks across the target, red sparks, a
 	# lifesteal wisp back into the furnace. Records: alive ~4 + 2 + 12 + 3 (+ chop crack 1 + 4 chips); zombie ~4+2+10+1.
 	func _aa_hit(u: Unit, v: Unit, dir: Vector2, crit: bool, champ: bool) -> void:
 		var hp := SionFx.hitpos(v)
@@ -793,7 +886,7 @@ class SLayer extends Node2D:
 				var a := a0 - sd * (0.4 + 2.3 * s)
 				pts.append(hp + Vector2(cos(a), sin(a) * 0.55) * (80.0 + 14.0 * sin(s * PI)) + dir * (s - 0.5) * 40.0)
 			smear(pts, 24.0 if not crit else 30.0, 0.22, true)
-			flare(hp, 70.0 if champ else 52.0, G_CORE, 0.12, randf() * 0.6)
+			flare(hp, 70.0 if champ else 52.0, Z_CORE, 0.12, randf() * 0.6)
 			sparks(v.global_position, dir, 10 if champ else 7, 440.0, 1.0, hp.y * -1.0 + v.global_position.y, true)
 			if u != null:
 				wisp(hp, u.net_id, 0.42, 22.0 if champ else 15.0, true, Vector2(0, -70) + dir.orthogonal() * 30.0 * sd,
@@ -831,74 +924,56 @@ class SLayer extends Node2D:
 			crack(v.global_position + fd * 6.0, 46.0, 0.9, 0.6)
 			chips(v.global_position, 4, 330.0, 160.0)
 
-	func _absorb(q: Dictionary, frost: bool) -> void:
+	func _absorb(q: Dictionary, zom: bool) -> void:
 		var p: Vector2 = q.p
-		flare(p, 46.0 if frost else 56.0, G_CORE if frost else F_CORE, 0.14)
-		bloom(p, 50.0, 90.0, Color(G_BODY if frost else F_BODY, 0.45), 0.3)
+		flare(p, 46.0 if zom else 56.0, Z_CORE if zom else F_CORE, 0.14)
+		bloom(p, 50.0, 90.0, Color(Z_BODY if zom else F_BODY, 0.45), 0.3)
 
 	# ------------------------------------------------------------------- Q --
-	## Charge: a crack network grows forward through the true hitbox (750 long, 200 -> 400 wide) over the 2 s, the
-	## furnace and the axe heat up, embers are sucked into the axe. State + ~14-60 small ember records/s.
+	## Charge: the telegraph itself is drawn from the synced state (sion.action == 1, sion.elapsed) in the
+	## _states_* passes, so a client that only now sees him still draws the right step. The event adds the furnace
+	## flare and remembers the locked direction.
 	func _q_charge(u: Unit, d: Dictionary) -> void:
 		if u == null:
 			return
-		var dir: Vector2 = (d.get("dir", Vector2.RIGHT) as Vector2).normalized()
-		var reach := float(d.get("range", 750.0))
-		var o := u.global_position
-		var cracks: Array = []
-		var side := dir.orthogonal()
-		for m in 5:
-			var lat := lerpf(-0.78, 0.78, m / 4.0) + randf_range(-0.08, 0.08)
-			var pts := PackedVector2Array()
-			var ss := PackedFloat32Array()
-			var s := 40.0 + randf_range(0.0, 30.0)
-			var wob := 0.0
-			while s < reach:
-				var hw := lerpf(Q_W0, Q_W1, s / reach)
-				wob = clampf(wob + randf_range(-0.13, 0.13), -0.18, 0.18)
-				var l := clampf(lat * smoothstep(0.0, 160.0, s) + wob, -0.97, 0.97)
-				pts.append(o + dir * s + side * hw * l)
-				ss.append(s)
-				s += randf_range(34.0, 52.0)
-			cracks.append({"pts": pts, "s": ss, "w": 1.3 if m % 2 == 0 else 0.95})
-			for b in 1:
-				if pts.size() < 6:
-					break
-				var at := randi_range(2, pts.size() - 3)
-				var bp := PackedVector2Array([pts[at]])
-				var bs := PackedFloat32Array([ss[at]])
-				var ang := dir.angle() + (0.7 if randf() < 0.5 else -0.7) + randf_range(-0.25, 0.25)
-				var cur := pts[at]
-				for st in 3:
-					ang += randf_range(-0.35, 0.35)
-					cur += Vector2.from_angle(ang) * randf_range(22.0, 34.0)
-					var rel := cur - o
-					var al := rel.dot(dir)
-					var hw2 := lerpf(Q_W0, Q_W1, clampf(al / reach, 0.0, 1.0))
-					if absf(rel.dot(side)) > hw2 or al > reach:
-						break
-					bp.append(cur)
-					bs.append(maxf(al, bs[bs.size() - 1] + 1.0))
-				if bp.size() > 1:
-					cracks.append({"pts": bp, "s": bs, "w": 0.55})
-		qs[u.net_id] = {"t0": t, "o": o, "dir": dir, "reach": reach, "dur": float(d.get("dur", Q_TIME)), "ready": -1.0,
-			"cracks": cracks, "acc": 0.0}
+		var st := _q_state(u)
+		st.dir = (d.get("dir", st.dir) as Vector2).normalized()
 		flare(sock(u, "furnace"), 70.0, F_BODY, 0.2)
 		smoke(sock(u, "furnace"), 2, 40.0)
 
+	## The Q charge state of u (made on demand from the synced state).
+	func _q_state(u: Unit) -> Dictionary:
+		var st = qs.get(u.net_id)
+		if st is Dictionary:
+			return st
+		st = {"t0": t - SionFx.elapsed(u), "born": t, "dir": Vector2.from_angle(u.face_angle), "ready": -1.0, "step": -1,
+			"step_t": -9.0, "show": 0.0, "acc": 0.0}
+		qs[u.net_id] = st
+		return st
+
+	## Seconds of charge as the clients know it: the synced sion.elapsed (harness: SionFx.debug_held).
+	func q_held(u: Unit, st: Dictionary) -> float:
+		if SionFx.debug_held >= 0.0:
+			return SionFx.debug_held
+		if SionFx.kit(u) != null and SionFx.action(u) == 1:
+			return clampf(SionFx.elapsed(u), 0.0, Q_TIME)
+		return clampf(t - float(st.t0), 0.0, Q_TIME)
+
 	func _q_ready(u: Unit, _d: Dictionary) -> void:
-		if u == null or not qs.has(u.net_id):
+		if u == null:
 			return
-		var st: Dictionary = qs[u.net_id]
+		var st := _q_state(u)
+		if float(st.ready) >= 0.0:
+			return
 		st.ready = t
 		var f := sock(u, "furnace")
 		flare(f, 150.0, F_CORE, 0.22)
 		bloom(f, 90.0, 240.0, Color(F_BODY, 0.6), 0.35)
+		flare(sock(u, "axe_head"), 120.0, F_CORE, 0.2)
 		embers(f, 12, 20.0, 160.0, 0.7, false, 220.0)
-		ring(u.global_position, 40.0, 150.0, 0.35, Color(F_BODY, 0.8), 5.0, 2, SQ)
-		shake(u.global_position, 1.5)
+		shake(u.global_position, 1.0)
 
-	func _q_cancel(u: Unit, _d: Dictionary) -> void:
+	func _q_cancel(u: Unit, d: Dictionary) -> void:
 		if u == null:
 			return
 		var st = qs.get(u.net_id)
@@ -906,88 +981,134 @@ class SLayer extends Node2D:
 		var f := sock(u, "furnace")
 		smoke(f, 5, 52.0, 80.0, 1.2, 0.45)
 		sparks(f, Vector2.ZERO, 5, 200.0, PI, 10.0)
-		if st is Dictionary:
-			var e := minf(t - float(st.t0), Q_TIME)
-			spawn({"p": st.o, "life": 0.9, "kind": "qcracks", "cracks": st.cracks, "front": q_front(st, e), "heat": 0.35,
-				"layer": 0}, false)
+		if st is Dictionary and SionFx.seen_a(world, u) > 0.0:
+			var z := SionFx.q_zone(float(st.get("held", 0.0)))
+			spawn({"p": u.global_position, "life": 0.3, "kind": "qzone", "dir": d.get("dir", st.dir), "zn": z, "a": 0.5,
+				"hot": false, "layer": 0}, false)
 
-	func q_front(st: Dictionary, e: float) -> float:
-		var k := clampf(e / Q_TIME, 0.0, 1.0)
-		return lerpf(70.0, float(st.reach), pow(k, 0.8))
-
-	## Smash: the cone erupts from Sion outward (rock slabs, fire bursting through the cracks, a dust wave and a
-	## bright front), scaled by `frac`; a stun adds bigger slabs and a launch column on each victim. A tap is a small
-	## crack + a dust line along the cone. Records: full stun ~150, tap ~25.
+	## Release. Below 1 s: a horizontal flail (sideways axe sweep, dust thrown sideways along the area, a small red
+	## burst at the far end). From 1 s: an overhead slam (the axe comes down, the ground cracks along the whole
+	## area with red soul energy in the cracks, rock erupts in a wave, dust rolls off the far end, victims launched).
+	## The hit area itself flashes for a moment at the exact zone of this release.
 	func _q_smash(u: Unit, d: Dictionary) -> void:
 		var o: Vector2 = d.get("p", u.global_position if u != null else Vector2.ZERO)
 		var dir: Vector2 = (d.get("dir", Vector2.RIGHT) as Vector2).normalized()
-		var reach := float(d.get("range", 750.0))
-		var fr := clampf(float(d.get("frac", 0.0)), 0.0, 1.0)
-		var stun := bool(d.get("stun", false))
 		var held := float(d.get("held", 0.0))
+		var z := SionFx.q_zone(held)
+		var fr := clampf(float(d.get("frac", held / Q_TIME)), 0.0, 1.0)
+		var stun := bool(d.get("stun", held >= 1.0))
 		var id := u.net_id if u != null else -1
-		var st = qs.get(id)
 		qs.erase(id)
+		var back: float = z.back
+		var r0: float = z.inner
+		var r1: float = z.outer
 		var side := dir.orthogonal()
-		var ip := o + dir * 95.0
-		var s := 0.45 + 0.55 * fr
+		var ip := o + dir * 110.0
+		var hgt := 40.0 if u == null or u.sprite == null else 95.0
 		if stun:
 			stun_at[id] = t
-		# the crack network flashes white-hot, then cools (fire through the cracks)
-		spawn({"p": o, "life": 1.4 + 0.5 * fr, "kind": "qscorch", "dir": dir, "reach": reach, "a": 0.12 + 0.16 * fr,
+		spawn({"p": o, "life": 0.55 if stun else 0.32, "kind": "qzone", "dir": dir, "zn": z, "a": 1.0, "hot": stun,
 			"layer": 0}, false)
-		if st is Dictionary:
-			for lay_i in [0, 2]:
-				spawn({"p": o, "life": 1.2 + 0.6 * fr, "kind": "qcracks", "cracks": st.cracks,
-					"front": reach if stun else q_front(st, held), "heat": 1.0, "grow": stun, "layer": lay_i}, false)
-		flare(ip + Vector2(0, -20), 150.0 + 170.0 * fr, F_CORE, 0.2)
-		bloom(ip, 120.0, 300.0 * s, Color(F_BODY, 0.5), 0.35, SQ)
-		crack(ip, 70.0 + 60.0 * fr, 1.6, 1.0)
+		spawn({"p": o, "life": 0.4 if stun else 0.25, "kind": "qzone", "dir": dir, "zn": z, "a": 1.0, "hot": stun,
+			"layer": 2}, false)
 		if not stun:
-			# tap / short charge: a quick dust line along the cone and a small crack where the axe hits
-			chips(ip, 4 + int(4 * fr), 300.0, 160.0)
+			# flail: the axe sweeps sideways across the front (a wide flat arc), dust thrown sideways
+			var sd := 1.0 if randf() < 0.5 else -1.0
+			var pts := PackedVector2Array()
+			var c := o + Vector2(0, -hgt * 0.6)
+			for i in 20:
+				var a := dir.angle() + sd * deg_to_rad(100.0) * (1.0 - 2.0 * i / 19.0)
+				pts.append(c + Vector2(cos(a) * 270.0, sin(a) * 270.0 * SQ))
+			smear(pts, 54.0, 0.32, false, true)
 			for i in 4:
-				var al := lerpf(140.0, reach, (i + 0.5) / 4.0)
-				dust(o + dir * al, dir, 2, 70.0, 140.0, 0.6, 0.32 + 0.15 * fr, DUST, 0)
-			spawn({"p": o, "life": 0.3, "kind": "qfront", "dir": dir, "reach": reach, "a": 0.45 + 0.3 * fr, "layer": 2}, false)
-			if fr > 0.0:
-				var rows := 2 + int(3 * fr)
-				for i in rows:
-					var al := lerpf(150.0, reach * 0.8, (i + 0.5) / rows)
-					flames(o + dir * al, Vector2(0, -150), 2, 26.0, 0.35, 40.0, false, al / SMASH_WAVE)
-			shake(o, 1.5 + 2.5 * fr)
+				var rr := lerpf(back + 60.0, r1 - 40.0, (i + 0.5) / 4.0)
+				dust(SionFx.q_at(o, dir, z, rr, randf_range(-0.5, 0.5)), -side * sd, 2, 64.0, 220.0, 0.55, 0.3 + 0.12 * fr)
+			# the small red burst at the far end (League: "a particle at the far end")
+			var far := SionFx.q_at(o, dir, z, r1 - 34.0, 0.0)
+			flare(far + Vector2(0, -16), 120.0, F_BODY, 0.22)
+			bloom(far, 50.0, 160.0, Color(F_EDGE, 0.6), 0.35, SQ)
+			sparks(far, dir, 10, 380.0, 1.2, 16.0)
+			embers(far, 6, 22.0, 120.0, 0.6, false, 120.0)
+			dust(far, dir, 3, 60.0, 120.0, 0.6, 0.35)
+			shake(o, 1.2 + 1.6 * fr)
 			return
-		# full eruption
-		spawn({"p": o, "life": 0.36, "kind": "qfront", "dir": dir, "reach": reach, "a": 1.0, "layer": 2}, false)
-		var rows := 7 + int(5 * fr)
+		# slam: the overhead chop lands just in front of him
+		var top := o - dir * 30.0 + side * 16.0 + Vector2(0, -(hgt + 150.0))
+		var ctrl := o + dir * 80.0 + Vector2(0, -(hgt + 200.0))
+		var chop := PackedVector2Array()
+		for i in 18:
+			chop.append(SionFx.bez(top, ctrl, ip + Vector2(0, -6), i / 17.0))
+		smear(chop, 52.0, 0.26, false, true)
+		var s := 0.6 + 0.4 * fr
+		flare(ip + Vector2(0, -20), 220.0 + 140.0 * fr, F_CORE, 0.2)
+		bloom(ip, 120.0, 320.0 * s, Color(F_BODY, 0.55), 0.35, SQ)
+		# the crack network: main cracks from the impact out to the far arc inside the cone, plus branches
+		var cracks: Array = []
+		for m in 5:
+			var lat0 := lerpf(-0.55, 0.55, m / 4.0) + randf_range(-0.08, 0.08)
+			var lat1 := lerpf(-0.85, 0.85, m / 4.0) + randf_range(-0.1, 0.1)
+			var pts := PackedVector2Array()
+			var ss := PackedFloat32Array()
+			var rr := back + 100.0 + randf_range(0.0, 30.0)
+			var wob := 0.0
+			while rr < r1 - 12.0:
+				var k := (rr - back) / (r1 - back)
+				wob = clampf(wob + randf_range(-0.12, 0.12), -0.15, 0.15)
+				var l := clampf(lerpf(lat0 * 0.3, lat1, k) + wob, -0.94, 0.94)
+				pts.append(SionFx.q_at(o, dir, z, rr, l))
+				ss.append(rr - back)
+				rr += randf_range(36.0, 54.0)
+			cracks.append({"pts": pts, "s": ss, "w": 1.4 if m % 2 == 0 else 1.0})
+			if pts.size() >= 6 and m % 2 == 0:
+				var at := randi_range(2, pts.size() - 3)
+				var bp := PackedVector2Array([pts[at]])
+				var bs := PackedFloat32Array([ss[at]])
+				var lb := 0.0
+				var rb: float = ss[at] + back
+				var sgn := 1.0 if randf() < 0.5 else -1.0
+				for st2 in 3:
+					rb += randf_range(24.0, 36.0)
+					lb += sgn * randf_range(0.15, 0.28)
+					var base_l := (pts[at] - (o - dir * back)).angle() - dir.angle()
+					var l2 := clampf(base_l / float(z.half_angle) + lb, -0.95, 0.95)
+					if rb > r1 - 10.0:
+						break
+					bp.append(SionFx.q_at(o, dir, z, rb, l2))
+					bs.append(rb - back)
+				if bp.size() > 1:
+					cracks.append({"pts": bp, "s": bs, "w": 0.6})
+		for lay_i in [0, 2]:
+			spawn({"p": o, "life": 1.3 + 0.6 * fr, "kind": "qcracks", "cracks": cracks, "front": r1 - back, "heat": 1.0,
+				"grow": true, "layer": lay_i}, false)
+		spawn({"p": o, "life": 1.4 + 0.5 * fr, "kind": "qscorch", "dir": dir, "zn": z, "a": 0.14 + 0.14 * fr, "layer": 0}, false)
+		crack(ip, 70.0 + 50.0 * fr, 1.6, 1.0)
+		spawn({"p": o, "life": 0.42, "kind": "qfront", "dir": dir, "zn": z, "a": 1.0, "layer": 2}, false)
+		# the eruption: rows of rock slabs, red fire through the cracks, dust, racing out along the cone
+		var rows := 6 + int(4 * fr)
 		for i in rows:
-			var al := lerpf(130.0, reach - 20.0, (i + 0.5) / rows)
-			var hw := lerpf(Q_W0, Q_W1, al / reach)
-			var dl := al / SMASH_WAVE
-			var nsl := 1 if (i % 2 == 0 or fr > 0.7) else 0
+			var rr := lerpf(back + 120.0, r1 - 30.0, (i + 0.5) / rows)
+			var dl := (rr - back) / SMASH_WAVE
+			var nsl := 1 if (i % 2 == 0 or fr > 0.6) else 0
 			for j in nsl:
-				var lat := randf_range(-0.8, 0.8)
-				slab(o + dir * (al + randf_range(-18, 18)) + side * hw * lat, randf_range(22.0, 34.0) * (0.8 + 0.4 * fr),
-					randf_range(300.0, 480.0) * (0.75 + 0.35 * fr), dl)
-			for j in 2:
-				flames(o + dir * al + side * hw * randf_range(-0.7, 0.7), Vector2(0, -260.0 * s), 2 + int(2 * fr),
-					54.0 * s, 0.55, 50.0, false, dl + j * 0.05)
-			spawn({"p": o + dir * al, "life": 0.9 * randf_range(0.8, 1.2), "tex": SionFx.tex("puff"), "s0": 60.0,
-				"s1": 170.0 * s, "c0": Color(DUST_MID, 0.0), "cm": Color(DUST_MID, 0.6), "c1": Color(DUST_MID, 0.0),
+				slab(SionFx.q_at(o, dir, z, rr + randf_range(-16, 16), randf_range(-0.75, 0.75)),
+					randf_range(22.0, 34.0) * (0.8 + 0.4 * fr), randf_range(320.0, 500.0) * (0.75 + 0.35 * fr), dl)
+			flames(SionFx.q_at(o, dir, z, rr, randf_range(-0.7, 0.7)), Vector2(0, -260.0 * s), 2 + int(2 * fr),
+				50.0 * s, 0.5, 90.0, false, dl)
+			spawn({"p": SionFx.q_at(o, dir, z, rr, 0.0), "life": 0.9 * randf_range(0.8, 1.2), "tex": SionFx.tex("puff"),
+				"s0": 60.0, "s1": 150.0 * s, "c0": Color(DUST_MID, 0.0), "cm": Color(DUST_MID, 0.55), "c1": Color(DUST_MID, 0.0),
 				"v": dir * 120.0, "drag": 2.5, "rot": randf() * TAU, "sq": 0.75, "layer": 0, "delay": dl})
 			if i % 2 == 0:
-				embers(o + dir * al, 3, hw * 0.6, 140.0, 0.9)
-		# the dust wave rolls off the far end
-		var far := o + dir * reach
+				embers(SionFx.q_at(o, dir, z, rr, 0.0), 3, 50.0, 140.0, 0.9)
+		# the dust wave rolls off the far arc
 		for j in 4:
-			var lat := lerpf(-1.0, 1.0, j / 3.0) + randf_range(-0.2, 0.2)
-			spawn({"p": far + side * Q_W1 * lat * 0.9 + dir * randf_range(-40, 20), "v": (dir * 170.0 + side * lat * 90.0) * Vector2(1, SQ),
-				"drag": 2.0, "life": 1.0, "tex": SionFx.tex("puff"), "s0": 70.0, "s1": 160.0 * s,
-				"c0": Color(DUST_MID, 0.0), "cm": Color(DUST_MID, 0.6), "c1": Color(DUST_MID, 0.0), "rot": randf() * TAU,
-				"sq": 0.75, "layer": 0, "delay": reach / SMASH_WAVE})
+			var l := lerpf(-0.9, 0.9, j / 3.0)
+			var at := SionFx.q_at(o, dir, z, r1 - 30.0, l)
+			spawn({"p": at, "v": (dir * 170.0 + side * l * 60.0) * Vector2(1, SQ), "drag": 2.0, "life": 1.0,
+				"tex": SionFx.tex("puff"), "s0": 70.0, "s1": 150.0 * s, "c0": Color(DUST_MID, 0.0), "cm": Color(DUST_MID, 0.55),
+				"c1": Color(DUST_MID, 0.0), "rot": randf() * TAU, "sq": 0.75, "layer": 0, "delay": (r1 - back) / SMASH_WAVE})
 		chips(ip, 10, 520.0, 240.0)
-		ring(ip, 30.0, 200.0, 0.35, Color(F_CORE, 0.85), 8.0, 2, SQ)
-		shake(o, 5.0 + 5.0 * fr)
+		smoke(ip, 3, 70.0, 80.0, 1.2, 0.3)
+		shake(o, 4.0 + 6.0 * fr)
 
 	func _q_hit(u: Unit, v: Unit, dir: Vector2, champ: bool) -> void:
 		var hp := SionFx.hitpos(v)
@@ -996,16 +1117,16 @@ class SLayer extends Node2D:
 		var dl := 0.0
 		if u != null:
 			dl = clampf(u.global_position.distance_to(v.global_position) / SMASH_WAVE, 0.0, 0.3)
-		flare(hp, 110.0 if champ else 80.0, F_CORE, 0.16, 0.0, dl)
+		flare(hp, 110.0 if champ else 80.0, F_CORE if stun else F_BODY, 0.16, 0.0, dl)
 		sparks(v.global_position, dir, 10 if champ else 6, 480.0, 1.2, 50.0)
 		if stun:
-			# launched: a column of debris and dust shoots up with the victim
+			# launched: a column of debris and dust shoots up with the victim, a red streak marks the lift
 			for k in 6:
 				spawn({"p": v.global_position + Vector2(randf_range(-20, 20), randf_range(-8, 8)), "v": Vector2(randf_range(-50, 50), 0),
 					"vz": randf_range(520.0, 820.0), "g": 1700.0, "bounce": 0.25, "life": 1.0, "kind": "chip",
 					"s0": randf_range(5.0, 10.0), "rot": randf() * TAU, "av": randf_range(-10, 10), "c0": ROCK.lightened(randf() * 0.2),
 					"fade": 0.75, "layer": 1, "shadow": true, "delay": dl})
-			ring(v.global_position, 20.0, 110.0, 0.45, Color(DUST, 0.7), 10.0, 0, SQ, dl, true)
+			dust(v.global_position, Vector2.ZERO, 5, 70.0, 150.0, 0.6, 0.45, DUST, 0)
 			spawn({"p": v.global_position, "life": 0.35, "kind": "streak", "to": v.global_position + Vector2(0, -170),
 				"s0": 5.0, "c0": Color(F_CORE, 0.8), "c1": Color(F_BODY, 0.0), "layer": 2, "delay": dl})
 		else:
@@ -1029,7 +1150,6 @@ class SLayer extends Node2D:
 		var R := SionFx.shell_r(u)
 		flare(sock(u, "furnace"), 140.0, F_CORE, 0.2)
 		bloom(c, R * 0.8, R * 2.6, Color(F_BODY, 0.55), 0.35)
-		ring(u.global_position, R * 0.5, R * 1.05, 0.3, Color(F_BODY, 0.9), 6.0, 2, SQ)
 		embers(c, 10, R * 0.6, 120.0, 0.9, false, 140.0)
 		flames(sock(u, "furnace"), Vector2(0, -160), 5, 34.0, 0.4, 80.0)
 
@@ -1048,7 +1168,6 @@ class SLayer extends Node2D:
 		embers(c, 12, R * 0.7, 100.0, 0.8, false, 160.0)
 		smoke(c, 4, 60.0, 60.0, 1.0, 0.32)
 		flare(c, 100.0, F_BODY, 0.18)
-		ring(u.global_position, R * 0.9, R * 1.4, 0.25, Color(F_EDGE, 0.8), 4.0, 2, SQ)
 
 	## Detonation: a fire ring racing out from the furnace to the payload radius `r` (525 = the hitbox), the inside lit,
 	## shock dust at the edge, soul embers flung out, a scorch. Records ~95.
@@ -1060,7 +1179,7 @@ class SLayer extends Node2D:
 		var r := float(d.get("r", 525.0))
 		var f := sock(u, "furnace") if u != null else o
 		flare(f, 260.0, F_CORE, 0.22)
-		bloom(o, 200.0, r * 2.4, Color(F_BODY, 0.42), 0.4)
+		bloom(o, 200.0, r * 2.0, Color(F_BODY, 0.42), 0.4)
 		spawn({"p": o, "life": 0.62, "kind": "wblast", "r": r, "layer": 2}, false)
 		spawn({"p": o, "life": 1.2, "kind": "scorch", "r": r, "a": 0.16, "layer": 0}, false)
 		ring(o, r * 0.25, r, 0.2, Color(F_CORE, 0.95), 10.0, 0, 1.0)
@@ -1068,8 +1187,8 @@ class SLayer extends Node2D:
 			var a := k * TAU / 22.0 + randf_range(-0.1, 0.1)
 			var dv := Vector2(cos(a), sin(a))
 			var dl := 0.16 + randf_range(0.0, 0.04)
-			spawn({"p": o + dv * r * 0.97, "v": dv * randf_range(80, 160), "drag": 2.4, "acc": Vector2(0, -14),
-				"life": randf_range(0.7, 1.0), "tex": SionFx.tex("puff"), "s0": 46.0, "s1": randf_range(90.0, 130.0),
+			spawn({"p": o + dv * r * 0.9, "v": dv * randf_range(40, 90), "drag": 2.4, "acc": Vector2(0, -14),
+				"life": randf_range(0.7, 1.0), "tex": SionFx.tex("puff"), "s0": 46.0, "s1": randf_range(80.0, 110.0),
 				"c0": Color(DUST, 0.0), "cm": Color(DUST, 0.42), "c1": Color(DUST, 0.0), "rot": randf() * TAU,
 				"sq": 0.8, "layer": 0, "delay": dl})
 			if k % 2 == 0:
@@ -1128,8 +1247,8 @@ class SLayer extends Node2D:
 		var dir: Vector2 = (d.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		var h := sock(u, "head")
 		var a := dir.angle()
-		for i in 4:
-			arcwave(h, a, 0.62 - i * 0.05, 26.0, 240.0 + i * 20.0, 0.42, 6.0 - i, i * 0.06)
+		for i in 3:
+			arcwave(h, a, 0.62 - i * 0.05, 26.0, 240.0 + i * 25.0, 0.42, 6.0 - i, i * 0.07)
 		flare(h + dir * 20.0, 90.0, F_CORE, 0.14)
 		for k in 6:
 			var v := (dir * randf_range(220, 380)).rotated(randf_range(-0.45, 0.45))
@@ -1144,7 +1263,7 @@ class SLayer extends Node2D:
 		var p: Vector2 = d.get("p", Vector2.ZERO)
 		var dir: Vector2 = (d.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		flare(p + Vector2(0, -30), 110.0, F_CORE, 0.16)
-		ring(p, 20.0, 130.0, 0.35, Color(DUST, 0.8), 12.0, 0, SQ, 0.0, true)
+		bloom(p, 30.0, 110.0, Color(F_EDGE, 0.5), 0.25, SQ)
 		dust(p, dir, 6, 80.0, 240.0, 0.7, 0.45)
 		chips(p, 6, 360.0, 200.0)
 		arcwave(p - dir * 30.0, dir.angle(), 0.8, 30.0, 140.0, 0.3, 5.0)
@@ -1181,7 +1300,6 @@ class SLayer extends Node2D:
 			arcwave(h, dir.angle(), 1.4, 30.0, 200.0 + 40.0 * i, 0.5, 6.0 - i * 1.5, i * 0.07)
 		flare(sock(u, "furnace"), 160.0, F_CORE, 0.2)
 		bloom(u.global_position, 80.0, 260.0, Color(F_BODY, 0.4), 0.4, SQ)
-		ring(u.global_position, 40.0, 220.0, 0.4, Color(DUST, 0.7), 14.0, 0, SQ, 0.0, true)
 		dust(u.global_position, Vector2.ZERO, 8, 80.0, 220.0, 0.7, 0.42)
 		embers(sock(u, "furnace"), 10, 20.0, 160.0, 0.8, false, 200.0)
 		shake(u.global_position, 3.0)
@@ -1196,27 +1314,37 @@ class SLayer extends Node2D:
 		flare(f, 200.0, F_CORE, 0.22)
 		bloom(f, 100.0, 300.0, Color(F_BODY, 0.55), 0.35)
 		flames(f, -Vector2.from_angle(u.face_angle) * 200.0 + Vector2(0, -180), 8, 44.0, 0.5, 80.0)
-		ring(u.global_position, 50.0, 190.0, 0.3, Color(F_BODY, 0.8), 5.0, 2, SQ)
 		shake(u.global_position, 2.0)
 
-	## Impact: a bright fire shockwave to exactly 300 (stun), a dust wave to exactly 500 (slow), radial glowing
-	## cracks, rock slabs and debris, shake by power. Records ~120 at full power.
+	## Impact: a bright red shockwave to exactly `stun_r` (300, knock-up + stun: that disc stays lit for a moment),
+	## a thin red ring held at exactly `r` (500, slow) with a dust wave inside it, radial glowing cracks, rock slabs
+	## and debris, shake by power. Records ~120 at full power.
 	func _r_impact(u: Unit, d: Dictionary) -> void:
 		var o: Vector2 = d.get("p", u.global_position if u != null else Vector2.ZERO)
-		if u != null:
-			charges.erase(u.net_id)
+		var id := int(d.get("c", -1))
+		var power_guess := 0.0
+		if charges.has(id):
+			power_guess = clampf((t - float(charges[id].t0)) / 3.0, 0.0, 1.0)
+		charges.erase(id)
+		pending.erase(id)
+		var lp = leaps.get(id)
+		if lp is Dictionary:
+			power_guess = float(lp.pw)
+			if t - float(lp.t0) < float(lp.dur) + 0.4:
+				o = d.get("p", lp.to) if d.has("p") else lp.to
+		leaps.erase(id)
+		last_impact[id] = t
 		var dir: Vector2 = (d.get("dir", Vector2.RIGHT) as Vector2).normalized()
-		var pw := clampf(float(d.get("power", 0.0)), 0.0, 1.0)
+		var pw := clampf(float(d.get("power", power_guess)), 0.0, 1.0)
 		var rs := float(d.get("stun_r", 300.0))
 		var rr := float(d.get("r", 500.0))
 		var s := 0.55 + 0.45 * pw
 		var ip := o + dir * 50.0
 		flare(ip + Vector2(0, -30), 220.0 + 160.0 * pw, F_CORE, 0.22)
-		bloom(o, 150.0, rs * 2.4, Color(F_BODY, 0.38 + 0.25 * pw), 0.45)
-		spawn({"p": o, "life": 0.55, "kind": "rblast", "rs": rs, "r": rr, "pw": pw, "layer": 2}, false)
+		bloom(o, 150.0, rs * 2.0, Color(F_BODY, 0.38 + 0.25 * pw), 0.45)
+		spawn({"p": o, "life": 0.7, "kind": "rblast", "rs": rs, "r": rr, "pw": pw, "layer": 2}, false)
+		spawn({"p": o, "life": 0.7, "kind": "rblast", "rs": rs, "r": rr, "pw": pw, "layer": 0}, false)
 		spawn({"p": o, "life": 2.0, "kind": "scorch", "r": rs, "a": 0.22 + 0.16 * pw, "layer": 0}, false)
-		ring(o, 60.0, rs, 0.16, Color(F_CORE, 1.0), 12.0, 0, 1.0)
-		ring(o, rs, rr, 0.38, Color(DUST, 0.75), 7.0, 0, 1.0, 0.06)
 		var br: Array = []
 		var nb := 9 + int(4 * pw)
 		for i in nb:
@@ -1227,21 +1355,71 @@ class SLayer extends Node2D:
 		for k in ns:
 			var a := k * TAU / ns + randf_range(-0.15, 0.15)
 			var dv := Vector2(cos(a), sin(a))
-			slab(o + dv * randf_range(0.35, 0.9) * rs, randf_range(14.0, 24.0) * s, randf_range(360.0, 600.0) * s,
+			slab(o + dv * randf_range(0.35, 0.85) * rs, randf_range(14.0, 24.0) * s, randf_range(360.0, 600.0) * s,
 				randf_range(0.0, 0.08))
 		for k in 20:
 			var a := k * TAU / 20.0 + randf_range(-0.1, 0.1)
 			var dv := Vector2(cos(a), sin(a))
-			spawn({"p": o + dv * rr * 0.92, "v": dv * randf_range(60, 140), "drag": 2.2, "acc": Vector2(0, -12),
-				"life": randf_range(0.8, 1.1), "tex": SionFx.tex("puff"), "s0": 50.0, "s1": randf_range(100.0, 150.0),
+			spawn({"p": o + dv * rr * 0.86, "v": dv * randf_range(30, 70), "drag": 2.2, "acc": Vector2(0, -12),
+				"life": randf_range(0.8, 1.1), "tex": SionFx.tex("puff"), "s0": 50.0, "s1": randf_range(80.0, 110.0),
 				"c0": Color(DUST, 0.0), "cm": Color(DUST, 0.36), "c1": Color(DUST, 0.0), "rot": randf() * TAU,
 				"sq": 0.8, "layer": 0, "delay": 0.12 + randf_range(0.0, 0.06)})
 			if k % 2 == 0:
-				flames(o + dv * rs * 0.95, dv * 90.0 + Vector2(0, -200), 1, 40.0 * s, 0.45, 30.0, false, 0.05)
+				flames(o + dv * rs * 0.9, dv * 90.0 + Vector2(0, -200), 1, 40.0 * s, 0.45, 30.0, false, 0.05)
 		chips(o, 14, 600.0 * s, 300.0)
 		embers(o, 14, 60.0, 180.0, 1.0, false, 260.0)
 		smoke(o, 5, 90.0, 80.0, 1.3, 0.3)
 		shake(o, 4.0 + 9.0 * pw)
+
+	## R end leap (recast / channel end): Sion jumps `to` over `dur` (0.55 s) and slams there. A ground shadow runs
+	## along the arc, dust kicks off at the take-off, a red streak trails him; the slam itself is r_impact (if the
+	## kit does not send one within dur + 0.25 s, this layer plays it at `to` with the default radii).
+	func _r_leap(u: Unit, d: Dictionary) -> void:
+		var id := int(d.get("c", -1))
+		var from: Vector2 = d.get("p", u.global_position if u != null else Vector2.ZERO)
+		var to: Vector2 = d.get("to", from)
+		var dur := maxf(float(d.get("dur", 0.55)), 0.05)
+		var pw := 0.0
+		if charges.has(id):
+			pw = clampf((t - float(charges[id].t0)) / 3.0, 0.0, 1.0)
+		leaps[id] = {"t0": t, "from": from, "to": to, "dur": dur, "pw": pw, "dir": (to - from).normalized()}
+		var dv := (to - from).normalized() if to.distance_squared_to(from) > 1.0 else Vector2.RIGHT
+		dust(from, -dv, 7, 80.0, 220.0, 0.7, 0.45)
+		chips(from, 6, 380.0, 160.0)
+		crack(from, 40.0, 1.0, 0.6)
+		if u != null:
+			flare(sock(u, "furnace"), 120.0, F_BODY, 0.2)
+			flames(sock(u, "furnace"), -dv * 200.0 + Vector2(0, -120), 5, 40.0, 0.4, 60.0)
+		shake(from, 1.5)
+
+	## R hit terrain: a slam at the wall (the kit's r_impact, or this layer's own if none comes) + crash debris
+	## thrown back off the wall + Sion dazed 0.5 s (a small ring of red sparks circling over his head).
+	func _r_wall(u: Unit, d: Dictionary) -> void:
+		var id := int(d.get("c", -1))
+		var o: Vector2 = d.get("p", u.global_position if u != null else Vector2.ZERO)
+		var dir: Vector2 = (d.get("dir", Vector2.from_angle(u.face_angle) if u != null else Vector2.RIGHT) as Vector2).normalized()
+		var pw := 0.0
+		if charges.has(id):
+			pw = clampf((t - float(charges[id].t0)) / 3.0, 0.0, 1.0)
+		var wall := o + dir * 70.0
+		flare(wall + Vector2(0, -60), 200.0, F_CORE, 0.18)
+		for k in 14:
+			var a := (-dir).angle() + randf_range(-1.2, 1.2)
+			spawn({"p": wall + Vector2(randf_range(-20, 20), randf_range(-10, 10)), "v": Vector2.from_angle(a) * randf_range(160, 420) * Vector2(1, SQ),
+				"z": randf_range(20.0, 120.0), "vz": randf_range(200.0, 520.0), "g": GRAV, "bounce": 0.3,
+				"life": randf_range(0.8, 1.2), "kind": "chip", "s0": randf_range(5.0, 12.0), "rot": randf() * TAU,
+				"av": randf_range(-14, 14), "c0": ROCK.lightened(randf() * 0.25), "fade": 0.7, "layer": 1, "shadow": true}, false)
+		for k in 3:
+			slab(wall + dir.orthogonal() * randf_range(-60, 60), randf_range(16.0, 24.0), randf_range(260.0, 380.0), 0.02 * k, 0.6)
+		dust(wall, -dir, 8, 100.0, 260.0, 0.9, 0.5)
+		smoke(wall + Vector2(0, -40), 4, 80.0, 60.0, 1.2, 0.35)
+		sparks(wall + Vector2(0, -40), -dir, 12, 520.0, 1.2, 40.0)
+		if u != null:
+			spawn({"p": u.global_position, "fu": u.net_id, "off": SionFx.socket_offset(u, "head") + Vector2(0, -36),
+				"life": 0.5, "kind": "daze", "layer": 2}, false)
+		shake(o, 6.0 + 4.0 * pw)
+		if t - float(last_impact.get(id, -99.0)) > 0.15:
+			pending[id] = {"t": t, "d": {"c": id, "p": o, "dir": dir, "power": pw, "r": 500.0, "stun_r": 300.0}}
 
 	func _r_hit(v: Unit, dir: Vector2, champ: bool) -> void:
 		var hp := SionFx.hitpos(v)
@@ -1265,18 +1443,17 @@ class SLayer extends Node2D:
 		sparks(f, Vector2(0, -1), 10, 300.0, 1.2, 10.0)
 		smoke(f, 4, 60.0, 60.0, 1.3, 0.45)
 
-	## Rise: cold fire bursts out of the grate, frost wisps spill out, a cold flash ring. Records ~60.
+	## Rise: red soul fire bursts out of the grate, wisps and black smoke spill out. Records ~60.
 	func _z_rise(u: Unit, _d: Dictionary) -> void:
 		if u == null:
 			return
 		falls.erase(u.net_id)
 		var f := sock(u, "furnace")
 		var o := u.global_position
-		flare(f, 230.0, G_CORE, 0.26)
-		bloom(f, 120.0, 330.0, Color(G_BODY, 0.55), 0.5)
-		bloom(o, 120.0, 420.0, Color(G_EDGE, 0.4), 0.55, SQ)
-		ring(o, 40.0, 240.0, 0.45, Color(G_BODY, 0.95), 7.0, 2, SQ)
-		ring(o, 30.0, 170.0, 0.6, Color(G_WISP, 0.6), 18.0, 0, SQ, 0.08, true)
+		flare(f, 230.0, Z_CORE, 0.26)
+		bloom(f, 120.0, 330.0, Color(Z_BODY, 0.55), 0.5)
+		bloom(o, 120.0, 420.0, Color(Z_EDGE, 0.4), 0.55, SQ)
+		dust(o, Vector2.ZERO, 8, 80.0, 200.0, 0.8, 0.4, DUST, 0)
 		flames(f, Vector2(0, -320), 12, 48.0, 0.6, 120.0, true)
 		flames(f, Vector2(0, -200), 8, 34.0, 0.7, 160.0, true, 0.12)
 		embers(f, 14, 30.0, 140.0, 1.2, true, 160.0)
@@ -1284,7 +1461,7 @@ class SLayer extends Node2D:
 			var a := randf() * TAU
 			wisp(f, -1, 0.9, 22.0, true, Vector2(0, -40), null, "", randf() * 0.2, false,
 				f + Vector2(cos(a) * 140.0, sin(a) * 60.0 - 120.0))
-		smoke(f, 4, 60.0, 60.0, 1.2, 0.3, ASH_SH)
+		smoke(f, 5, 64.0, 70.0, 1.3, 0.4, Z_SMOKE)
 		shake(o, 4.0)
 
 	func _z_surge(u: Unit, d: Dictionary) -> void:
@@ -1292,12 +1469,12 @@ class SLayer extends Node2D:
 			return
 		surges[u.net_id] = {"t0": t, "dur": float(d.get("dur", 2.5)), "acc": 0.0, "last": u.global_position}
 		var o := u.global_position
-		flare(sock(u, "furnace"), 140.0, G_CORE, 0.2)
-		ring(o, 40.0, 190.0, 0.35, Color(G_BODY, 0.9), 5.0, 2, SQ)
-		dust(o, Vector2.ZERO, 6, 70.0, 220.0, 0.6, 0.3, G_WISP, 0)
+		flare(sock(u, "furnace"), 140.0, Z_CORE, 0.2)
+		dust(o, Vector2.ZERO, 6, 70.0, 220.0, 0.6, 0.3, DUST, 0)
+		smoke(sock(u, "furnace"), 3, 50.0, 60.0, 0.9, 0.4, Z_SMOKE)
 		embers(sock(u, "furnace"), 8, 20.0, 120.0, 0.8, true, 160.0)
 
-	## Crumble: the body shatters into ash chunks + cold sparks, the cold fire goes out in a last wisp. Records ~60.
+	## Crumble: the body shatters into dark ash chunks + red sparks, the soul fire goes out in black smoke. Records ~60.
 	func _z_crumble(u: Unit, _d: Dictionary) -> void:
 		if u == null:
 			return
@@ -1313,27 +1490,41 @@ class SLayer extends Node2D:
 				"vz": randf_range(80.0, 330.0), "g": GRAV, "bounce": 0.25, "life": randf_range(0.9, 1.4), "kind": "chip",
 				"s0": randf_range(5.0, 11.0), "rot": randf() * TAU, "av": randf_range(-10, 10),
 				"c0": (ASH if k % 3 else ASH_SH).lightened(randf() * 0.15), "fade": 0.6, "layer": 1, "shadow": true})
-		flare(f, 160.0, G_CORE, 0.2)
-		bloom(f, 120.0, 260.0, Color(G_BODY, 0.45), 0.5)
+		flare(f, 160.0, Z_CORE, 0.2)
+		bloom(f, 120.0, 260.0, Color(Z_BODY, 0.45), 0.5)
 		sparks(f, Vector2.ZERO, 16, 380.0, PI, 20.0, true)
 		embers(f, 10, 30.0, 110.0, 1.3, true, 120.0)
 		dust(o, Vector2.ZERO, 10, 90.0, 200.0, 1.0, 0.5, ASH, 0)
-		smoke(f, 6, 70.0, 70.0, 1.6, 0.35, ASH_SH)
-		ring(o, 40.0, 170.0, 0.5, Color(G_EDGE, 0.7), 4.0, 2, SQ)
+		smoke(f, 6, 70.0, 70.0, 1.6, 0.4, Z_SMOKE)
 		shake(o, 3.0)
 
 	# -------------------------------------------------------------- states --
 	func _update_states(delta: float) -> void:
-		# Q charge: embers sucked into the axe, smoke from the furnace.
+		# Q charge, from the synced state: start (also for a client that only now sees him), steps, ready, end.
+		for ch in world.champions.values():
+			if is_instance_valid(ch) and not ch.dead and SionFx.kit(ch) != null and SionFx.action(ch) == 1 \
+					and not qs.has(ch.net_id):
+				_q_state(ch)
 		for id in qs.keys():
 			var u := unit(id)
-			if u == null or (SionFx.action(u) != 1 and t - float(qs[id].t0) > 0.3):
+			var st: Dictionary = qs[id]
+			if u == null or (SionFx.action(u) != 1 and SionFx.debug_held < 0.0 and t - float(st.t0) > 0.3):
 				qs.erase(id)
 				continue
+			var held := q_held(u, st)
+			st.held = held
+			var z := SionFx.q_zone(held)
+			if int(z.step) != int(st.step):
+				st.step = int(z.step)
+				st.step_t = t
+			# displayed outer radius: snaps to each step in ~0.07 s (the 8 steps stay readable)
+			var want: float = z.outer
+			st.show = want if float(st.show) <= 0.0 else move_toward(float(st.show), want, delta * 1400.0)
+			if bool(z.ready) and float(st.ready) < 0.0:
+				_q_ready(u, {})
 			if not u.is_visible_in_tree():
 				continue
-			var st: Dictionary = qs[id]
-			var k := clampf((t - float(st.t0)) / Q_TIME, 0.0, 1.0)
+			var k := clampf(held / Q_TIME, 0.0, 1.0)
 			st.acc += delta * (8.0 + 24.0 * k)
 			while float(st.acc) >= 1.0:
 				st.acc -= 1.0
@@ -1374,7 +1565,6 @@ class SLayer extends Node2D:
 				var R := SionFx.shell_r(u)
 				bloom(c, R * 0.8, R * 2.0, Color(F_BODY, 0.7), 0.3)
 				flare(c, R * 1.2, F_CORE, 0.14)
-				ring(u.global_position, R * 0.7, R * 1.3, 0.35, Color(F_CORE, 0.95), 5.0, 2, SQ)
 				embers(c, 10, R * 0.5, 120.0, 0.8, false, 160.0)
 			if u.is_visible_in_tree() and randf() < delta * 10.0:
 				var a := randf() * TAU
@@ -1420,7 +1610,7 @@ class SLayer extends Node2D:
 			if randf() < delta * (18.0 + 40.0 * sp):
 				sparks(gtip, -fd + side * 0.3, 2, 300.0 + 300.0 * sp, 0.6, 6.0)
 			st.gacc += moved
-			if float(st.gacc) > 36.0:
+			if float(st.gacc) > 56.0:
 				st.gacc = 0.0
 				var prev: Vector2 = st.tip
 				spawn({"p": prev, "to": gtip, "life": 0.9 + 0.6 * sp, "kind": "groove", "layer": 0, "w": 5.0 + 3.0 * sp})
@@ -1431,6 +1621,29 @@ class SLayer extends Node2D:
 						flames(sock(u, sname), -fd * 520.0 + Vector2(0, -90), 1, 40.0, 0.32, 30.0)
 				if randf() < delta * 8.0:
 					embers(sock(u, "furnace"), 1, 20.0, 60.0, 0.6, false, 40.0)
+		# R end leap: a red streak trails him in the air; if no r_impact came by landing + 0.25 s, slam here.
+		for id in leaps.keys():
+			var lp: Dictionary = leaps[id]
+			var el := t - float(lp.t0)
+			if el > float(lp.dur) + 0.25:
+				leaps.erase(id)
+				if t - float(last_impact.get(id, -99.0)) > el:
+					_r_impact(any_unit(id), {"c": id, "p": lp.to, "dir": lp.dir, "power": lp.pw})
+				continue
+			var u := unit(id)
+			if u != null and u.is_visible_in_tree() and el < float(lp.dur):
+				var fp := sock(u, "furnace")
+				var prev: Vector2 = lp.get("last", fp)
+				lp.last = fp
+				if prev.distance_squared_to(fp) > 4.0:
+					spawn({"p": fp, "to": prev - (fp - prev) * 0.6, "life": 0.28, "kind": "streak", "s0": 7.0,
+						"c0": Color(F_BODY, 0.8), "c1": Color(F_EDGE, 0.0), "layer": 2}, false)
+		# R wall crash: the slam this layer plays itself when the kit sent no r_impact.
+		for id in pending.keys():
+			if t - float(pending[id].t) > 0.12:
+				var pd: Dictionary = pending[id].d
+				pending.erase(id)
+				_r_impact(any_unit(id), pd)
 		# z_fall gutter: sputtering smoke and dying sparks.
 		for id in falls.keys():
 			var st: Dictionary = falls[id]
@@ -1445,7 +1658,7 @@ class SLayer extends Node2D:
 				smoke(fp, 1, 44.0, 60.0, 1.2, 0.4)
 			if randf() < delta * 10.0 * k:
 				sparks(fp, Vector2(0, -1), 1, 160.0, 1.3, 6.0)
-		# Death Surge: frost speed trail.
+		# Death Surge: red speed trail + black smoke.
 		for id in surges.keys():
 			var st: Dictionary = surges[id]
 			var u := unit(id)
@@ -1469,14 +1682,15 @@ class SLayer extends Node2D:
 					var lat := side * float(sg) * randf_range(10.0, 30.0)
 					var hy := Vector2(0, -randf_range(10, 60))
 					spawn({"p": pos + lat + hy, "to": pos + lat - dv * (60.0 + 80.0 * k) + hy,
-						"life": 0.3, "kind": "streak", "s0": 3.0 * k + 1.0, "c0": Color(G_WISP, 0.6 * k), "c1": Color(G_EDGE, 0.0),
+						"life": 0.3, "kind": "streak", "s0": 3.0 * k + 1.0, "c0": Color(Z_WISP, 0.6 * k), "c1": Color(Z_EDGE, 0.0),
 						"layer": 2})
 				spawn({"p": pos - dv * 30.0, "v": -dv * 60.0, "drag": 2.0, "life": 0.6, "tex": SionFx.tex("puff"),
-					"s0": 36.0, "s1": 80.0, "c0": Color(G_WISP, 0.0), "cm": Color(G_WISP, 0.22 * k), "c1": Color(G_EDGE, 0.0),
+					"s0": 36.0, "s1": 80.0, "c0": Color(Z_SMOKE, 0.0), "cm": Color(Z_SMOKE, 0.3 * k), "c1": Color(Z_SMOKE, 0.0),
 					"rot": randf() * TAU, "sq": 0.8, "layer": 0})
 			if randf() < delta * 12.0 * k:
 				embers(sock(u, "furnace"), 1, 16.0, 60.0, 0.6, true, 30.0)
-		# Zombie loop: frost wisps from the grate and the body, decay ash falling (cracks are drawn in the body pass).
+		# Zombie loop: red soul-fire wisps from the grate and the body, black smoke, dark ash falling (cracks are
+		# drawn in the body pass).
 		for ch in world.champions.values():
 			if not is_instance_valid(ch) or SionFx.kit(ch) == null:
 				continue
@@ -1505,8 +1719,13 @@ class SLayer extends Node2D:
 				var p: Vector2 = ch.global_position + Vector2(randf_range(-0.4, 0.4) * R, 0)
 				spawn({"p": p, "z": randf_range(20.0, R * 0.9), "v": Vector2(randf_range(-30, 30), 0), "vz": randf_range(0.0, 60.0),
 					"g": 260.0, "life": randf_range(0.7, 1.1), "kind": "ash", "s0": randf_range(2.5, 4.5),
-					"rot": randf() * TAU, "av": randf_range(-6, 6), "c0": G_CORE, "cm": G_BODY, "c1": Color(ASH_SH, 0.0),
-					"layer": 2})
+					"rot": randf() * TAU, "av": randf_range(-6, 6), "c0": Z_BODY, "cm": ASH, "c1": Color(ASH_SH, 0.0),
+					"layer": 1})
+			zs.s = float(zs.get("s", 0.0)) + delta * (2.5 + 4.0 * decay)
+			while float(zs.s) >= 1.0:
+				zs.s -= 1.0
+				var nm2: String = ["furnace", "shoulder_L", "shoulder_R", "head"][randi() % 4]
+				smoke(sock(ch, nm2), 1, 44.0 + 20.0 * decay, 70.0, 1.0, 0.32 + 0.12 * decay, Z_SMOKE)
 		# E projectiles: dust under the roar, smoke/dust trail behind a hurled unit.
 		for pid in projs.keys():
 			var st: Dictionary = projs[pid]
@@ -1568,7 +1787,6 @@ class SLayer extends Node2D:
 		else:
 			dust(pos, dv, 6, 80.0, 180.0, 0.7, 0.5)
 			chips(pos, 5, 300.0, 160.0)
-			ring(pos, 16.0, 100.0, 0.35, Color(DUST, 0.7), 10.0, 0, SQ, 0.0, true)
 			flare(pos + Vector2(0, -20), 70.0, F_CORE, 0.12)
 			shake(pos, 1.5)
 
@@ -1585,6 +1803,7 @@ class SCanvas extends Node2D:
 		var us0 := Time.get_ticks_usec()
 		if which == 0:
 			_states_ground()
+			_leaps_ground()
 			if SionFx.profile_kinds:
 				SionFx.sub["state0"] = int(SionFx.sub.get("state0", 0)) + Time.get_ticks_usec() - us0
 		for q in lay.parts:
@@ -1651,7 +1870,7 @@ class SCanvas extends Node2D:
 				draw_texture_rect(SionFx.tex("glow"), Rect2(pos - Vector2.ONE * s * 1.6, Vector2.ONE * s * 3.2), false, col)
 				return
 			"ash":
-				# a decay flake: frost-edged ash tumbling down (width follows a flip)
+				# a decay flake: red-edged dark ash tumbling down (width follows a flip)
 				var col := _col(q, f)
 				var s: float = q.s0
 				var w := absf(cos(float(q.rot))) * s + 0.6
@@ -1660,14 +1879,14 @@ class SCanvas extends Node2D:
 				draw_set_transform(Vector2.ZERO)
 				return
 			"fwisp":
-				# grave-frost wisp: a wavy rising tongue (3 stacked flames) on the additive canvas
+				# zombie soul wisp: a wavy rising tongue (3 stacked flames) on the additive canvas
 				var al := sin(f * PI) * 0.95
 				var s: float = float(q.s0) * (1.0 - f * 0.3)
 				var ph: float = float(q.get("ph", 0.0)) + float(q.t) * 5.0
 				var tx := SionFx.tex("flame")
 				for j in 3:
 					var o := Vector2(sin(ph + j * 1.3) * 5.0, j * s * 0.35)
-					var c := G_CORE.lerp(G_EDGE, j / 2.0)
+					var c := Z_CORE.lerp(Z_EDGE, j / 2.0)
 					draw_set_transform(pos + o, -PI * 0.5 + sin(ph + j) * 0.25, Vector2(1.0, 0.55))
 					draw_texture_rect(tx, Rect2(-Vector2.ONE * s * 0.5, Vector2.ONE * s), false, Color(c, al * (0.8 - j * 0.2)))
 				draw_set_transform(Vector2.ZERO)
@@ -1745,7 +1964,11 @@ class SCanvas extends Node2D:
 				return
 			"qscorch":
 				var a: float = float(q.a) * (1.0 - smoothstep(0.35, 1.0, f))
-				draw_colored_polygon(SCanvas.cone(q.p, q.dir, 0.0, float(q.reach), float(q.reach)), Color(SMOKE, a))
+				var z: Dictionary = q.zn
+				draw_colored_polygon(SionFx.q_poly(q.p, q.dir, z, float(z.inner), float(z.outer)), Color(SMOKE, a))
+				return
+			"qzone":
+				_qzone(q, f)
 				return
 			"qfront":
 				_qfront(q, f)
@@ -1760,6 +1983,15 @@ class SCanvas extends Node2D:
 				return
 			"rblast":
 				_rblast(q, f)
+				return
+			"daze":
+				var gl := SionFx.tex("glow")
+				var al := clampf(f / 0.1, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, f))
+				for j in 3:
+					var a := float(q.t) * 11.0 + j * TAU / 3.0
+					var sp := pos + Vector2(cos(a) * 24.0, sin(a) * 9.0)
+					draw_texture_rect(gl, Rect2(sp - Vector2.ONE * 9.0, Vector2.ONE * 18.0), false, Color(F_BODY, 0.8 * al))
+					draw_circle(sp, 2.5, Color(F_CORE, al))
 				return
 		# default: a textured sprite (optionally stretched along its velocity)
 		var col := _col(q, f)
@@ -1811,7 +2043,7 @@ class SCanvas extends Node2D:
 	func _crack(q: Dictionary, f: float) -> void:
 		var hot: float = float(q.get("hot", 0.0)) * clampf(1.0 - f * 1.5, 0.0, 1.0)
 		var a := pow(1.0 - f, 1.6)
-		var frost := bool(q.get("frost", false))
+		var zom := bool(q.get("zom", false))
 		var wm: float = q.get("w", 1.0)
 		var grow := clampf(f / 0.12, 0.0, 1.0)
 		var segs: PackedVector2Array
@@ -1831,9 +2063,9 @@ class SCanvas extends Node2D:
 			return
 		draw_multiline(segs, Color(SCORCH, 0.6 * a), 3.5 * wm)
 		if hot > 0.0:
-			var hc := (G_BODY if frost else F_BODY).lerp(G_EDGE if frost else F_EDGE, 1.0 - hot)
+			var hc := (Z_BODY if zom else F_BODY).lerp(Z_EDGE if zom else F_EDGE, 1.0 - hot)
 			draw_multiline(segs, Color(hc, hot), 2.0 * wm)
-			draw_multiline(segs, Color(G_CORE if frost else F_CORE, hot * hot), 1.0 * wm)
+			draw_multiline(segs, Color(Z_CORE if zom else F_CORE, hot * hot), 1.0 * wm)
 
 	## Q crack network after the release (or on cancel): white-hot, then ember, then dark scorched lines.
 	func _qcracks(q: Dictionary, f: float) -> void:
@@ -1859,8 +2091,8 @@ class SCanvas extends Node2D:
 			if which == 2:
 				var hg := heat * clampf(1.0 - float(q.t) / 0.45, 0.0, 1.0)
 				if hg > 0.0:
-					draw_polyline(pts, Color(F_EDGE, 0.45 * hg), 9.0 * w, true)
-					draw_polyline(pts, Color(F_BODY, hg), 3.0 * w, true)
+					draw_polyline(pts, Color(F_EDGE, 0.35 * hg), 6.0 * w, true)
+					draw_polyline(pts, Color(F_BODY, 0.85 * hg), 2.2 * w, true)
 				continue
 			draw_polyline(pts, Color(SCORCH, 0.6 * a), 5.0 * w)
 			if hot > 0.0:
@@ -1892,34 +2124,80 @@ class SCanvas extends Node2D:
 				out.append(pts[i])
 		return out
 
-	static func cone(o: Vector2, dir: Vector2, s0: float, s1: float, reach := 750.0) -> PackedVector2Array:
-		var side := dir.orthogonal()
-		var w0 := lerpf(Q_W0, Q_W1, s0 / reach)
-		var w1 := lerpf(Q_W0, Q_W1, s1 / reach)
-		return PackedVector2Array([o + dir * s0 - side * w0, o + dir * s1 - side * w1, o + dir * s1 + side * w1, o + dir * s0 + side * w0])
+	## The Q area as a soft-gradient fill between radii r0 and r1 from the apex: colour c0 on the inner arc, c1 on
+	## the outer arc (one triangle-array command).
+	func zone_fill(o: Vector2, dir: Vector2, z: Dictionary, r0: float, r1: float, c0: Color, c1: Color, n := 10) -> void:
+		var apex := o - dir * float(z.back)
+		var half: float = z.half_angle
+		var a0 := dir.angle()
+		var vtx := PackedVector2Array()
+		var col := PackedColorArray()
+		var idx := PackedInt32Array()
+		for i in n + 1:
+			var d := Vector2.from_angle(a0 - half + 2.0 * half * i / n)
+			vtx.append(apex + d * r0)
+			vtx.append(apex + d * r1)
+			col.append(c0)
+			col.append(c1)
+			if i < n:
+				var k := i * 2
+				idx.append_array([k, k + 1, k + 2, k + 2, k + 1, k + 3])
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, vtx, col)
 
-	## The eruption front: a bright band across the cone racing outward, a lit wake behind it.
+	## An arc of the zone at radius r from the apex (front edge), as a polyline.
+	func zone_arc(o: Vector2, dir: Vector2, z: Dictionary, r: float, col: Color, w: float, n := 10) -> void:
+		var apex := o - dir * float(z.back)
+		var half: float = z.half_angle
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			pts.append(apex + Vector2.from_angle(dir.angle() - half + 2.0 * half * i / n) * r)
+		draw_polyline(pts, col, w, true)
+
+	## The outline of the zone between r0 and r1 (closed).
+	func zone_line(o: Vector2, dir: Vector2, z: Dictionary, r0: float, r1: float, col: Color, w: float) -> void:
+		var pts := SionFx.q_poly(o, dir, z, r0, r1)
+		pts.append(pts[0])
+		draw_polyline(pts, col, w, true)
+
+	## The Q hit area flashing at release (or fading out on cancel). Ground pass: crimson fill + edge;
+	## glow pass: hot outline (slam) / red outline (flail).
+	func _qzone(q: Dictionary, f: float) -> void:
+		var z: Dictionary = q.zn
+		var o: Vector2 = q.p
+		var dir: Vector2 = q.dir
+		var hot := bool(q.get("hot", false))
+		var a: float = float(q.a) * pow(1.0 - f, 1.5)
+		var r0: float = z.inner
+		var r1: float = z.outer
+		if which == 0:
+			zone_fill(o, dir, z, r0, r1, Color(Q_BODY, (0.3 if hot else 0.22) * a), Color(Q_BODY, (0.5 if hot else 0.36) * a))
+			zone_line(o, dir, z, r0, r1, Color(Q_EDGE, 0.9 * a), 2.5)
+		else:
+			zone_line(o, dir, z, r0, r1, Color(Q_HOT if hot else Q_EDGE, 0.8 * a), 3.0)
+			if hot:
+				zone_fill(o, dir, z, r0, r1, Color(Q_EDGE, 0.0), Color(Q_EDGE, 0.35 * a))
+
+	## The eruption front: a bright arc across the cone racing outward from Sion, a lit red wake behind it.
 	func _qfront(q: Dictionary, f: float) -> void:
-		var reach: float = q.reach
+		var z: Dictionary = q.zn
 		var dir: Vector2 = q.dir
 		var o: Vector2 = q.p
-		var s := clampf(float(q.t) * SMASH_WAVE, 60.0, reach)
-		var hw := lerpf(Q_W0, Q_W1, s / reach)
-		var side := dir.orthogonal()
+		var back: float = z.back
+		var r1: float = z.outer
+		var r := clampf(back + 60.0 + float(q.t) * SMASH_WAVE, back + 60.0, r1)
 		var a: float = float(q.a) * (1.0 - smoothstep(0.55, 1.0, f))
 		var pts := PackedVector2Array()
 		var hws := PackedFloat32Array()
 		var als := PackedFloat32Array()
 		for i in 9:
 			var l := lerpf(-1.0, 1.0, i / 8.0)
-			pts.append(o + dir * (s - 30.0 * (1.0 - l * l)) + side * hw * l)
+			pts.append(SionFx.q_at(o, dir, z, r, l))
 			hws.append(18.0)
-			als.append(a * (1.0 - 0.6 * absf(l)))
+			als.append(a * (1.0 - 0.5 * absf(l)))
 		SionFx.ribbon(self, pts, hws, als, Color(F_CORE, 0.95), Color(F_EDGE, 0.0), 0.3)
-		var tail := maxf(s - 260.0, 60.0)
-		if s > tail + 1.0:
-			var poly := SCanvas.cone(o, dir, tail, s, reach)
-			draw_polygon(poly, PackedColorArray([Color(F_EDGE, 0.0), Color(F_BODY, 0.28 * a), Color(F_BODY, 0.28 * a), Color(F_EDGE, 0.0)]))
+		var tail := maxf(r - 260.0, float(z.inner))
+		if r > tail + 1.0:
+			zone_fill(o, dir, z, tail, r, Color(F_EDGE, 0.0), Color(F_BODY, 0.3 * a))
 
 	func _wblast(q: Dictionary, f: float) -> void:
 		var r: float = q.r
@@ -1937,26 +2215,38 @@ class SCanvas extends Node2D:
 			var an := i * TAU / n + sin(i * 7.3) * 0.08
 			var dv := Vector2(cos(an), sin(an))
 			var L := (40.0 + 24.0 * sin(i * 3.1 + float(q.t) * 20.0)) * (1.0 - f * 0.7)
-			draw_set_transform((q.p as Vector2) + dv * (rr + L * 0.3), an, Vector2(1.6, 0.7))
+			draw_set_transform((q.p as Vector2) + dv * (rr - L * 0.45), an, Vector2(1.6, 0.7))
 			draw_texture_rect(tx, Rect2(-Vector2.ONE * L * 0.5, Vector2.ONE * L), false, Color(F_BODY, 0.8 * a))
 		draw_set_transform(Vector2.ZERO)
 
+	## R slam. Glow pass: a bright red shockwave racing to exactly rs, the stun disc staying lit for a moment, a
+	## dimmer wave on to rr. Ground pass: the stun circle (rs) and the slow circle (rr) as held lines (true radii).
 	func _rblast(q: Dictionary, f: float) -> void:
 		var rs: float = q.rs
 		var rr: float = q.r
 		var pw: float = q.pw
-		var g := clampf(f / 0.28, 0.0, 1.0)
+		var o: Vector2 = q.p
+		var tt: float = q.t
+		var g := clampf(tt / 0.16, 0.0, 1.0)
 		var r1 := lerpf(rs * 0.15, rs, 1.0 - pow(1.0 - g, 3.0))
-		var a := 1.0 - smoothstep(0.35, 1.0, f)
-		SionFx.band(self, q.p, r1, 54.0 + 20.0 * pw, Color(F_BODY, (0.6 + 0.3 * pw) * a), 1.0, 64, 0.35, 0.0)
-		SionFx.band(self, q.p, r1, 14.0, Color(F_CORE, a), 1.0, 64)
-		var g2 := clampf((f - 0.08) / 0.5, 0.0, 1.0)
+		var hold := 1.0 - smoothstep(0.45, 1.0, f)
+		var g2 := clampf((tt - 0.06) / 0.3, 0.0, 1.0)
+		var r2 := lerpf(rs, rr, 1.0 - pow(1.0 - g2, 2.0))
+		if which == 0:
+			draw_circle(o, r1, Color(F_EDGE, 0.16 * hold))
+			draw_arc(o, r1, 0.0, TAU, 64, Color(F_BODY, 0.9 * hold), 4.0)
+			if g2 > 0.0:
+				draw_arc(o, r2, 0.0, TAU, 72, Color(F_EDGE, 0.75 * hold), 3.0)
+			return
+		var a := 1.0 - smoothstep(0.25, 0.8, f)
+		SionFx.band(self, o, r1, 54.0 + 20.0 * pw, Color(F_BODY, (0.6 + 0.3 * pw) * a), 1.0, 64, 0.35, 0.0)
+		SionFx.band(self, o, r1, 14.0, Color(F_CORE, a), 1.0, 64)
+		draw_circle(o, r1, Color(F_EDGE, 0.14 * hold))
 		if g2 > 0.0:
-			var r2 := lerpf(rs, rr, 1.0 - pow(1.0 - g2, 2.0))
-			SionFx.band(self, q.p, r2, 26.0, Color(F_EDGE, 0.35 * (1.0 - g2)), 1.0, 64, 0.0, 0.0)
+			SionFx.band(self, o, r2, 26.0, Color(F_EDGE, 0.45 * (1.0 - g2 * 0.5) * hold), 1.0, 64, 0.0, 0.0)
 
-	## AA trail: tapered ribbon whose head sweeps along pts, tail catching up. Body pass: steel (frost: frost-white);
-	## glow pass (rim): ember (frost: frost blue) + a hot leading edge.
+	## AA trail: tapered ribbon whose head sweeps along pts, tail catching up. Body pass: steel (zombie: red);
+	## glow pass (rim): ember (zombie: deep red) + a hot leading edge.
 	func _smear(q: Dictionary, f: float) -> void:
 		var src: PackedVector2Array = q.pts
 		var n := src.size()
@@ -1976,17 +2266,17 @@ class SCanvas extends Node2D:
 			pts.append(src[i])
 			hws.append(w * (0.12 + 0.88 * k * k) * (1.15 if bool(q.get("heavy", false)) else 1.0))
 			als.append(fade * (0.2 + 0.8 * k))
-		var frost := bool(q.get("frost", false))
+		var zom := bool(q.get("zom", false))
 		if bool(q.get("rim", false)):
-			SionFx.ribbon(self, pts, hws, als, Color(G_BODY if frost else F_EMBER, 0.75), Color(G_EDGE if frost else F_EDGE, 0.0), 0.25)
+			SionFx.ribbon(self, pts, hws, als, Color(Z_BODY if zom else F_EMBER, 0.75), Color(Z_EDGE if zom else F_EDGE, 0.0), 0.25)
 			var edge := PackedVector2Array()
 			for i in pts.size():
 				var a := pts[maxi(i - 1, 0)]
 				var b := pts[mini(i + 1, pts.size() - 1)]
 				edge.append(pts[i] + (b - a).orthogonal().normalized() * hws[i] * 0.35)
-			draw_polyline(edge, Color(G_CORE if frost else F_CORE, 0.85 * fade), 2.2, true)
-		elif frost:
-			SionFx.ribbon(self, pts, hws, als, Color(G_WISP, 0.75), Color(G_BODY, 0.0), 0.35)
+			draw_polyline(edge, Color(Z_CORE if zom else F_CORE, 0.85 * fade), 2.2, true)
+		elif zom:
+			SionFx.ribbon(self, pts, hws, als, Color(Z_WISP, 0.75), Color(Z_BODY, 0.0), 0.35)
 		else:
 			SionFx.ribbon(self, pts, hws, als, Color(IRON, 0.55), Color(IRON_SH, 0.0), 0.6)
 			var hw2 := PackedFloat32Array()
@@ -1995,14 +2285,14 @@ class SCanvas extends Node2D:
 			SionFx.ribbon(self, pts, hw2, als, Color(STEEL, 0.9), Color(STEEL, 0.0), 0.3)
 
 	func _wisp(q: Dictionary, f: float) -> void:
-		var frost := bool(q.get("frost", false))
+		var zom := bool(q.get("zom", false))
 		var s: float = q.s0
 		var p: Vector2 = q.p
 		var v: Vector2 = q.get("v", Vector2.ZERO)
 		var al := clampf(f / 0.1, 0.0, 1.0)
-		var core := G_CORE if frost else F_CORE
-		var bodyc := G_BODY if frost else F_BODY
-		var edge := G_EDGE if frost else F_EDGE
+		var core := Z_CORE if zom else F_CORE
+		var bodyc := Z_BODY if zom else F_BODY
+		var edge := Z_EDGE if zom else F_EDGE
 		var gl := SionFx.tex("glow")
 		if bool(q.get("small", false)):
 			draw_texture_rect(gl, Rect2(p - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, Color(bodyc, 0.6 * al))
@@ -2023,7 +2313,7 @@ class SCanvas extends Node2D:
 		var half: float = q.half
 		var al := (1.0 - f) * clampf(f / 0.12, 0.0, 1.0)
 		var w: float = float(q.w) * (1.0 - f * 0.5)
-		var lite := G_WISP if bool(q.get("frost", false)) else F_CORE
+		var lite := Z_WISP if bool(q.get("zom", false)) else F_BODY.lerp(F_CORE, 0.5)
 		# distortion = a light line with a dark line just inside it (refraction look), squashed to the ground plane
 		var pts := PackedVector2Array()
 		var pts2 := PackedVector2Array()
@@ -2061,37 +2351,57 @@ class SCanvas extends Node2D:
 		draw_line(pos + Vector2(s * 0.5, -s * 0.6), pos + Vector2(s * 0.6, -s * 0.1), Color(BRONZE, 0.8 * a), 1.5, true)
 
 	# ------------------------------------------------------------ states --
+	## Q telegraph (ground pass, normal blend), League's shape exactly: a faint outline + faint fill of the full
+	## 2 s area, the current step's area filled crimson (brighter toward its front), its front arc bright. At 1 s
+	## (stun ready) the fill and every edge clearly intensify. Only drawn while the local player sees Sion.
 	func _states_ground() -> void:
 		var t: float = lay.t
 		for id in lay.qs:
 			var u := lay.unit(id)
-			if u == null or not u.is_visible_in_tree():
+			var va := SionFx.seen_a(lay.world, u)
+			if va <= 0.0:
 				continue
 			var st: Dictionary = lay.qs[id]
-			var e := minf(t - float(st.t0), Q_TIME)
-			var o: Vector2 = st.o
+			var held: float = st.get("held", 0.0)
+			var z := SionFx.q_zone(held)
+			var o := u.global_position
 			var dir: Vector2 = st.dir
-			var reach: float = st.reach
-			var ready := float(st.ready) >= 0.0
-			var front := lay.q_front(st, e)
-			var k := e / Q_TIME
-			# full hitbox, faint; the charged part tinted ember (brighter once the stun is ready)
-			draw_colored_polygon(SCanvas.cone(o, dir, 0.0, reach, reach), Color(SMOKE, 0.16))
-			var ta := (0.26 + 0.08 * k) if ready else (0.14 + 0.08 * k)
-			draw_polygon(SCanvas.cone(o, dir, 0.0, front, reach), PackedColorArray([Color(F_EDGE, ta),
-				Color(F_EDGE, ta * 0.3), Color(F_EDGE, ta * 0.3), Color(F_EDGE, ta)]))
-			for cr in st.cracks:
-				var pts := SCanvas.cut((cr as Dictionary).pts, (cr as Dictionary).s, front)
-				if pts.size() < 2:
-					continue
-				draw_polyline(pts, Color(IRON_SH, 0.5), 5.0 * float((cr as Dictionary).w), true)
-			# border: ONE change marks the stun -- a thin faint outline while charging, a bright solid one once ready
-			var full := SCanvas.cone(o, dir, 0.0, reach, reach)
-			full.append(full[0])
+			var r0: float = z.inner
+			var r1: float = float(st.show) if float(st.show) > 0.0 else float(z.outer)
+			var ready := bool(z.ready)
+			var fin := clampf((t - float(st.born)) / 0.08, 0.0, 1.0) * va
+			var full := SionFx.q_zone(Q_TIME)
+			# the full (2 s) area: target outline + very faint fill
+			zone_fill(o, dir, full, r0, float(full.outer), Color(Q_BODY, 0.06 * fin), Color(Q_BODY, 0.06 * fin))
+			zone_line(o, dir, full, r0, float(full.outer), Color(Q_EDGE, 0.42 * fin), 1.5)
+			# the charged area
+			var ia := 0.2 if ready else 0.1
+			var oa := 0.36 if ready else 0.24
+			zone_fill(o, dir, z, r0, r1, Color(Q_BODY, ia * fin), Color(Q_BODY, oa * fin))
 			if ready:
-				draw_polyline(full, Color(F_EDGE, 0.9), 4.5, true)
+				zone_line(o, dir, z, r0, r1, Color(Q_EDGE, 0.95 * fin), 3.0)
 			else:
-				draw_polyline(full, Color(F_EDGE, 0.28 + 0.12 * k), 1.6, true)
+				zone_line(o, dir, z, r0, r1, Color(Q_EDGE, 0.6 * fin), 2.0)
+				zone_arc(o, dir, z, r1, Color(Q_EDGE, 0.9 * fin), 3.0)
+
+	## R end leap: Sion's shadow runs along the ground under the arc (smaller and fainter at the top).
+	func _leaps_ground() -> void:
+		for id in lay.leaps:
+			var lp: Dictionary = lay.leaps[id]
+			var u := lay.unit(id)
+			if u != null and not u.is_visible_in_tree():
+				continue
+			var k := clampf((lay.t - float(lp.t0)) / float(lp.dur), 0.0, 1.0)
+			if k >= 1.0:
+				continue
+			var e := k * k * (3.0 - 2.0 * k)
+			var p: Vector2 = (lp.from as Vector2).lerp(lp.to, e)
+			var h := sin(k * PI)
+			var r := 70.0 * (1.0 - 0.35 * h)
+			draw_set_transform(p, 0.0, Vector2(1.0, 0.5))
+			draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.32 - 0.12 * h))
+			draw_circle(Vector2.ZERO, r * 0.6, Color(0, 0, 0, 0.2))
+			draw_set_transform(Vector2.ZERO)
 
 	static func dashed(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, w: float, dash: float, gap: float, ph := 0.0) -> void:
 		var L := a.distance_to(b)
@@ -2142,8 +2452,8 @@ class SCanvas extends Node2D:
 				var L := 40.0 + 150.0 * sp
 				var p0 := u.global_position + side * lat + Vector2(0, -h1 * H) + fd * (60.0 - ph * 220.0)
 				var al := sin(ph * PI) * (0.2 + 0.45 * sp)
-				draw_line(p0, p0 - fd * L, Color(BONE, al), 2.0 + 1.5 * sp, true)
-		# zombie frost cracks on the body
+				draw_line(p0, p0 - fd * L, Color(F_BODY if i % 3 == 0 else BONE, al), 2.0 + 1.5 * sp, true)
+		# zombie: glowing red cracks on the body
 		for id in lay.zombies:
 			var u := lay.unit(id)
 			if u == null or not u.is_visible_in_tree():
@@ -2157,7 +2467,7 @@ class SCanvas extends Node2D:
 				var p0 := f + Vector2(cos(a), sin(a) * 0.8) * R * 0.35
 				var p1 := p0 + Vector2(cos(a + 0.4), sin(a + 0.4) * 0.8) * R * 0.35
 				var p2 := p1 + Vector2(cos(a - 0.3), sin(a - 0.3) * 0.8) * R * 0.3
-				draw_polyline(PackedVector2Array([p0, p1, p2]), Color(G_BODY, (0.45 + 0.4 * decay) * pulse), 2.0, true)
+				draw_polyline(PackedVector2Array([p0, p1, p2]), Color(Z_BODY, (0.45 + 0.4 * decay) * pulse), 2.0, true)
 		# hurled unit: spin arcs + speed lines; roar wave crescent (dark under-line)
 		for pid in lay.projs:
 			var st: Dictionary = lay.projs[pid]
@@ -2178,7 +2488,8 @@ class SCanvas extends Node2D:
 				draw_set_transform(Vector2.ZERO)
 				for j in 3:
 					var lat := dv.orthogonal() * (j - 1) * rr * 0.6
-					draw_line(pos + lat - dv * rr, pos + lat - dv * (rr + 60.0), Color(BONE, 0.35), 2.0, true)
+					draw_line(pos + lat - dv * rr, pos + lat - dv * (rr + (110.0 if j == 1 else 60.0)),
+						Color(F_BODY, 0.65) if j == 1 else Color(BONE, 0.35), 3.0 if j == 1 else 2.0, true)
 
 	## The roar shockwave look: a crescent of moving air across the flight direction (wide soft dust-cream band
 	## under a bright leading edge, two thinner trailing ripples), about 2 x (sweep radius + 90) wide.
@@ -2199,14 +2510,14 @@ class SCanvas extends Node2D:
 				pts.append(c + Vector2.from_angle(a) * rr * wob)
 				var e := sin(PI * i / segs)
 				if j == 0:
-					hw.append((5.0 if glowpass else 22.0) * (0.35 + 0.65 * e))
+					hw.append((9.0 if glowpass else 22.0) * (0.35 + 0.65 * e))
 				else:
 					hw.append((2.5 if glowpass else 6.0) * (0.35 + 0.65 * e))
 				al.append(e * pop * (1.0 - j * 0.3))
 			if glowpass:
-				SionFx.ribbon(self, pts, hw, al, Color(F_CORE, 0.85), Color(F_BODY, 0.0), 0.35)
+				SionFx.ribbon(self, pts, hw, al, Color(F_CORE.lerp(F_BODY, 0.45), 1.0), Color(F_EDGE, 0.0), 0.35)
 			elif j == 0:
-				SionFx.ribbon(self, pts, hw, al, Color(DUST, 0.42), Color(DUST, 0.0), 0.2)
+				SionFx.ribbon(self, pts, hw, al, Color(DUST.lerp(F_EDGE, 0.4), 0.45), Color(F_EDGE, 0.0), 0.2)
 			else:
 				SionFx.ribbon(self, pts, hw, al, Color(SMOKE, 0.35), Color(SMOKE, 0.0), 0.3)
 
@@ -2229,22 +2540,24 @@ class SCanvas extends Node2D:
 	func _states_glow() -> void:
 		var t: float = lay.t
 		var gl := SionFx.tex("glow")
-		# Q: furnace + axe heat, shimmer, hot cracks, the crack front, the ready pulse on the border
+		# Q: furnace + axe heat and shimmer; on the telegraph: glow on the front arc, a flash on each new step, and
+		# from 1 s a hot outline (flash sweep at the moment it becomes ready, then steady)
 		for id in lay.qs:
 			var u := lay.unit(id)
 			if u == null or not u.is_visible_in_tree():
 				continue
 			var st: Dictionary = lay.qs[id]
-			var e := minf(t - float(st.t0), Q_TIME)
-			var k := e / Q_TIME
-			var ready := float(st.ready) >= 0.0
+			var held: float = st.get("held", 0.0)
+			var k := held / Q_TIME
+			var z := SionFx.q_zone(held)
+			var ready := bool(z.ready)
 			var fl := 0.85 + 0.15 * sin(t * 31.0) * sin(t * 17.0)
 			var f := lay.sock(u, "furnace")
 			var s := (40.0 + 90.0 * k) * fl
 			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, Color(F_BODY, 0.55 + 0.3 * k))
 			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s * 0.4, Vector2.ONE * s * 0.8), false, Color(F_CORE, 0.8))
 			var ax := lay.sock(u, "axe_head")
-			var s2 := (14.0 + 60.0 * k) * fl
+			var s2 := (14.0 + 60.0 * k) * fl * (1.3 if ready else 1.0)
 			draw_texture_rect(gl, Rect2(ax - Vector2.ONE * s2, Vector2.ONE * s2 * 2.0), false, Color(F_EMBER, 0.3 + 0.5 * k))
 			for j in 3:
 				var ph := fposmod(t * 0.9 + j * 0.33, 1.0)
@@ -2252,24 +2565,28 @@ class SCanvas extends Node2D:
 				for i in 7:
 					pts.append(ax + Vector2(sin(i * 1.3 + t * 9.0 + j * 2.0) * 5.0 + (j - 1) * 14.0, -i * 9.0 - ph * 50.0))
 				draw_polyline(pts, Color(F_CORE, 0.12 * k * sin(ph * PI)), 2.0, true)
-			var front := lay.q_front(st, e)
-			for cr in st.cracks:
-				var cd: Dictionary = cr
-				var pts := SCanvas.cut(cd.pts, cd.s, front)
-				if pts.size() < 2:
-					continue
-				var w: float = cd.w
-				# the whole crack smoulders dimly; only the last ~170 px behind the spreading front burn bright
-				draw_polyline(pts, Color(F_EDGE, 0.16 + 0.22 * k), 4.0 * w, true)
-				var hotp := SCanvas.cut_from(pts, cd.s, front - 170.0)
-				if hotp.size() >= 2:
-					draw_polyline(hotp, Color(F_BODY.lerp(F_CORE, 0.5 * k), 0.75 + 0.25 * k), 3.0 * w, true)
+			var va := SionFx.seen_a(lay.world, u)
+			if va <= 0.0:
+				continue
+			var o := u.global_position
+			var dir: Vector2 = st.dir
+			var r0: float = z.inner
+			var r1: float = float(st.show) if float(st.show) > 0.0 else float(z.outer)
+			var sp := clampf(1.0 - (t - float(st.step_t)) / 0.2, 0.0, 1.0)
+			if not ready or sp > 0.0:
+				zone_arc(o, dir, z, r1, Color(Q_HOT if ready else Q_EDGE, (0.35 + 0.6 * sp) * va), 3.0 + 5.0 * sp)
+			if not ready:
+				# additive crimson so the area reads red (not brown) over the green ground
+				zone_fill(o, dir, z, r0, r1, Color(Q_BODY, 0.04 * va), Color(Q_BODY, 0.14 * va))
 			if ready:
 				var pt := t - float(st.ready)
-				var full := SCanvas.cone(st.o, st.dir, 0.0, float(st.reach), float(st.reach))
-				full.append(full[0])
 				var fl2 := clampf(1.0 - pt / 0.3, 0.0, 1.0)
-				draw_polyline(full, Color(F_BODY.lerp(F_CORE, fl2), 0.55 + 0.45 * fl2), 2.0 + 8.0 * fl2, true)
+				zone_line(o, dir, z, r0, r1, Color(Q_HOT, (0.55 + 0.45 * fl2) * va), 2.0 + 6.0 * fl2)
+				if fl2 > 0.0:
+					zone_fill(o, dir, z, r0, r1, Color(Q_HOT, 0.35 * fl2 * va), Color(Q_EDGE, 0.5 * fl2 * va))
+				else:
+					var pulse := 0.5 + 0.5 * sin(t * 9.0)
+					zone_fill(o, dir, z, r0, r1, Color(Q_EDGE, 0.08 * va), Color(Q_EDGE, (0.2 + 0.05 * pulse) * va))
 		# W shell front: rim, ribs of fire, ember lattice, cracks, furnace
 		for id in lay.shells:
 			var u := lay.unit(id)
@@ -2338,7 +2655,7 @@ class SCanvas extends Node2D:
 			var f: Vector2 = lay.sock(u, "furnace") if u.is_visible_in_tree() else st.f
 			var s := 36.0 * k * fl + 4.0
 			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, Color(F_EDGE, 0.7 * k))
-		# zombie: cold furnace + eyes
+		# zombie: the furnace burning hard red + eyes
 		for id in lay.zombies:
 			var u := lay.unit(id)
 			if u == null or not u.is_visible_in_tree():
@@ -2347,11 +2664,11 @@ class SCanvas extends Node2D:
 			var f := lay.sock(u, "furnace")
 			var fl := 0.8 + 0.2 * sin(t * 19.0 + float(id)) * sin(t * 7.0)
 			var s := (34.0 - 12.0 * decay) * fl
-			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s * 1.6, Vector2.ONE * s * 3.2), false, Color(G_EDGE, 0.35))
-			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, Color(G_BODY, 0.6))
-			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s * 0.35, Vector2.ONE * s * 0.7), false, Color(G_CORE, 0.9))
+			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s * 1.6, Vector2.ONE * s * 3.2), false, Color(Z_EDGE, 0.35))
+			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s, Vector2.ONE * s * 2.0), false, Color(Z_BODY, 0.6))
+			draw_texture_rect(gl, Rect2(f - Vector2.ONE * s * 0.35, Vector2.ONE * s * 0.7), false, Color(Z_CORE, 0.9))
 			var ey := lay.sock(u, "eyes")
-			draw_texture_rect(gl, Rect2(ey - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(G_BODY, 0.6 * fl))
+			draw_texture_rect(gl, Rect2(ey - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(Z_BODY, 0.6 * fl))
 		# roar crescent (light pass)
 		for pid in lay.projs:
 			var st: Dictionary = lay.projs[pid]

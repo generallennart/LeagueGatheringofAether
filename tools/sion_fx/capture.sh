@@ -1,8 +1,8 @@
 #!/bin/bash
 # Captures Sion's effects in game (see preview.gd) and cuts one GIF + MP4 + 12-frame contact sheet per shot
 # (<shot>_sheet.jpg = the whole frame, <shot>_zoom.jpg = the centre 56 % around the action).
-#   tools/sion_fx/capture.sh <out_dir> [aa,q,qt,qc,w,wb,ws,e,r,rf,p,five] [resolution]
-# Needs xvfb-run, ffmpeg. GODOT=<binary> overrides `godot`; EXTRA="--stock" passes harness args.
+#   tools/sion_fx/capture.sh <out_dir> [aa,q,qt,qc,qf,qg,w,wb,ws,e,r,rf,rl,rw,p,five] [resolution]
+# Needs xvfb-run, ffmpeg, python3+Pillow (qg). GODOT=<binary> overrides `godot`; EXTRA="--stock" passes harness args.
 set -e
 OUT=${1:-/tmp/scap}; ONLY=${2:-aa,q,qt,qc,w,wb,ws,e,r,rf,p}; RES=${3:-1600x900}; GODOT=${GODOT:-godot}
 FR=$OUT/frames
@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 # CUT_ONLY=1 re-cuts the sheets from an earlier run's frames + log.txt without running the game again
 [ -z "$CUT_ONLY" ] && rm -rf "$FR" && mkdir -p "$FR" && timeout 2400 xvfb-run -a -s "-screen 0 ${RES}x24" "$GODOT" --path . --rendering-driver opengl3 --resolution "$RES" \
   --fixed-fps 30 --disable-vsync --write-movie "$FR/f.png" res://tools/sion_fx/preview.tscn -- --only="$ONLY" $EXTRA \
-  2>&1 | grep -E "^\[scap|^\[shit|^\[scount|^\[scost|SCRIPT ERROR|ERROR: .*sion|at: .*sion" | tee "$OUT/log.txt"
+  2>&1 | grep -E "^\[sspike|^\[scap|^\[sgeo|^\[shit|^\[scount|^\[scost|SCRIPT ERROR|ERROR: .*sion|at: .*sion" | tee "$OUT/log.txt"
 true
 grep "^\[scap\] [a-z0-9_]* [0-9]* [0-9]*$" "$OUT/log.txt" | while read -r _ name f0 f1; do
   n=$((f1 - f0))
@@ -37,3 +37,5 @@ grep "^\[scap\] [a-z0-9_]* [0-9]* [0-9]*$" "$OUT/log.txt" | while read -r _ name
   done
   echo "$name: frames $f0-$f1 -> $OUT/$name.gif"
 done
+# Q geometry check sheet (qg shot): exact outline vs. the in-game telegraph at steps 0 / 4 / 8
+grep -q "^\[sgeo\]" "$OUT/log.txt" && python3 "$(pwd)/tools/sion_fx/geo_sheet.py" "$OUT" || true

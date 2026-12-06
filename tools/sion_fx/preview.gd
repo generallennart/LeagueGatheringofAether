@@ -9,6 +9,10 @@ extends Node
 ## minion kills + a champion takedown), e (roar on a minion -> hurled through the enemy), r (short R into the enemy),
 ## rf (full-power R, recast after 3.6 s), p (death -> rise -> zombie hacks -> Death Surge -> crumble),
 ## five (5 Sions: Q + W + E + R at once, budget log).
+## Pass 2: qg (Q geometry check: the telegraph held at steps 0, 4, 8 under an independently computed exact outline,
+## thin white; prints "[sgeo] <step> <frame>"), rl (R recast leap: r_leap + r_impact, emulated until the kit sends
+## them), rw (R into terrain: r_wall alone, so the layer's own fallback slam plays), qf (flail at 0.5 s, then a 1.0 s
+## slam, close camera).
 ## Prints "[scap] <name> <start_frame> <end_frame>", "[scount] ..." and "[scost] ..." (SionFx CPU per frame).
 ## --stock keeps the JSON hit styles as shipped; by default they are set to "none" in memory (NOTES.md request).
 
@@ -30,6 +34,8 @@ var psum := [0, 0, 0, 0]
 var kinds := {}
 var kinds_frame := false   # the frame just drawn timed every record kind (overhead): not counted in the percentiles
 var extra: Array = []      # units spawned by a shot (despawned by _reset)
+var geo_hold := false
+var geo: GeoOverlay = null
 
 
 func _ready() -> void:
@@ -41,11 +47,11 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	only = str(args.get("only", "aa,q,qt,w,wb,ws,e,r,rf,p")).split(",")
 	var five := only.has("five")
-	Game.cmdline = {"auto": "practice", "map": "arena", "char": "sion", "bots_red": "1",
+	Game.cmdline = {"auto": "practice", "map": "arena", "char": "scion", "bots_red": "1",
 		"red_char": str(args.get("red_char", "margulon")), "bots_blue": "4" if five else "0",
-		"blue_char": "sion"}
+		"blue_char": "scion"}
 	if not args.has("stock"):
-		_final_hits(Game.characters.get("sion", {}))
+		_final_hits(Game.characters.get("scion", {}))
 	add_child(load("res://scenes/main.tscn").instantiate())
 	var cl := CanvasLayer.new()
 	cl.layer = 100
@@ -110,6 +116,10 @@ func _ready() -> void:
 			"rf": await _rf()
 			"p": await _p()
 			"five": await _five()
+			"qg": await _qg()
+			"rl": await _rl()
+			"rw": await _rw()
+			"qf": await _qf()
 	var L := SionFx.layer(w)
 	print("[scap] done ", frame, " peak_parts ", L.peak if L != null else 0, " sionfx_peak_us ", L.peak_us if L != null else 0)
 	get_tree().quit()
@@ -136,6 +146,8 @@ func _final_hits(d) -> void:
 
 func _process(_d: float) -> void:
 	frame += 1
+	if geo_hold and is_instance_valid(c) and c.sion != null and c.sion.action == 1:
+		c.sion.elapsed = 0.3   # never reaches the auto release: the telegraph is drawn at SionFx.debug_held
 	if w != null and is_instance_valid(c) and w.camera != null:
 		w.camera.global_position = (follow.global_position if is_instance_valid(follow) else (cam_at if cam_at is Vector2 else c.global_position)) + cam_off
 	if w != null:
@@ -154,6 +166,8 @@ func _process(_d: float) -> void:
 	if L != null and shot != "":
 		if not kinds_frame:
 			costs.append(L.last_us)
+			if L.last_us > 6000:
+				print("[sspike] f=%d shot=%s us=%d parts=%d upd/ground/body/glow=%s" % [frame, shot, L.last_us, L.parts.size(), str(L.prof)])
 			for k in 4:
 				psum[k] += int(L.prof[k])
 		if frame % 10 == 0:
@@ -413,7 +427,7 @@ func _rf() -> void:
 ## rises (cold fire), hacks Margulon as a zombie, uses Death Surge and runs, then the zombie form dies (crumble).
 func _p() -> void:
 	_reset()
-	var z: Champion = w.spawn("champion", {"peer": 1002, "team": 0, "character": "sion", "name": "Zombie", "pos": base})
+	var z: Champion = w.spawn("champion", {"peer": 1002, "team": 0, "character": "scion", "name": "Zombie", "pos": base})
 	z.brain = null
 	z.is_bot = false
 	z.max_ranks()
@@ -445,7 +459,7 @@ func _five() -> void:
 	_reset()
 	var si: Array = []
 	for ch in w.champions.values():
-		if is_instance_valid(ch) and ch.team == 0 and ch.char_id == "sion" and not ch.dead and ch.display_name != "Zombie":
+		if is_instance_valid(ch) and ch.team == 0 and ch.char_id == "scion" and not ch.dead and ch.display_name != "Zombie":
 			si.append(ch)
 	cam_at = base + Vector2(200, 0)
 	for i in si.size():
@@ -475,3 +489,137 @@ func _five() -> void:
 		(s as Champion).cast("r", (s as Champion).global_position, 0)
 	await _sec(1.5)
 	_mark("five", f0)
+
+
+## Q geometry check: the telegraph held at steps 0, 4 and 8 (SionFx.debug_held 0.0 / 1.0 / 2.0), with the exact
+## League outline computed here independently of SionFx/SionKit (apex 800 behind his centre, +-8 deg, radii 720 and
+## 800 + 500 + 43.75 x step) drawn on top as a thin white line, plus his centre and 100-unit ticks along the axis.
+func _qg() -> void:
+	_reset()
+	cam_at = base + Vector2(385, 0)
+	cam_off = Vector2.ZERO
+	await _sec(0.3)
+	var f0 := frame
+	geo = GeoOverlay.new()
+	geo.z_index = 50
+	w.fx_layer.add_child(geo)
+	geo.c = c
+	geo_hold = true
+	SionFx.debug_held = 0.0
+	c.cast("q", base + Vector2(600, 0), 0)
+	for st in [0, 4, 8]:
+		SionFx.debug_held = st * 0.25
+		geo.step = st
+		await _sec(0.5)
+		print("[sgeo] %d %d" % [st, frame])
+		print("[shit] %d qg step%d" % [frame - 3, st])
+		await _sec(0.2)
+	SionFx.debug_held = -1.0
+	geo_hold = false
+	geo.queue_free()
+	geo = null
+	c.command("sion_release", [])
+	await _sec(1.4)
+	_mark("qg", f0)
+
+
+class GeoOverlay extends Node2D:
+	var c: Champion
+	var step := 0
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if not is_instance_valid(c):
+			return
+		var o := c.global_position
+		var dir := Vector2.RIGHT   # the shot aims straight right
+		var apex := o - dir * 800.0
+		var half := deg_to_rad(8.0)
+		var r1 := 800.0 + 500.0 + 43.75 * step
+		var pts := PackedVector2Array()
+		for i in 33:
+			pts.append(apex + Vector2.from_angle(-half + 2.0 * half * i / 32.0) * 720.0)
+		for i in 33:
+			pts.append(apex + Vector2.from_angle(half - 2.0 * half * i / 32.0) * r1)
+		pts.append(pts[0])
+		draw_polyline(pts, Color.WHITE, 1.5, true)
+		draw_line(o + Vector2(-12, 0), o + Vector2(12, 0), Color.WHITE, 1.5)
+		draw_line(o + Vector2(0, -12), o + Vector2(0, 12), Color.WHITE, 1.5)
+		for k in range(-1, 10):
+			var x := o + dir * (100.0 * k)
+			draw_line(x + Vector2(0, -6), x + Vector2(0, 6), Color(1, 1, 1, 0.7), 1.0)
+		var font := ThemeDB.fallback_font
+		var w0 := 2.0 * 800.0 * tan(half)
+		draw_string(font, o + Vector2(-70, -150), "step %d  reach %.2f  outer r %.2f  (exact outline: white)" % [step, r1 - 800.0, r1],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		draw_string(font, o + Vector2(-70, -128), "width at centre %.1f, at far corners %.1f" % [w0, 2.0 * r1 * sin(half)],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
+## R recast leap (emulated until the kit sends r_leap: the harness stops the rush, sends r_leap, moves him 300 over
+## 0.55 s with a lift arc, then sends r_impact at the landing).
+func _rl() -> void:
+	_reset()
+	c.teleport(base + Vector2(-700, 0))
+	cam_at = base + Vector2(0, 0)
+	_minion(base + Vector2(330, 80))
+	_minion(base + Vector2(250, -200))
+	w.test_aim = base + Vector2(2000, 0)
+	await _sec(0.3)
+	var f0 := frame
+	c.cast("r", w.test_aim, 0)
+	await _sec(1.4)
+	c.sion.action = 0
+	var from := c.global_position
+	var to := from + Vector2(300, 0)
+	SionFx.play(w, {"k": "r_leap", "c": c.net_id, "p": from, "to": to, "dur": 0.55, "always": true})
+	var t0 := 0.0
+	while t0 < 0.55:
+		await get_tree().process_frame
+		t0 += 1.0 / 30.0
+		var k := clampf(t0 / 0.55, 0.0, 1.0)
+		c.global_position = from.lerp(to, k * k * (3.0 - 2.0 * k))
+		c.lift = sin(k * PI) * 110.0
+	c.lift = 0.0
+	SionFx.play(w, {"k": "r_impact", "c": c.net_id, "p": to, "dir": Vector2.RIGHT, "power": 0.47, "r": 500.0,
+		"stun_r": 300.0, "always": true})
+	await _sec(1.8)
+	_mark("rl", f0)
+
+
+## R into terrain (emulated: the rush is stopped, then r_wall alone; the layer's fallback slam follows 0.12 s later).
+func _rw() -> void:
+	_reset()
+	c.teleport(base + Vector2(-500, 0))
+	cam_at = base + Vector2(100, 0)
+	w.test_aim = base + Vector2(2000, 0)
+	await _sec(0.3)
+	var f0 := frame
+	c.cast("r", w.test_aim, 0)
+	await _sec(1.2)
+	c.sion.action = 0
+	SionFx.play(w, {"k": "r_wall", "c": c.net_id, "p": c.global_position, "dir": Vector2.RIGHT, "always": true})
+	await _sec(1.8)
+	_mark("rw", f0)
+
+
+## Flail (0.5 s, slow only) then a 1.0 s slam (minimum stun), camera on the zone.
+func _qf() -> void:
+	_reset()
+	cam_at = base + Vector2(385, 0)
+	foe.teleport(base + Vector2(520, 30))
+	_minion(base + Vector2(300, -50))
+	await _sec(0.3)
+	var f0 := frame
+	c.cast("q", base + Vector2(600, 0), 0)
+	await _sec(0.5)
+	c.command("sion_release", [])
+	await _sec(1.4)
+	c.cooldowns.q = 0.0
+	c.cast("q", base + Vector2(600, 0), 0)
+	await _sec(1.03)
+	c.command("sion_release", [])
+	await _sec(1.6)
+	_mark("qf", f0)

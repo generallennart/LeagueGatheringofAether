@@ -1,7 +1,7 @@
 {
-  "name": "Sion",
+  "name": "Scion",
   "title": "The Undead Juggernaut",
-  "description": "Sion as of patch 12.8, his peak before the 12.9 nerfs to his undead form: charges up crushing blows, stacks permanent health, and keeps fighting (and taking turrets) after death.",
+  "description": "Scion: a blueprint champion built as a 1:1 copy of League's Sion at patch 12.8 (his peak before the 12.9 undead-form nerfs): charges up crushing blows, stacks permanent health, and keeps fighting (and taking turrets) after death.",
   "color": "#bb5650",
   "gameplay_radius": 80,
   "pathing_radius": 26,
@@ -330,7 +330,7 @@
     "mana_regen": 1.6,
     "attack_damage": 68,
     "attack_speed": 0.679,
-    "attack_range": 157.5,
+    "attack_range": 175,
     "armor": 32,
     "magic_resist": 32,
     "move_speed": 345
@@ -347,21 +347,22 @@
   },
   "attack": {
     "ranged": false,
-    "hit_vfx": "none"
+    "hit_vfx": "none",
+    "windup_ratio": 0.24909
   },
   "passive": {
     "name": "Glory in Death",
     "short_description": "After dying, briefly rise again with rapidly decaying health and empowered attacks. All ability keys become Death Surge, a one-use burst of movement speed.",
-    "description": "After 1.5s, rise at full health. Health decays increasingly fast (2-19 by level every 0.26s, 70% more each tick), but you attack at 1.75 attack speed with 100% life steal and deal 10% of the target's maximum health as bonus physical damage (maximum 75 against anything but champions, turrets included). Full damage to turrets (patch 12.8). Death Surge grants 50% movement speed, decaying over 2.5s.",
+    "description": "After 1.5s, rise at full health (mana 0) for up to 60s. Health decays increasingly fast (2-19 by level every 0.26s, 70% more each tick) and heals and regeneration don't work except life steal, but you attack at 1.75 attack speed with 100% life steal and deal 10% of the target's maximum health as bonus physical damage (maximum 75 against non-champions; not against turrets). Full damage to structures (patch 12.8). Ghosted; no summoner spells, recall or shop until you respawn. Death Surge grants 67% movement speed, losing 8% every 0.26s.",
     "icon": "icons/passive.png"
   },
   "abilities": {
     "q": {
       "name": "Decimating Smash",
       "short_description": "Hold to charge an axe smash in a fixed direction, then release. Charge for at least 1s to knock enemies up and stun them.",
-      "description": "Charge for up to 2s. Deals 30/50/70/90/110 (+45/52.5/60/67.5/75% total AD) to 70/135/200/265/330 (+135/157.5/180/202.5/225% total AD) physical damage (60% to minions, 150% to monsters). At 1s or more, knocks enemies up for 0.5-1s and stuns them for 1.25-2.25s based on charge time; a quicker release slows by 50% for 0.25s. An interruption puts Q on a 2s cooldown.",
+      "description": "Charge for up to 2s (range 500 to 850, growing every 0.25s). Deals 30/50/70/90/110 (+45/52.5/60/67.5/75% total AD) to 70/135/200/265/330 (+135/157.5/180/202.5/225% total AD) physical damage (60% to minions, 150% to monsters). At 1s or more, knocks enemies up for 0.5-1s and stuns them for 1.25-2.25s based on charge time; a quicker release slows by 50% for 0.25s. An interruption puts Q on a 2s cooldown.",
       "targeting": "direction",
-      "range": 750,
+      "range": 850,
       "cost": 45,
       "cooldown": [
         10,
@@ -500,8 +501,8 @@
     },
     "r": {
       "name": "Unstoppable Onslaught",
-      "short_description": "Charge toward your cursor with limited steering and crowd-control immunity. Recast to slam early, or crash into an enemy champion, a turret, or terrain.",
-      "description": "Charge for up to 8s, accelerating to 950 movement speed. Gains 40 movement speed every 0.1s. Impact deals 150/300/450 (+40% bonus AD) to 400/800/1200 (+80% bonus AD) physical damage and knocks up and stuns nearby enemies for 0.25-1.75s, reaching full strength after 3s. Enemies farther from the impact are slowed for 3s.",
+      "short_description": "Charge toward your cursor with limited steering and crowd-control immunity. Recast to leap and slam, or crash into an enemy champion or terrain.",
+      "description": "Charge for up to 8s, unstoppable and ghosted, gaining 40 movement speed every 0.1s up to 950. Runs through minions (5x damage, each unit hit once per second). Hitting a champion slams at once; hitting terrain slams and stuns you for 0.5s; a recast (after 0.5s) or the end leaps 300 units forward, then slams. The slam deals 150/300/450 (+40% bonus AD) to 400/800/1200 (+80% bonus AD) physical damage (full after 3s), knocks up and stuns enemies near the impact for 0.25-1.75s (a leap: 0.75-1.75s) and slows the rest by 40/45/50% for 3s. Cooldown starts when it ends.",
       "targeting": "direction",
       "range": 7500,
       "cost": 100,
@@ -532,7 +533,7 @@
       ],
       "recast": {
         "name": "End Unstoppable Onslaught",
-        "description": "End the charge with an impact at your position.",
+        "description": "End the charge: leap 300 units forward and slam.",
         "targeting": "self",
         "range": 500,
         "cooldown": 0.5,
@@ -550,6 +551,7 @@
   },
   "rules": {
     "role": "bruiser",
+    "q_startup": 0.1,
     "fx_events": {
       "fx": "sfx",
       "hits": true

@@ -1260,3 +1260,22 @@ See `characters/margulon/TEST.md`.
 - **Ability `hide_aim`** now also keeps the caster from turning toward the target spot when a cast-time cast starts.
 - **Animation sets for channels:** Wynn's W/E/R give themselves a hidden buff with `anim_set` (`calm`, `omni`,
   `pacify`) so `idle@calm` etc. loop while channelling; `exit@calm` plays when W ends.
+
+## Sion's kit (patch 12.8 copy, parts any character can use)
+Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1:1 copy of League's Sion at patch 12.8,
+12.8 bugs included. Scripted tests: `characters/scion/TEST.md`; selftest `--char=scion --map=arena --selftest=scion`.
+- **`rules.q_startup`** (seconds, default 0.1): time between pressing Q and the start of the charge (and of its
+  telegraph). **G's deliberate deviation** from League (which has none); set 0 for the exact League timing. While it
+  runs `sion.action` is 3 (STARTUP); Sion stands still, and a release during it fires the Q as soon as the charge
+  starts (0 s of charge).
+- `sion.action` (synced): 0 idle, 1 Q charging, 2 R running, 3 Q startup, 4 R end leap (0.55 s, still unstoppable).
+- Static helpers (also for the VFX layer): `SionKit.q_zone(held)` -> {back 800, half_angle 8 deg, inner 720,
+  reach 500..850 in front of his centre (stepped every 0.25 s), outer = back + reach, ready (>= 1 s), step 0..8},
+  `q_hits(zone, origin, dir, pos, radius)` (the Q hit test), `q_damage(rank, ad, held)`, `r_speed(start, channel)`,
+  `r_stun(channel, leap)`, `surge_bonus(seconds_left)`, `decay_amount(level, tick)`, `launchable(unit)` (E).
+- **World fx `cam_follow`** (generic): `{"v": champion net id, "on": bool, "lead": px, "dur": s}`: the owner's camera
+  follows its champion, leading `lead` px ahead of where it faces, until "on" false or `dur` ends. Sion's R sends it
+  0.25 s into the charge unless Q or E was pressed in that window (the camera then stays free for that R: League's
+  camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
+- Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
+  ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
