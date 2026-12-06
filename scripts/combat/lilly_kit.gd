@@ -362,6 +362,11 @@ static func _lose_card(ch: Champion, why: String) -> void:
 ## The "attack_override" hook: a loaded card turns this attack into the thrown card (and is used up).
 static func attack_override(ch: Champion, _t) -> Dictionary:
 	var s := _state(ch)
+	# Unit asks twice when an attack lands (_begin_attack_recovery, then perform_attack, same frame): the
+	# first call uses the card up, so both get the same answer (VFX worker fix: the card was lost before the throw).
+	var fr := Engine.get_physics_frames()
+	if int(s.get("ov_frame", -1)) == fr and s.get("ov") is Dictionary:
+		return s.ov
 	# The engine also asks while an attack winds up (for its animation): only the launch uses the card.
 	if s.phase != "loaded":
 		return {}
@@ -378,9 +383,11 @@ static func attack_override(ch: Champion, _t) -> Dictionary:
 	_lose_card(ch, "thrown")
 	Game.world.fx("lilly", {"k": "throw", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": card,
 		"u": _t.net_id if _t is Unit else 0, "always": true})
-	return {"on_hit": oh, "sprite": "cards/%s.png" % card, "look": str(cr.get("look", "")), "card": card, "char": ch.char_id, "size": float(cr.get("projectile_size", 13.0)),
+	s.ov_frame = fr
+	s.ov = {"on_hit": oh, "sprite": "cards/float/%s.webp" % card, "look": str(cr.get("look", "")), "card": card, "char": ch.char_id, "size": float(cr.get("projectile_size", 13.0)),
 		"color": Content.parse_color(cd.get("color"), Color(0.8, 0.6, 1.0)), "speed": float(cr.get("projectile_speed", 1500.0)),
-		"hit_vfx": str(cd.get("vfx", "magic")), "ranged": true}
+		"hit_vfx": str(cd.get("vfx", "none")), "ranged": true}   # LillyFx draws the card impacts
+	return s.ov
 
 
 ## The "lilly_card" effect (in the thrown card's on_hit): runs the card's effects on the target as W.
@@ -443,7 +450,7 @@ static func saw(e: Dictionary, ctx: Dictionary) -> void:
 				var c2 := Effects.sub(ctx, {"target": u, "origin": fp, "pos": u.global_position, "aoe": true})
 				w.schedule(delay, func():
 					if is_instance_valid(u) and not u.dead:
-						Effects.run([{"type": "damage", "damage_type": "magic", "amount": dmg, "vfx": "magic", "color": col}], c2))
+						Effects.run([{"type": "damage", "damage_type": "magic", "amount": dmg, "vfx": "none", "color": col}], c2))
 		wave = next
 	if Game.debug_log:
 		print("[kit] t=%.2f SawInHalf splits to %d more enemies" % [w.time, hit.size() - 1])
@@ -567,7 +574,8 @@ static func _raise_thrall(ch: Champion, victim: Unit, th: Dictionary) -> void:
 	Effects.run([{"type": "mark", "id": ctl, "duration": dur, "max_stacks": 1, "persist": true}], _ctx(ch, slot))
 	_open_control(ch, slot, ctl, dur)
 	w.fx("lilly", {"k": "thrall", "p": victim.global_position, "r": victim.radius, "u": t.net_id, "c": ch.net_id, "dur": dur, "always": true})
-	w.fx("text", {"pos": victim.global_position + Vector2(0, -110), "text": "REANIMATED", "color": Color(0.75, 0.45, 1.0), "size": 24})
+	if not LillyFx.DRAWS_CARD_UI:   # LillyFx draws the thrall rise; the stock text only without it
+		w.fx("text", {"pos": victim.global_position + Vector2(0, -110), "text": "REANIMATED", "color": Color(0.75, 0.45, 1.0), "size": 24})
 	_log(ch, "%s rises as a controlled zombie for %.0fs (hp %.0f ad %.0f)" % [victim.display_name, dur, t.stats.max_hp, t.stats.attack_damage])
 
 
@@ -659,7 +667,7 @@ static func vfx(e: Dictionary, ctx: Dictionary) -> void:
 static func _tex(ch: Champion, card: String) -> Texture2D:
 	if card == "":
 		return null
-	return Content.char_texture(ch.char_id, "cards/%s.png" % card)
+	return Content.char_texture(ch.char_id, "cards/%s.webp" % card)
 
 
 static func _card_at(i: int) -> String:
@@ -669,6 +677,9 @@ static func _card_at(i: int) -> String:
 ## Host and clients: the "draw" hook. Everyone sees the card above her head; only she sees the two cards
 ## to pick from (at the spot where W was pressed; the one on the mouse's side is raised and lit).
 static func draw(ch: Champion, n: Node2D) -> void:
+	# LillyFx draws the floating card, the loaded hand card and the pick UI now (scripts/vfx/lilly_fx.gd, ui canvas).
+	if LillyFx.DRAWS_CARD_UI:
+		return
 	var w = Game.world
 	if w == null:
 		return

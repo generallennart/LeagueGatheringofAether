@@ -24,6 +24,7 @@ static func variant_of(id: int) -> int:
 
 func setup(d: Dictionary) -> void:
 	super.setup(d)
+	stock_death_fx = false
 	_slot = randi() % 8
 	follow_recall = true
 	separate = true
@@ -31,7 +32,8 @@ func setup(d: Dictionary) -> void:
 	xp_value = 0.0
 	base_stats.vision = 500.0
 	base_stats.attack_range = 90.0
-	attack_def.hit_vfx = "claw"
+	attack_def.hit_vfx = "none"   # LillyFx draws the zombie rake (the stock claw starburst hid the target)
+	sprite_info = Content.summon_sprite(char_id, "zombie_" + ["husk", "ghoul", "brute"][variant_of(net_id)])
 
 
 func init_server(owner, duration: float, e: Dictionary, ctx: Dictionary) -> void:
@@ -86,6 +88,7 @@ func _think(delta: float) -> void:
 	# E: hunted enemies first, wherever she is.
 	var ht := LillyKit.hunt_target(self)
 	hunting = ht != null
+	anim_set = "hunt" if hunting else ""   # run@hunt (red-orange eyes baked in), synced with the anim code
 	if hunting:
 		attack_target = ht
 		move_goal = null
