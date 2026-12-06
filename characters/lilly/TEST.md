@@ -1,6 +1,6 @@
 # Lilly of the Veil - scripted tests
 
-(Corrected by the feel tester, round 1, 6bea2b1: the passive/E rows wait 1 s after Q because Q lands at 0.6 s; the
+(Corrected by the feel tester, round 1, 6bea2b1: the passive/E rows wait 1 s after Q because Q lands at 0.75 s (0.6 s before G asked for a later Q on 2026-12-06); the
 Nashor row gives the item with `--itemtest=`. Every other row was run unchanged and matches.)
 
 Every command runs in the project folder (Godot 4.7.2, headless). Prefix for all of them:
