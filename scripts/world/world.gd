@@ -1327,6 +1327,10 @@ func on_unit_died(u: Unit, killer) -> void:
 		for ch in champions.values():
 			if ch.team != u.team and not ch.dead and ch.rune_state != null and ch.rune_state.has(8451) and ch.global_position.distance_to(u.global_position) <= 1400:
 				ch.rune_state.count("growth")
+		var killer_team: int = killer.team if is_instance_valid(killer) and killer is Unit else -1
+		for ch in champions.values():
+			if ch.team == killer_team and ch.team != u.team and not ch.dead and ch.rune_state != null and ch.rune_state.has(6262) and ch.global_position.distance_to(u.global_position) <= 1400:
+				ch.rune_state.strength_of_ages(u)
 	var credit = killer
 	if is_instance_valid(credit) and credit is Summon and is_instance_valid(credit.owner_unit):
 		credit = credit.owner_unit

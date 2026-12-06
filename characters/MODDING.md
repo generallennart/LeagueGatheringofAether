@@ -797,6 +797,15 @@ Sniff). It only casts - movement and decisions stay with the bot AI. To teach a 
 id to `ROUTINES` and a `_<id>(ch, s)` routine using the helpers there (`focus`, `foes`, `allies`, `ready`,
 `recast_up`, `fighting`, `low`, `lost`, `lead`).
 
+A kit's own effect type is still read for its damage and stuns when it runs plain effect lists under
+`effects`, `on_hit`, `on_end`, `on_explode`, `on_shot` (times `shots` x `champion_weight`), `on_land`,
+`on_complete` or `on_tick`, and a numeric `stun` on it counts as a stun. Bots then judge fights with that damage
+(theirs and their enemies'), but leave casting such an ability to the kit's own bot routine (CharBot or the kit,
+like Margulon's). A `basic_attack` effect counts one basic attack per `count`; an `if` that checks a status the
+same ability puts on its caster (`has('g_spin')`) is read as true.
+Test with `--auto=practice --map=arena --aitest=cast --char=<id> --enemy=sir_bonk` (prints how often a level 9 bot
+casts each ability) and `--aitest=kits` (what the bots read from every character).
+
 ## Item looks (visuals on the holder)
 Any item can show on the champion holding it with a `"looks"` list in its JSON - no code needed. Every
 client draws them (from the item, its cooldown and stacks, and the holder's status flags), e.g.:

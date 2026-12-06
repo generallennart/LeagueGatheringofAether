@@ -160,10 +160,11 @@ func _smash() -> void:
 			continue
 		var mult := 0.6 if t is Minion else (1.5 if t is Monster else 1.0)
 		t.take_damage(amount * mult, c, "physical", {"ability": "q", "aoe": true, "col": IMPACT_COLOR})
+		# Patch 12.8: a slam (1 s or more of charge) knocks up for 0.5-1 s and stuns for 1.25-2.25 s by charge;
+		# a quicker release only slows by 50% for 0.25 s.
 		if elapsed >= 1.0:
-			# Patch 12.8: knock-up 0.5-1 s and stun 1.25-2.25 s, both scaling with charge time past 1 s.
-			var power := clampf(elapsed - 1.0, 0.0, 1.0)
-			_airborne(t, dir, lerpf(1.25, 2.25, power), ctx, lerpf(0.5, 1.0, power))
+			var slam := clampf(elapsed - 1.0, 0.0, 1.0)
+			_airborne(t, dir, lerpf(1.25, 2.25, slam), ctx, lerpf(0.5, 1.0, slam))
 		else:
 			Effects.run([{"type": "slow", "duration": 0.25, "amount": 0.5}], Effects.sub(ctx, {"target": t}))
 	ctx = {}
@@ -246,7 +247,8 @@ func rush(delta: float) -> void:
 		if t != null and dir.dot(c.global_position.direction_to(t.global_position)) > 0.3:
 			steer_to(t.global_position)
 	dir = dir.rotated(clampf(dir.angle_to(steer), -0.75 * delta, 0.75 * delta))
-	var speed := lerpf(maxf(float(c.stats.move_speed), 350.0), 950.0, clampf(elapsed / 3.0, 0.0, 1.0))
+	# League: +40 movement speed every 0.1 s, up to 950.
+	var speed := minf(maxf(float(c.stats.move_speed), 345.0) + 400.0 * elapsed, 950.0)
 	var from := c.global_position
 	var motion := dir * speed * delta
 	c.face(from + dir * 100.0)
@@ -295,7 +297,8 @@ func end_rush() -> void:
 			_r_damage(t, 5.0 if t is Minion else 1.0)
 		if not Effects._blocked(t, ctx):
 			if at.distance_to(t.global_position) <= 300.0 + t.radius:
-				_airborne(t, dir, lerpf(0.75, 1.75, _rush_power()), ctx)
+				# Patch 10.19 on (so 12.8): stuns 0.25-1.75 s by channel time.
+				_airborne(t, dir, lerpf(0.25, 1.75, _rush_power()), ctx)
 			else:
 				Effects.run([{"type": "slow", "duration": 3.0, "amount": 0.35 + 0.05 * int(ctx.rank)}],
 					Effects.sub(ctx, {"target": t}))
@@ -370,7 +373,8 @@ func decay(delta: float) -> void:
 	decay_left -= delta
 	while decay_left <= 0.0 and not c.dead:
 		decay_left += DECAY_STEP
-		var base := lerpf(2.0, 19.0, (mini(c.level, 18) - 1) / 17.0) + 0.02 * float(c.stats.max_hp)
+		# Patch 12.8: 2-19 (by level) every 0.264 s, each tick 70% of that more than the last.
+		var base := lerpf(2.0, 19.0, (mini(c.level, 18) - 1) / 17.0)
 		c.hp -= base * (1.0 + 0.7 * decay_ticks)
 		decay_ticks += 1
 		if c.hp <= 0.0:
