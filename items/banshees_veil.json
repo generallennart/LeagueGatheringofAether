@@ -1,5 +1,6 @@
 {
   "name": "Banshee's Veil",
+  "icon": "icons/banshees_veil.webp",
   "cost": 2600,
   "rarity": "legendary",
   "from": [

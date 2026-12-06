@@ -1,5 +1,6 @@
 {
   "name": "Dark Seal",
+  "icon": "icons/dark_seal.webp",
   "cost": 350,
   "rarity": "starter",
   "tags": [

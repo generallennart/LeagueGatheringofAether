@@ -1,5 +1,6 @@
 {
   "name": "Elixir of Sorcery",
+  "icon": "icons/elixir_of_sorcery.webp",
   "cost": 500,
   "rarity": "consumable",
   "tags": [

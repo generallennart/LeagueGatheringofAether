@@ -1,5 +1,6 @@
 {
   "name": "Sanguine Treads",
+  "icon": "icons/sanguine_treads.webp",
   "cost": 1100,
   "rarity": "boots",
   "from": [

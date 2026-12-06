@@ -1,5 +1,6 @@
 {
   "name": "Serpent's Fang",
+  "icon": "icons/serpents_fang.webp",
   "cost": 2600,
   "rarity": "legendary",
   "from": [

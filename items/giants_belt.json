@@ -1,5 +1,6 @@
 {
   "name": "Giant's Belt",
+  "icon": "icons/giants_belt.webp",
   "cost": 900,
   "rarity": "epic",
   "from": [

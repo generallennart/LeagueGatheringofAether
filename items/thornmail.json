@@ -1,5 +1,6 @@
 {
   "name": "Thornmail",
+  "icon": "icons/thornmail.webp",
   "cost": 2700,
   "rarity": "legendary",
   "from": [

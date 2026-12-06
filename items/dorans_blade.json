@@ -1,5 +1,6 @@
 {
   "name": "Doran's Blade",
+  "icon": "icons/dorans_blade.webp",
   "cost": 450,
   "rarity": "starter",
   "tags": [

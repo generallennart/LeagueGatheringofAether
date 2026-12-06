@@ -1,5 +1,6 @@
 {
   "name": "Scorchclaw Pup",
+  "icon": "icons/scorchclaw_pup.webp",
   "cost": 450,
   "rarity": "jungle",
   "tags": [

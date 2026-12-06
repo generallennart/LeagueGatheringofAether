@@ -1,5 +1,6 @@
 {
   "name": "Staff of Flowing Water",
+  "icon": "icons/staff_of_flowing_water.webp",
   "cost": 2100,
   "rarity": "legendary",
   "from": [

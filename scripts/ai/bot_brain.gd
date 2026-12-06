@@ -40,18 +40,6 @@ const TOWER_SHARE := {"melee": 0.45, "ranged": 0.70, "siege": 0.14, "super": 0.0
 const POSITIONS := ["auto", "top", "jungle", "mid", "adc", "support"]
 const POSITION_LABELS := {"auto": "Any position", "top": "Toplane", "jungle": "Jungle", "mid": "Midlane", "adc": "ADC",
 	"support": "Support"}
-const PERSONALITIES := ["standard", "teamplayer", "ekitten", "draven", "loner", "mastermind", "goofball"]
-const PERSONA_LABELS := {"standard": "Standard", "teamplayer": "Teamplayer", "ekitten": "E-Kitten", "draven": "Draven",
-	"loner": "Loner", "mastermind": "Mastermind", "goofball": "Goofball"}
-const PERSONA_TIPS := {
-	"standard": "Baseline behaviour.",
-	"teamplayer": "Supportive: joins allies' fights, peels for them and is bolder with them around.",
-	"ekitten": "Takes no resources: no farm, no kills, sticks to the richest ally and pushes them up (for enchanters).",
-	"draven": "Only cares about itself: steals kills, holds damage until it can kill alone, ignores allies (and ? pings them while dead).",
-	"loner": "Keeps a bit of distance from teammates.",
-	"mastermind": "Macro first: towers, objectives, invades; avoids even skirmishes. Pings On My Way, Assist Me and jungle timers.",
-	"goofball": "Plays for clips: off-meta builds, level 1 invades, flashy plays - but a bit sharper than usual to make up for it.",
-}
 
 var me: Champion
 var world: World
@@ -98,15 +86,13 @@ var _steroids := {}           # Vector3i(caster, profile, rank) -> [time, multip
 var _parts_memo := {}         # _parts of other champions, reused for 0.3s
 var _gc_t := 0.0
 var _ward_t := 0.0            # world time before which we don't place another ward
+var _shop_sig := ""           # gold + inventory at the last shopping attempt
 ## How this champion plays (ItemAdvisor.class_of): "assassin" picks off low-health squishies and
 ## waits for them to be alone, "tank" leads fights, "support" sticks to its lane partner and leaves
 ## the farm, "marksman"/"mage" hit whatever is closest and safe, "bruiser" the default.
 var style := "bruiser"
 var _aggro := 1.0             # fight margin multiplier: lower with allies around, higher alone
-var persona := "standard"     # lobby personality (BotBrain.PERSONALITIES)
 var position := "auto"        # lobby position (support: follows its ADC and leaves the farm)
-var _ping_t := 0.0            # world time before which we don't ping again
-var _goof := {}               # Goofball plans: invade (level 1 invade spot), offbuild, lane_t
 
 
 static var cost_usec := 0
@@ -116,11 +102,6 @@ static var cost_usec := 0
 static func position_name(v) -> String:
 	var s := str(v).to_lower()
 	return s if s in POSITIONS else "auto"
-
-
-static func persona_name(v) -> String:
-	var s := str(v).to_lower()
-	return s if s in PERSONALITIES else "standard"
 
 
 static func level_name(v) -> String:
@@ -135,26 +116,8 @@ func _init(c: Champion, level: String) -> void:
 	cfg = PRESETS[difficulty]
 	kit = BotKit.char_kit(c.def)
 	style = ItemAdvisor.class_of(c.def)
-	persona = c.bot_personality
 	position = c.bot_position
 	lane_i = c.bot_lane
-	if persona in ["goofball", "mastermind"] and difficulty != "brick":
-		cfg = cfg.duplicate()
-		cfg.macro = true
-		if persona == "goofball":
-			# Plays for clips, so it gets a bit sharper to make up for it.
-			cfg.think = float(cfg.think) * 0.8
-			cfg.dodge = minf(float(cfg.dodge) + 0.25, 1.0)
-			cfg.margin = float(cfg.margin) * 0.95
-			cfg.last_hit = "predict"
-	if persona == "goofball":
-		_goof.offbuild = randf() < 0.6
-		if _goof.offbuild:
-			c.set_meta("item_profile", "mage" if Champion.role_of(c.def) != "mage" else "bruiser")
-		_goof.invade = randf() < 0.7
-		_goof.lane_t = 240.0 + randf() * 200.0
-	elif persona == "ekitten":
-		c.set_meta("item_profile", "support")
 	think_t = randf() * 0.3
 
 
@@ -195,27 +158,29 @@ func _tick(delta: float) -> void:
 func dead_tick(_delta: float) -> void:
 	_level_up()
 	_shop()
-	if persona == "draven" and difficulty != "brick" and world.time >= _ping_t:
-		# Dead Dravens question their teammates' plays.
-		var living := world.champions.values().filter(func(a): return a != me and a.team == me.team and not a.dead)
-		if not living.is_empty():
-			_ping_t = world.time + 18.0 + randf() * 12.0
-			world.bot_ping(me, "missing", living.pick_random().global_position)
 	mode = "lane"
 	focus = null
 	atk = null
 	stand = Vector2.INF
 
 
+static var prof := {}
+static func _pa(k: String, t0: int) -> void:
+	prof[k] = int(prof.get(k, 0)) + Time.get_ticks_usec() - t0
+
 func _think() -> void:
+	var t0 := Time.get_ticks_usec()
 	_cache.clear()
 	_gc()
 	_perceive()
+	_pa("perceive", t0); t0 = Time.get_ticks_usec()
 	_level_up()
 	if me.can_shop():
 		_shop()
 	_choose_lane()
+	_pa("shop", t0); t0 = Time.get_ticks_usec()
 	_reflexes()
+	_pa("reflex", t0); t0 = Time.get_ticks_usec()
 	if me.recall_timer > 0.0:
 		if _foes_near(me.global_position, 1100.0) > 0 or _danger_here() > 0.05:
 			me._cancel_recall()
@@ -224,14 +189,13 @@ func _think() -> void:
 	if not cfg.micro and _dodge_dir != Vector2.ZERO:
 		return
 	_decide()
+	_pa("decide", t0); t0 = Time.get_ticks_usec()
 	match mode:
 		"heal":
 			atk = null
 			stand = world.map.spawn_point(me.team)
 		"assist":
 			_do_assist()
-		"invade":
-			_do_invade()
 		"retreat":
 			_do_retreat()
 		"fight", "trade":
@@ -244,9 +208,11 @@ func _think() -> void:
 			_do_jungle()
 		_:
 			_do_lane()
+	_pa("do_" + mode, t0); t0 = Time.get_ticks_usec()
 	_use_summoners()
-	_persona_tick()
+	_pa("sum", t0); t0 = Time.get_ticks_usec()
 	_ward()
+	_pa("ward", t0); t0 = Time.get_ticks_usec()
 	if cfg.items == "basic":
 		_basic_items()
 	if not cfg.micro:
@@ -263,26 +229,49 @@ func _ward() -> void:
 		return
 	if me.trinket_kind != "ward":
 		return
+	var wards: Array = []
+	for u in world.units:
+		if u.is_ward and u.team == me.team and not u.dead:
+			wards.append(u.global_position)
 	var best := Vector2.INF
 	var best_d := INF
-	for brush: PackedVector2Array in world.map.brushes:
-		var center := Vector2.ZERO
-		for p in brush:
-			center += p
-		center /= maxf(brush.size(), 1.0)
+	var home := world.map.spawn_point(me.team)
+	for center: Vector2 in _brush_centers():
 		var d := me.global_position.distance_to(center)
-		if d > Champion.TRINKET.range or d >= best_d or center.distance_to(world.map.spawn_point(me.team)) < 2500.0:
+		if d > Champion.TRINKET.range or d >= best_d or center.distance_to(home) < 2500.0:
 			continue
 		var watched := false
-		for u in world.units:
-			if u.is_ward and u.team == me.team and not u.dead and u.global_position.distance_to(center) < 800.0:
+		for w in wards:
+			if w.distance_to(center) < 800.0:
 				watched = true
 				break
 		if not watched:
 			best = center
 			best_d = d
+	if not best.is_finite():
+		_ward_t = world.time + 2.0   # no unwatched brush in reach: look again in a moment
+		return
 	if best.is_finite() and me.use_trinket(best):
 		_ward_t = world.time + 25.0
+
+
+## Centers of the map's brushes (computed once per map).
+static var _brush_cache := {}
+
+
+func _brush_centers() -> PackedVector2Array:
+	var key := world.map.get_instance_id()
+	if _brush_cache.has(key):
+		return _brush_cache[key]
+	_brush_cache.clear()
+	var out := PackedVector2Array()
+	for brush: PackedVector2Array in world.map.brushes:
+		var center := Vector2.ZERO
+		for p in brush:
+			center += p
+		out.append(center / maxf(brush.size(), 1.0))
+	_brush_cache[key] = out
+	return out
 
 
 ## Oracle Lens: sweep when taking an objective, or next to a brush on the enemy half.
@@ -332,37 +321,60 @@ func _gc() -> void:
 # ------------------------------------------------------------- perception ---
 
 func _perceive() -> void:
-	foes.clear()
-	friends.clear()
-	foe_units.clear()
-	ally_units.clear()
-	foe_towers.clear()
-	ally_towers.clear()
-	monsters.clear()
+	var snap := _team_snapshot()
+	var live := func(u): return is_instance_valid(u) and not u.dead and u != me
+	foes = snap.foes.filter(live)
+	friends = snap.friends.filter(live)
+	foe_units = snap.foe_units.filter(live)
+	ally_units = snap.ally_units.filter(live)
+	foe_towers = snap.foe_towers.filter(live)
+	ally_towers = snap.ally_towers.filter(live)
+	monsters = snap.monsters.filter(live)
+	for u in foes:
+		seen[u.net_id] = {"pos": u.global_position, "t": world.time}
+	_aggro = _aggression()
+
+
+## What a team sees, sorted into the lists above: built by the first bot of the team that thinks
+## and shared by its teammates for the next few physics frames (each bot used to walk every
+## unit and test fog of war on its own).
+static var _snaps := {}
+
+
+func _team_snapshot() -> Dictionary:
+	var frame := Engine.get_physics_frames()
+	var key := Vector2i(world.get_instance_id(), me.team)
+	var snap: Dictionary = _snaps.get(key, {})
+	if not snap.is_empty() and frame - int(snap.frame) <= 2 and frame >= int(snap.frame):
+		return snap
+	if _snaps.size() > 8:
+		_snaps.clear()
+	snap = {"frame": frame, "foes": [], "friends": [], "foe_units": [], "ally_units": [], "foe_towers": [], "ally_towers": [], "monsters": []}
+	var team := me.team
 	for u in world.units:
-		if u.dead or u == me:
+		if u.dead:
 			continue
 		if u.is_structure:
-			if u.team == me.team:
-				ally_towers.append(u)
+			if u.team == team:
+				snap.ally_towers.append(u)
 			else:
-				foe_towers.append(u)
+				snap.foe_towers.append(u)
 		elif u is Monster:
-			if world.can_see(u, me.team):
-				monsters.append(u)
+			if world.can_see(u, team):
+				snap.monsters.append(u)
 		elif u is Champion:
-			if u.team == me.team:
-				friends.append(u)
-			elif world.can_see(u, me.team):
-				foes.append(u)
-				seen[u.net_id] = {"pos": u.global_position, "t": world.time}
+			if u.team == team:
+				snap.friends.append(u)
+			elif world.can_see(u, team):
+				snap.foes.append(u)
 		elif u is Dummy or u.is_ward:
 			continue
-		elif u.team == me.team:
-			ally_units.append(u)
-		elif u.targetable() and world.can_see(u, me.team):
-			foe_units.append(u)
-	_aggro = _aggression()
+		elif u.team == team:
+			snap.ally_units.append(u)
+		elif u.targetable() and world.can_see(u, team):
+			snap.foe_units.append(u)
+	_snaps[key] = snap
+	return snap
 
 
 ## Fight margin multiplier from the situation around us: allies close by make us bolder (0.75),
@@ -373,20 +385,9 @@ func _aggression() -> float:
 		if not a.dead and a.hp > a.stats.max_hp * 0.3 and a.global_position.distance_to(me.global_position) < 1400.0:
 			allies += 1
 	var near := _foes_near(me.global_position, 1600.0)
-	match persona:
-		"teamplayer":
-			allies *= 2   # trusts its team
-		"loner":
-			allies = allies / 2
-		"draven":
-			allies = 0    # trusts nobody
 	var f := 1.0 + 0.12 * (near - allies - 1)
-	if allies == 0 and persona != "draven":
+	if allies == 0:
 		f += 0.06 * _missing()
-	if persona == "mastermind" and near >= 1 and allies <= near:
-		f += 0.15     # not fond of even skirmishes
-	elif persona == "goofball":
-		f -= 0.08
 	if style == "tank" and allies > 0:
 		f -= 0.08
 	return clampf(f, 0.7, 1.5)
@@ -413,12 +414,12 @@ func _friends_near(p: Vector2, r: float) -> int:
 	return n
 
 
-## Plays for someone else: the Support position, E-Kittens, or a support-class champion sharing a lane.
+## Plays for someone else: the Support position, or a support-class champion sharing a lane.
 func _supporting() -> bool:
-	return position == "support" or persona == "ekitten" or (position == "auto" and style == "support" and _lane_partner())
+	return position == "support" or (position == "auto" and style == "support" and _lane_partner())
 
 
-## The ally a support follows: its ADC (or the marksman in its lane); E-Kittens follow the richest ally.
+## The ally a support follows: its ADC (or the marksman in its lane).
 func _carry() -> Champion:
 	var best: Champion = null
 	var bs := -INF
@@ -427,30 +428,27 @@ func _carry() -> Champion:
 			continue
 		var d: float = a.global_position.distance_to(me.global_position)
 		var s: float = -d / 1000.0
-		if persona == "ekitten":
-			s += a.kills * 0.6 + a.cs / 40.0 + a.level * 0.3
-		else:
-			if a.bot_position == "adc":
-				s += 10.0
-			elif ItemAdvisor.class_of(a.def) == "marksman":
-				s += 4.0
-			if a.bot_lane == me.bot_lane:
-				s += 3.0
+		if a.bot_position == "adc":
+			s += 10.0
+		elif ItemAdvisor.class_of(a.def) == "marksman":
+			s += 4.0
+		if a.bot_lane == me.bot_lane:
+			s += 3.0
 		if d < 7000.0 and s > bs:
 			bs = s
 			best = a
 	return best
 
 
-## An ally worth running to: Teamplayers, supports and E-Kittens go help allies who are fighting
+## An ally worth running to: supports go help allies who are fighting
 ## (or being chased) nearby when nothing is happening around themselves.
 func _assist_target() -> Champion:
-	if persona in ["draven", "loner"] or difficulty == "brick" or _foes_near(me.global_position, 1200.0) > 0:
+	if difficulty == "brick" or _foes_near(me.global_position, 1200.0) > 0:
 		return null
-	if not (persona == "teamplayer" or _supporting()):
+	if not _supporting():
 		return null
 	var best: Champion = null
-	var bd := 3500.0 if persona == "teamplayer" else 2800.0
+	var bd := 2800.0
 	for a in friends:
 		if a.dead:
 			continue
@@ -472,64 +470,6 @@ func _do_assist() -> void:
 	_travel(stand)
 
 
-## Goofball's level 1 invade: wait in the enemy jungle at their first buff until minions spawn.
-func _do_invade() -> void:
-	atk = null
-	var best := Vector2.INF
-	for c in world.jungle.camps:
-		if int(c.side) != me.team and c.kind in ["blue", "red"]:
-			best = c.pos + (world.map.size * 0.5 - c.pos).normalized() * 320.0
-			break
-	stand = best if best.is_finite() else world.map.size * 0.5
-	if world.time > 20.0:
-		_ping_once("on_my_way", stand, 60.0)
-
-
-## Flash onto a target we can kill but can't quite reach (Draven and Goofball play for the highlight).
-func _flash_in(t: Unit) -> void:
-	if cfg.summoners == "none":
-		return
-	var i := me.summoners.find("flash")
-	if i < 0 or me.sum_cd[i] > 0.0:
-		return
-	var d := me.global_position.distance_to(t.global_position)
-	var reach := me.attack_reach(t)
-	if d > reach + 40.0 and d < reach + 420.0:
-		me.use_summoner(i, me.global_position + me.global_position.direction_to(t.global_position) * 400.0, 0)
-
-
-## A ping at most every `gap` seconds.
-func _ping_once(kind: String, at: Vector2, gap: float) -> void:
-	if world.time < _ping_t or difficulty == "brick":
-		return
-	_ping_t = world.time + gap
-	world.bot_ping(me, kind, at)
-
-
-## Things personalities do on every decision: Mastermind pings jungle timers and asks for help on
-## objectives and sieges.
-func _persona_tick() -> void:
-	if persona != "mastermind" or world.jungle == null or difficulty == "brick":
-		return
-	var jg := world.jungle
-	if world.time < 120.0:
-		return
-	# One ping per respawn for the whole team (the first Mastermind to notice calls it).
-	var done: Dictionary = jg.get_meta("timer_pings_%d" % me.team, {})
-	for c in jg.camps:
-		var big: bool = c.def.get("epic", false) or (c.kind in ["blue", "red"] and int(c.side) == me.team)
-		var wait := jg.respawn_in(c.id)
-		if not big or wait <= 5.0 or done.get(c.id) == float(c.next):
-			continue
-		done[c.id] = float(c.next)
-		jg.set_meta("timer_pings_%d" % me.team, done)
-		var name := str(c.def.get("name", str(c.kind).capitalize()))
-		if not c.def.get("epic", false):
-			name += " (ours)" if int(c.side) == me.team else " (theirs)"
-		world.bot_ping(me, "timer", c.pos, "%s spawns at %d:%02d" % [name, int(c.next) / 60, int(c.next) % 60])
-		return
-	if (mode == "jungle" and _valid(atk) and atk is Monster and atk.epic) or (_valid(atk) and atk.is_structure):
-		_ping_once("assist", atk.global_position, 45.0)
 
 
 func _squishy(c: Champion) -> bool:
@@ -607,7 +547,7 @@ func _cc_left(t: Unit) -> float:
 		if t.recall_timer > 0.0:
 			left = maxf(left, 0.35)
 	for s in t.statuses:
-		if s.type == "buff" and s.mult.has("move_speed") and float(s.mult.move_speed) <= 0.01:
+		if s.type == "buff" and s.get("mult", {}).has("move_speed") and float(s.mult.move_speed) <= 0.01:
 			left = maxf(left, float(s.time))
 	return left
 
@@ -656,17 +596,9 @@ func _choose_lane() -> void:
 				if left[l] < left[best]:
 					best = l
 			want = best
-		if persona in ["loner", "draven"]:
-			want = posmod(me.bot_lane, n)
-		var threatened := _threatened_structure() if persona != "draven" else null
+		var threatened := _threatened_structure()
 		if threatened != null and threatened.lane >= 0 and threatened.lane < n:
 			want = threatened.lane
-			if persona == "mastermind":
-				_ping_once("on_my_way", threatened.global_position, 30.0)
-	if persona == "goofball" and world.time > float(_goof.get("lane_t", INF)):
-		# Every few minutes it wanders off to another lane for a while.
-		_goof.lane_t = world.time + 180.0 + randf() * 120.0
-		want = randi() % n
 	_set_lane(want)
 
 
@@ -732,7 +664,7 @@ func _threatened_structure() -> Unit:
 	var best: Unit = null
 	var bs := 0.0
 	for s in ally_towers:
-		if s.is_nexus and s.lane < 0:
+		if (s.is_nexus and s.lane < 0) or world.time - s.hurt_t >= 3.0:
 			continue
 		var champs := _foes_near(s.global_position, 1000.0)
 		var minions := 0
@@ -740,7 +672,7 @@ func _threatened_structure() -> Unit:
 			if u.global_position.distance_to(s.global_position) < 800.0:
 				minions += 1
 		var score := champs * 3.0 + minions * 0.5
-		if score >= 3.0 and score > bs and world.time - s.hurt_t < 3.0:
+		if score >= 3.0 and score > bs:
 			bs = score
 			best = s
 	return best
@@ -1073,13 +1005,8 @@ func _decide() -> void:
 	if _should_recall():
 		mode = "recall"
 		return
-	if persona == "goofball" and _goof.get("invade", false) and world.time < 85.0 and world.jungle != null and not _jungler():
-		mode = "invade"
-		return
 	if world.jungle != null and (_objective() != null or (_jungler() and _pick_camp() >= 0)):
 		mode = "jungle"
-		if persona == "mastermind" and _valid(_objective()):
-			_ping_once("on_my_way", _objective().global_position, 25.0)
 		return
 	if _assist_target() != null:
 		mode = "assist"
@@ -1105,7 +1032,8 @@ func _pick_focus() -> Champion:
 			"marksman", "mage":
 				s -= d / 300.0   # whatever is closest and safe to hit
 			"tank", "support":
-				if e.attack_target is Champion and e.attack_target.team == me.team:
+				var hit_t = e.attack_target
+				if is_instance_valid(hit_t) and hit_t is Champion and hit_t.team == me.team:
 					s += 2.5   # peel for the ally being hit
 		if e.attack_target == me:
 			s += 2.0
@@ -1122,6 +1050,8 @@ func _should_retreat() -> bool:
 	if cfg.fight == "naive":
 		return frac < float(cfg.retreat_hp) and (not foes.is_empty() or _taken(2.0) > 0.0)
 	var retreat_hp: float = float(cfg.retreat_hp) * (0.8 if style == "tank" else (1.2 if _aggro > 1.2 else 1.0))
+	if frac < retreat_hp and _camp_won():
+		return false   # only monsters hit us and the camp dies first: walking away resets it
 	if frac < retreat_hp and (_foes_near(me.global_position, 1400.0) > 0 or _taken(2.0) > 0.0):
 		return not (focus != null and _killable(focus, 1.5) and _threat_on_me(1.5) < me.hp + me.shield)
 	var threat := _threat_on_me(2.5)
@@ -1166,7 +1096,7 @@ func _fight_eval(t: Champion, committed: bool, trading: bool) -> String:
 		var ours := _burst(me, t, window)
 		var short := _burst(me, t, 2.0)
 		for a in friends:
-			if persona != "draven" and a.global_position.distance_to(t.global_position) < 1300.0:
+			if a.global_position.distance_to(t.global_position) < 1300.0:
 				ours += _burst(a, t, window) * 0.8
 				short += _burst(a, t, 2.0) * 0.8
 		for tw in ally_towers:
@@ -1202,8 +1132,6 @@ func _fight_eval(t: Champion, committed: bool, trading: bool) -> String:
 					guards += 1
 			if guards > _friends_near(t.global_position, 1300.0) and short < t_ehp * 1.1:
 				margin = INF
-		if persona == "ekitten" and _friends_near(t.global_position, 1000.0) == 0:
-			margin = maxf(margin, 1.6)   # enchanters don't go in on their own
 		if ours >= t_ehp * margin and theirs < my_ehp * 0.85:
 			out = "kill"
 		elif float(cfg.trade) > 0.0 and not patient and _under_foe_turret(t.global_position) == null and theirs_short < my_ehp * 0.55:
@@ -1221,8 +1149,12 @@ func _should_recall() -> bool:
 	if difficulty == "brick":
 		return frac < 0.15
 	var need: bool = frac < 0.35 or (me.uses_mana() and me.mana < me.stats.max_mana * 0.15)
+	if need and mode == "jungle" and _camp_won():
+		return false   # recall right after the camp, not halfway through it (it would reset)
 	if need:
 		return true
+	if _jungler() and frac < 0.7 and foes.is_empty() and not _camp_won() and not _jungle_behind() and _pick_camp() < 0:
+		return true   # every camp left would cost more health than we have: heal and shop first
 	if mode == "recall" and me.gold > 400.0:
 		return true
 	if difficulty == "normal":
@@ -1336,11 +1268,6 @@ func _do_lane() -> void:
 	else:
 		want.fear = 0.5 + 0.8 * (1.0 - me.hp / me.stats.max_hp) + (0.4 if exposed else 0.0) + (0.25 if style == "assassin" else 0.0)
 		stand = _choose_spot(anchor, want)
-	if persona == "loner" and stand.is_finite():
-		for a in friends:
-			if a.global_position.distance_to(stand) < 420.0:
-				stand += (stand - a.global_position).normalized() * 220.0   # a little personal space
-				break
 
 
 ## Push the wave when it's free: no enemy champion around, we outnumber them, the enemy laner is
@@ -1562,8 +1489,6 @@ func _siege_safe(t: Unit) -> bool:
 	var need := 1.2 if cfg.macro else 2.5
 	if _alive(false) < _alive(true):
 		need = 0.9   # they're down a champion: towers are worth taking now
-	if persona == "mastermind":
-		need *= 0.7
 	if cfg.macro and _alive(false) == 0:
 		need = 0.6
 	return _tower_busy(t) >= need
@@ -1591,25 +1516,7 @@ func _do_fight() -> void:
 		return
 	var killable := _killable(t, 2.5)
 	atk = t
-	match persona:
-		"draven":
-			# Holds its damage until it can take the kill itself.
-			if killable or t.hp > t.stats.max_hp * 0.6:
-				_cast_best("kill" if killable else "fight", t)
-			if killable:
-				_flash_in(t)
-		"ekitten":
-			# Never takes a kill an ally can have: stop hitting a dying target next to allies.
-			if (killable or t.hp < BotKit.attack_damage(me, t) * 3.0) and _friends_near(t.global_position, 900.0) > 0:
-				atk = null
-			else:
-				_cast_best("fight", t)
-		"goofball":
-			_cast_best("kill" if killable else "fight", t)
-			if killable:
-				_flash_in(t)
-		_:
-			_cast_best("kill" if killable else "fight", t)
+	_cast_best("kill" if killable else "fight", t)
 	if me.attack_def.ranged and cfg.spacing:
 		var lo: float = me.stats.attack_range * (0.85 if _mobility(t) <= 0.0 and not t.attack_def.ranged else 0.7)
 		stand = _choose_spot(_kite_anchor(t), {"unit": t, "lo": lo, "hi": me.stats.attack_range - 15.0, "fear": 0.25,
@@ -1693,13 +1600,15 @@ func _pick_camp() -> int:
 	if _jungle_behind():
 		return -1   # farm a lane until we've caught up
 	if _camp_id >= 0 and (not _camp_mobs(_camp_id).is_empty() or jg.respawn_in(_camp_id) > 0.0 and jg.respawn_in(_camp_id) < 8.0):
-		return _camp_id
+		var mobs := _camp_mobs(_camp_id)
+		if mobs.is_empty() or difficulty == "brick" or mobs.any(func(m): return m.attack_target == me) \
+				or _camp_odds(mobs) <= (1.0 if me.hp >= me.stats.max_hp * 0.9 else 0.85):
+			return _camp_id
 	var best := -1
 	var bs := INF
 	var speed := maxf(me.stats.move_speed, 100.0)
 	for c in jg.camps:
-		var invade: bool = persona == "mastermind" and int(c.side) != me.team and c.kind != "scuttle" and _invade_ok(c.pos)
-		if c.def.get("epic", false) or (c.kind != "scuttle" and int(c.side) != me.team and not invade):
+		if c.def.get("epic", false) or (c.kind != "scuttle" and int(c.side) != me.team):
 			continue
 		var up := not _camp_mobs(c.id).is_empty()
 		var wait := jg.respawn_in(c.id)
@@ -1708,6 +1617,8 @@ func _pick_camp() -> int:
 		var travel := me.global_position.distance_to(c.pos) / speed
 		if not up and wait > travel + (100.0 if world.time < 100.0 else 10.0):
 			continue
+		if up and difficulty != "brick" and c.kind != "scuttle" and _camp_odds(_camp_mobs(c.id)) > (1.0 if me.hp >= me.stats.max_hp * 0.9 else 0.85):
+			continue   # too hurt for this camp right now: another one, or heal up first
 		var score := maxf(travel, wait) - (8.0 if c.kind in ["blue", "red"] else 0.0)
 		if c.kind == "scuttle" and difficulty == "brick":
 			score += 30.0
@@ -1718,16 +1629,73 @@ func _pick_camp() -> int:
 	return best
 
 
-## Mastermind junglers take enemy camps while the enemy jungler was seen far away (or is dead).
-func _invade_ok(p: Vector2) -> bool:
-	if _foes_near(p, 1800.0) > 0:
+## Fighting only jungle monsters (no enemy champion near) and they die well before we do.
+func _camp_won() -> bool:
+	if difficulty == "brick" or world.jungle == null or _foes_near(me.global_position, 1400.0) > 0:
 		return false
-	for c in world.champions.values():
-		if c.team == me.team or c.team > 1 or c.bot_lane >= 0 or c.dead:
+	var key := Vector3i(11, 0, 0)
+	if _cache.has(key):
+		return _cache[key]
+	var mobs: Array = []
+	for m in monsters:
+		if _valid(m) and (m.attack_target == me or (m == atk and m.global_position.distance_to(me.global_position) < 700.0)):
+			mobs.append(m)
+	for u in foe_units:
+		if u.global_position.distance_to(me.global_position) < 900.0:
+			mobs.clear()   # minions or summons are hitting us too: not just a camp
+			break
+	var out := not mobs.is_empty() and _camp_odds(mobs) < 0.8
+	_cache[key] = out
+	return out
+
+
+## Share of our health a fight against `mobs` costs: we kill the weakest first (each keeps hitting
+## until it dies), with our attacks, damaging abilities on cooldown and a ready Smite on the biggest.
+## Above 1.0 the camp wins.
+func _camp_odds(mobs: Array) -> float:
+	if mobs.is_empty():
+		return 0.0
+	var dps := 0.0
+	var ref: Unit = mobs[0]
+	dps = BotKit.attack_damage(me, ref) * me.stats.attack_speed
+	for slot in SLOTS:
+		var ab = me.active_ability(slot)
+		if ab == null or _rank(me, slot) <= 0 or slot == "r":
 			continue
-		var s = seen.get(c.net_id)
-		return s != null and world.time - float(s.t) < 15.0 and Vector2(s.pos).distance_to(p) > 4500.0
-	return true
+		var pr: Dictionary = kit.get(slot, {})
+		if pr.is_empty() or not pr.damage:
+			continue
+		dps += BotKit.damage(pr, me, ref, _rank(me, slot)) * (1.6 if pr.farm and mobs.size() > 1 else 1.0) \
+			/ maxf(me.ability_cooldown(ab), 2.0)
+	dps = maxf(dps * 0.85, 1.0)   # walking between monsters, wind-ups, missed casts
+	var hps: Array = []
+	var big := 0.0
+	for m in mobs:
+		hps.append(Vector2(m.hp + m.shield, BotKit.attack_damage(m, me) * m.stats.attack_speed))
+		big = maxf(big, m.hp) if m.large else big
+	if big > 0.0 and me.summoners.has("smite") and me.sum_cd[me.summoners.find("smite")] <= 0.0:
+		for i in hps.size():
+			if hps[i].x >= big - 0.5:
+				hps[i].x = maxf(hps[i].x - 600.0, 1.0)
+				break
+	hps.sort_custom(func(a, b): return a.x < b.x)
+	var t := 0.0
+	var taken := 0.0
+	for h in hps:
+		t += h.x / dps
+		taken += h.y * t
+	var ehp: float = me.hp + me.shield
+	if not me.has_status("hot") and _has_potion():
+		ehp += 120.0   # we drink it mid-camp (see _potion)
+	return taken / maxf(ehp, 1.0)
+
+
+func _has_potion() -> bool:
+	for i in Champion.ITEM_SLOTS:
+		var it = me.item_def(i)
+		if it != null and it.active != null and it.consumable and me.items[i].cd <= 0.0 and BotKit.item_kit(str(me.items[i].id)).get("hot", false):
+			return true
+	return false
 
 
 ## A jungler more than 1.5 levels below its team (after the first clear) catches up on minion waves.
@@ -1748,8 +1716,6 @@ func _objective() -> Monster:
 	if world.jungle == null:
 		return null
 	var call: Dictionary = world.jungle.calls[clampi(me.team, 0, 1)]
-	if persona == "draven":
-		call = {}   # doesn't answer the team's calls
 	if not call.is_empty() and world.time < float(call.until) and _valid(call.m) and me.hp > me.stats.max_hp * 0.5 \
 			and call.m.global_position.distance_to(me.global_position) < 6000.0:
 		return call.m
@@ -1765,9 +1731,8 @@ func _objective() -> Monster:
 				world.jungle.calls[clampi(me.team, 0, 1)] = {"m": m, "until": world.time + 40.0}
 				return m
 			# Laners start it too when teammates are close or the enemy team is down a champion.
-			var eager := persona == "mastermind" and _alive(false) <= _alive(true)
-			if not _jungler() and difficulty != "brick" and persona not in ["ekitten", "draven"] and d < (6000.0 if eager else 4500.0) and _epic_ok(m) \
-					and (_friends_near(m.global_position, 4500.0 if eager else 3000.0) >= 1 or _alive(false) < _alive(true)):
+			if not _jungler() and difficulty != "brick" and d < 4500.0 and _epic_ok(m) \
+					and (_friends_near(m.global_position, 3000.0) >= 1 or _alive(false) < _alive(true)):
 				world.jungle.calls[clampi(me.team, 0, 1)] = {"m": m, "until": world.time + 40.0}
 				return m
 	return null
@@ -2529,7 +2494,10 @@ func _usable() -> Array:
 			var ab = me.active_ability(slot)
 			if ab == null or _rank(me, slot) <= 0 or me.cooldowns[slot] > 0.0 or not me.can_pay(ab):
 				continue
-			out.append({"kind": "ability", "slot": slot, "prof": _prof(slot), "ab": ab, "rank": _rank(me, slot)})
+			var pr := _prof(slot)
+			if pr.get("custom", false):
+				continue   # a kit effect the character's own bot routine aims and casts (BotKit "custom")
+			out.append({"kind": "ability", "slot": slot, "prof": pr, "ab": ab, "rank": _rank(me, slot)})
 	if cfg.items == "smart" and not me.has_status("stasis"):
 		for i in Champion.ITEM_SLOTS:
 			var it = me.item_def(i)
@@ -3297,8 +3265,8 @@ func _smart_summoner(i: int, ab: Dictionary, hint: String) -> bool:
 
 ## "normal": summoner spells by their "bot" hint, like a decent player would.
 func _hint_summoner(i: int, ab: Dictionary, hint: String) -> bool:
-	var rng := Effects.num(ab.get("range", 700.0), {"caster": me, "target": me, "rank": me.level}, 700.0)
-	var foe := world.nearest_enemy(me.global_position, me.team, clampf(rng, 600.0, 1200.0) + 100.0, true)
+	var rng := Effects.num(ab.get("range", 700.0), {"caster": me, "target": me, "rank": me.level}, 700.0) if ab.has("range") else 700.0
+	var foe := _closest_foe(clampf(rng, 600.0, 1200.0) + 100.0)
 	var fd := me.global_position.distance_to(foe.global_position) if foe != null else INF
 	var low: bool = me.hp < me.stats.max_hp * 0.3
 	var target: Unit = null
@@ -3336,8 +3304,8 @@ func _hint_summoner(i: int, ab: Dictionary, hint: String) -> bool:
 					target = m
 					break
 			for u in foe_units:
-				if target != null:
-					break
+				if target != null or _jungler():
+					break   # a jungler keeps Smite for camps and objectives
 				if u is Minion and u.minion_type == "siege" and u.hp <= 600.0 and me.global_position.distance_to(u.global_position) <= rng:
 					target = u
 					break
@@ -3349,8 +3317,23 @@ func _hint_summoner(i: int, ab: Dictionary, hint: String) -> bool:
 
 
 ## "normal": item actives fired at a nearby enemy champion or when hurt.
+## The closest visible, targetable enemy champion within `max_d` (edge distance), from this
+## decision's perception instead of a scan of every unit on the map.
+func _closest_foe(max_d: float) -> Champion:
+	var best: Champion = null
+	var bd := max_d
+	for e in foes:
+		if not e.targetable():
+			continue
+		var d: float = e.global_position.distance_to(me.global_position) - e.radius
+		if d <= bd:
+			bd = d
+			best = e
+	return best
+
+
 func _basic_items() -> void:
-	var foe := world.nearest_enemy(me.global_position, me.team, 600.0, true)
+	var foe := _closest_foe(600.0)
 	if foe == null:
 		return
 	for i in Champion.ITEM_SLOTS:
@@ -3374,6 +3357,11 @@ func _basic_items() -> void:
 func _shop() -> void:
 	if Game.items.is_empty() or not me.can_shop():
 		return
+	# Standing in base, nothing changes between decisions until gold or the inventory does.
+	var sig := "%d|%d|%s|%d" % [int(me.gold), me.level, str(me.items.map(func(x): return x.id if x != null else "")), plan.size()]
+	if sig == _shop_sig:
+		return
+	_shop_sig = sig
 	_pick_trinket()
 	if not _planned:
 		plan = _make_plan()
@@ -3408,11 +3396,6 @@ func _make_plan() -> Array:
 	var fresh := world.time < 90.0 and me.count_items("") == 0
 	var out := []
 	var b = BotKit.BUILDS.get(me.char_id)
-	if _goof.get("offbuild", false) or persona == "ekitten":
-		b = null
-		if fresh:
-			out += BotKit.ROLE_START.get(role, [])
-		return out.filter(func(id): return Game.items.has(id))   # everything else from ItemAdvisor
 	if b == null:
 		if fresh:
 			out += _jungle_start(role) if _jungler() else BotKit.ROLE_START.get(role, [])
@@ -3490,6 +3473,8 @@ func _resolve(id: String, role: String) -> String:
 # ----------------------------------------------------------------- skills ---
 
 func _level_up() -> void:
+	if me.skill_points <= 0 and me.empower_points <= 0:
+		return
 	for s in ["r", "q", "e", "w"]:
 		if me.can_empower(s):
 			me.empower(s)

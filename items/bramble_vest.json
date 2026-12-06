@@ -1,5 +1,6 @@
 {
   "name": "Bramble Vest",
+  "icon": "icons/bramble_vest.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Silvermere Dawn",
+  "icon": "icons/silvermere_dawn.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

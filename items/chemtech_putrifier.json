@@ -1,5 +1,6 @@
 {
   "name": "Chemtech Putrifier",
+  "icon": "icons/chemtech_putrifier.webp",
   "cost": 2100,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Elixir of Iron",
+  "icon": "icons/elixir_of_iron.webp",
   "cost": 500,
   "rarity": "consumable",
   "tags": [

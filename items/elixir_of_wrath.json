@@ -1,5 +1,6 @@
 {
   "name": "Elixir of Wrath",
+  "icon": "icons/elixir_of_wrath.webp",
   "cost": 500,
   "rarity": "consumable",
   "tags": [

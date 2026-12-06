@@ -1,5 +1,6 @@
 {
   "name": "Ruby Crystal",
+  "icon": "icons/ruby_crystal.webp",
   "cost": 400,
   "rarity": "basic",
   "tags": [

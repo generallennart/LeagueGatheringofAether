@@ -1,5 +1,6 @@
 {
   "name": "Stopwatch",
+  "icon": "icons/stopwatch.webp",
   "cost": 750,
   "rarity": "basic",
   "tags": [

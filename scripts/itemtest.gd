@@ -42,6 +42,7 @@ extends Node
 ##   minions:N      spawn N enemy melee minions in a ring 120 units around the enemy   kill_minions   they die (A's credit)
 ##   cast_ally:q    A casts q at the ally (cooldown/mana reset)   kill_ally   the enemy deals the ally lethal damage
 ##   ally_hp        print the ally's HP, statuses and whether it is dead
+##   hurt_ally:X    the enemy champion hits the ally for X physical damage (Bond of Stone)
 ##   aim_at:SLOT/X/Y   A casts SLOT at A + (X, Y) (cooldown/mana reset unless the slot's recast is open)
 ##   kill_tower     the closest enemy tower dies with A's credit   cs:N   set A's creep score to N
 ##   eface:DEG      the enemy turns to look toward DEG degrees (0 = right, 180 = left)
@@ -67,6 +68,7 @@ extends Node
 ##   hits:N         the enemy hits A N times at once (1 damage each)   mhits:N   a fresh enemy minion hits A N times at once
 
 ## Steps added for Hackan (any character can use them):
+##   runes          print A's rune cooldowns and rune state (pair with --runes=ID,ID,... : A runs exactly those runes)
 ##   aface:DEG      A turns to look toward DEG degrees (0 = right, 180 = left), e.g. away from the enemy
 
 var world: World
@@ -101,6 +103,13 @@ func _ready() -> void:
 			c.cheat("level")
 		c.max_ranks()
 	_give(a, str(Game.cmdline.get("itemtest", "")))
+	if Game.cmdline.has("runes"):
+		# --runes=8229,8226,8237: A runs exactly these runes (the first is the keystone); the enemy runs none.
+		var ids: Array = Array(str(Game.cmdline.runes).split(",", false)).map(func(x): return int(x))
+		a.rune_state = RuneState.new(a, {"major": [ids[0]], "minor": ids.slice(1), "shards": []})
+		b.rune_state = null
+		a.recompute_stats()
+		print("[itemtest] A runes: ", ids.map(func(x): return "%d %s" % [x, RuneState._name(x)]))
 	if Game.cmdline.has("summoners"):
 		a.summoners = Array(str(Game.cmdline.summoners).split(",", false)).filter(func(s): return Game.summoners.has(s))
 		print("[itemtest] A summoners: ", a.summoners)
@@ -398,6 +407,12 @@ func _ready() -> void:
 					a.mana = a.stats.max_mana
 					print("[itemtest] cast %s at the ally -> %s" % [arg, str(a.cast(arg, ally.global_position, ally.net_id))])
 					await _wait(0.1)
+			"hurt_ally":
+				# The enemy champion hits the ally (from "ally") for X physical damage, as an ability (Bond of Stone).
+				if ally != null:
+					var got := ally.take_damage(v, b, "physical", {"ability": "q"})
+					print("[itemtest] ally took %.1f from the enemy, hp %.0f" % [got, ally.hp])
+					await _wait(0.1)
 			"kill_ally":
 				if ally != null:
 					ally.take_damage(99999.0, b, "true", {"raw": true})
@@ -541,6 +556,12 @@ func _ready() -> void:
 				await _wait(0.05)
 			"wait":
 				await _wait(v)
+			"runes":
+				# A's rune timers (cooldown left) and rune state.
+				var left := {}
+				for rid in a.rune_state.timers if a.rune_state != null else {}:
+					left[rid] = snappedf(maxf(float(a.rune_state.timers[rid]) - world.time, 0.0), 0.01)
+				print("[itemtest] runes cooldowns=%s state=%s" % [str(left), str(a.rune_state.state) if a.rune_state != null else "{}"])
 			"stats":
 				_print_stats("A", a)
 				_print_stats("B", b)

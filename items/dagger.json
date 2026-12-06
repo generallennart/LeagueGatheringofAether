@@ -1,5 +1,6 @@
 {
   "name": "Dagger",
+  "icon": "icons/dagger.webp",
   "cost": 300,
   "rarity": "basic",
   "tags": [

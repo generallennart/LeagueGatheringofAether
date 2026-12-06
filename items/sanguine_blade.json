@@ -1,5 +1,6 @@
 {
   "name": "Sanguine Blade",
+  "icon": "icons/sanguine_blade.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

@@ -1,5 +1,6 @@
 {
   "name": "Boots",
+  "icon": "icons/boots.webp",
   "cost": 300,
   "rarity": "boots",
   "tags": [

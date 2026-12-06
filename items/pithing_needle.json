@@ -1,5 +1,6 @@
 {
   "name": "Pithing Needle",
+  "icon": "icons/pithing_needle.webp",
   "cost": 1050,
   "rarity": "epic",
   "limit": 1,

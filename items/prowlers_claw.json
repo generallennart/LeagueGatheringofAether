@@ -1,5 +1,6 @@
 {
   "name": "Prowler's Claw",
+  "icon": "icons/prowlers_claw.webp",
   "cost": 3100,
   "rarity": "mythic",
   "from": [

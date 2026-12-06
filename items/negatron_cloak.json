@@ -1,5 +1,6 @@
 {
   "name": "Negatron Cloak",
+  "icon": "icons/negatron_cloak.webp",
   "cost": 900,
   "rarity": "epic",
   "from": [

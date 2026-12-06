@@ -1,5 +1,6 @@
 {
   "name": "Death's Dance",
+  "icon": "icons/deaths_dance.webp",
   "cost": 3300,
   "rarity": "legendary",
   "from": [

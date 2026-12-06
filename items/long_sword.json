@@ -1,5 +1,6 @@
 {
   "name": "Long Sword",
+  "icon": "icons/long_sword.webp",
   "cost": 350,
   "rarity": "basic",
   "tags": [

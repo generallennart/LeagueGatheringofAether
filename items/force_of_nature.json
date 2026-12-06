@@ -1,5 +1,6 @@
 {
   "name": "Force of Nature",
+  "icon": "icons/force_of_nature.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

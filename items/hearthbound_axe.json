@@ -1,5 +1,6 @@
 {
   "name": "Hearthbound Axe",
+  "icon": "icons/hearthbound_axe.webp",
   "cost": 1100,
   "rarity": "epic",
   "from": [

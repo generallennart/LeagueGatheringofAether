@@ -1,5 +1,6 @@
 {
   "name": "Horizon Focus",
+  "icon": "icons/horizon_focus.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

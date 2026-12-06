@@ -1,5 +1,6 @@
 {
   "name": "Imperial Mandate",
+  "icon": "icons/imperial_mandate.webp",
   "cost": 2300,
   "rarity": "legendary",
   "from": [

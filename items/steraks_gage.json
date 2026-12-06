@@ -1,5 +1,6 @@
 {
   "name": "Sterak's Gage",
+  "icon": "icons/steraks_gage.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

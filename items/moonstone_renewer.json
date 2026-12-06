@@ -1,5 +1,6 @@
 {
   "name": "Moonstone Renewer",
+  "icon": "icons/moonstone_renewer.webp",
   "cost": 2300,
   "rarity": "mythic",
   "from": [

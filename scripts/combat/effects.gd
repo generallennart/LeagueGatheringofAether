@@ -750,10 +750,14 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 						amt *= float(c.hooks.heal_mult.call(c, ctx))
 					if c is Champion and c.rune_state != null and c.rune_state.has(8224) and ctx.get("src_slot") == "r":
 						amt *= 1.14
+					if c is Champion and c.rune_state != null and c.rune_state.has(6363):
+						amt *= 1.10
 				var healed := u.heal(amt, c, bool(e.get("show", true)), bool(e.get("convert", true)))
 				if c and u != c and u.is_champion and healed > 0.0:
 					c.trigger("heal_ally", u, null, {"amount": healed, "is_proc": bool(ctx.get("proc", false))})
-					if c is Champion and c.rune_state != null: c.rune_state.support(u)
+					if c is Champion and c.rune_state != null:
+						c.rune_state.support(u)
+						c.rune_state.windspeaker(u)
 		"bond_of_life":
 			var u := _unit(e, ctx)
 			if u and (u.team == int(ctx.get("team", -1)) or not _blocked(u, ctx)):
@@ -771,6 +775,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					amt *= 1.0 + c.stats.get("heal_power", 0.0)
 					if c is Champion and c.rune_state != null and c.rune_state.has(8224) and ctx.get("src_slot") == "r":
 						amt *= 1.14
+					if c is Champion and c.rune_state != null and c.rune_state.has(6363):
+						amt *= 1.10
 				if u is Champion and u != c and u.rune_state != null and u.rune_state.has(8453):
 					amt *= 1.05
 				if u.hp < u.stats.max_hp * 0.4 and ((u is Champion and u.rune_state != null and u.rune_state.has(8453)) or (c is Champion and c.rune_state != null and c.rune_state.has(8453))):
@@ -787,7 +793,9 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				_add(u, sh, e, ctx)
 				if c and u != c and u.is_champion:
 					c.trigger("shield_ally", u, null, {"amount": amt, "is_proc": bool(ctx.get("proc", false))})
-					if c is Champion and c.rune_state != null: c.rune_state.support(u)
+					if c is Champion and c.rune_state != null:
+						c.rune_state.support(u)
+						c.rune_state.windspeaker(u)
 		"shield_break":
 			var u := _unit(e, ctx)
 			if u:

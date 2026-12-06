@@ -84,6 +84,8 @@ static var _uid := 0
 ## Short-lived memo of damage estimates (expressions are slow): Vector4i key -> Vector2(time, value).
 static var _memo := {}
 const MEMO_TTL := 0.5
+## Effect lists a kit's own effect type may run (read by _walk for effects it doesn't know).
+const CUSTOM_LISTS := ["effects", "on_hit", "on_end", "on_explode", "on_shot", "on_land", "on_complete", "on_tick"]
 
 
 # --------------------------------------------------------------- analysis ---
@@ -97,7 +99,7 @@ static func _blank() -> Dictionary:
 		"self_heal": [], "ally_heal": [], "self_shield": [], "ally_shield": [], "invuln": 0.0, "stasis": 0.0, "evade": false,
 		"cleanse_self": false, "cleanse_ally": false, "steroid": false, "buffs": [], "ms_buff": 0.0, "ally_buff": false,
 		"debuff": false, "bond": false, "hits": [], "dash_hits": false, "dot": false, "attack_reset": false, "requires": null,
-		"recast": {}}
+		"recast": {}, "self_ids": [], "custom": false}
 
 
 ## Profile of one ability (or item active / summoner spell): a summary of its effects.
@@ -157,7 +159,13 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 		var tgt: String = "self" if who in ["self", "caster", "holder"] else st.tgt
 		var s := st.duplicate()
 		if e.has("if"):
-			s.conds = st.conds + [e.get("if")]
+			var cond = _own_status_true(e.get("if"), p)
+			if not (cond is String and cond.strip_edges() == "true"):
+				s.conds = st.conds + [cond]
+		# Statuses the ability puts on its caster (G's spin mark): later "has('id')" checks in the same
+		# ability hold once it is cast, so the bot reads them as true instead of "not yet".
+		if who in ["self", "caster"] and e.get("id") is String and str(e.id) != "":
+			p.self_ids.append(str(e.id))
 		if e.has("chance"):
 			s.mults = st.mults + [e.get("chance")]
 		var foe: bool = tgt == "enemy" or tgt == "any"
@@ -224,6 +232,11 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 					p.bond = true
 			"attack_reset":
 				p.attack_reset = true
+			"basic_attack":
+				# Full basic attacks as part of a spell (Hackan's Q edge): one attack's damage per hit.
+				if foe:
+					p.dmg.append({"amount": "ad", "dtype": "physical", "mults": s.mults + [e.get("count", 1)], "conds": s.conds, "dflt": 60.0})
+					_mark(p, s, false)
 			"projectile":
 				var aff := str(e.get("affects", "enemies"))
 				if p.shape == "":
@@ -362,6 +375,25 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 					sr.mults = s.mults + [1.0 / opts.size()]
 					for o in opts:
 						_walk(o, p, sr, depth + 1)
+			_:
+				# A character kit's own effect (Margulon's grenade, rocket and gunship): read the plain
+				# effects it runs ("on_explode", "on_shot"...) so the AI knows its damage and crowd control.
+				# Such abilities are "custom": the kit's own bot routine aims and casts them (see _usable).
+				var found := false
+				for k in CUSTOM_LISTS:
+					if e.get(k) is Array or e.get(k) is Dictionary:
+						found = true
+						var sc := s.duplicate()
+						if k != "effects":
+							sc.tgt = _affects(str(e.get("affects", "enemies")))   # runs on what it hits
+							sc.covers_self = false
+						if k == "on_shot" and e.has("shots"):
+							sc.mults = s.mults + [e.get("shots"), e.get("champion_weight", 1.0)]
+						_walk(e.get(k), p, sc, depth + 1)
+				if found:
+					p.custom = true
+					if e.get("stun") is float or e.get("stun") is int:
+						p.cc.stun = maxf(float(p.cc.get("stun", 0.0)), _n(e.get("stun"), 0.5))
 
 
 static func _buff(e: Dictionary, p: Dictionary, tgt: String, s: Dictionary) -> void:
@@ -390,6 +422,16 @@ static func _buff(e: Dictionary, p: Dictionary, tgt: String, s: Dictionary) -> v
 		p.ally_buff = true
 	elif tgt == "enemy":
 		p.debuff = true
+
+
+## `cond` with every "has('id')" of a status this ability gives its own caster replaced by true.
+static func _own_status_true(cond, p: Dictionary):
+	if not (cond is String) or p.self_ids.is_empty():
+		return cond
+	var out: String = cond
+	for id in p.self_ids:
+		out = out.replace("has('%s')" % id, "true").replace("has(\"%s\")" % id, "true")
+	return out
 
 
 static func _mark(p: Dictionary, s: Dictionary, cc: bool) -> void:

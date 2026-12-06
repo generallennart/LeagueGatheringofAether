@@ -1,5 +1,6 @@
 {
   "name": "Mosstomper Seedling",
+  "icon": "icons/mosstomper_seedling.webp",
   "cost": 450,
   "rarity": "jungle",
   "tags": [

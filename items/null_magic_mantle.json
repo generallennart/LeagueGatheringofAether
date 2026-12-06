@@ -1,5 +1,6 @@
 {
   "name": "Null-Magic Mantle",
+  "icon": "icons/null_magic_mantle.webp",
   "cost": 450,
   "rarity": "basic",
   "tags": [

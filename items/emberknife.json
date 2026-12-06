@@ -1,5 +1,6 @@
 {
   "name": "Emberknife",
+  "icon": "icons/emberknife.webp",
   "cost": 350,
   "rarity": "jungle",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Control Ward",
+  "icon": "icons/control_ward.webp",
   "cost": 75,
   "rarity": "consumable",
   "tags": [

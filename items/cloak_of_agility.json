@@ -1,5 +1,6 @@
 {
   "name": "Cloak of Agility",
+  "icon": "icons/cloak_of_agility.webp",
   "cost": 600,
   "rarity": "basic",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Abyssal Mask",
+  "icon": "icons/abyssal_mask.webp",
   "cost": 2400,
   "rarity": "legendary",
   "from": [

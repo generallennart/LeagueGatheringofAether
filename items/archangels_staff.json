@@ -1,5 +1,6 @@
 {
   "name": "Archangel's Staff",
+  "icon": "icons/archangels_staff.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

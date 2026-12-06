@@ -426,6 +426,48 @@ func _test_runes() -> void:
 	foe.take_damage(foe.stats.max_hp * 0.26, player, "true", {"ability": "q"})
 	ok = _check(player.rune_state.timers.has(8230), "Stormraider's Surge procs on burst even with one hit") and ok
 
+	# Arcane Comet: thrown from the caster at the spot the target stood on when hit, lands 0.825 s later, dodgeable.
+	page = {"major": [8229], "minor": [], "shards": []}  # the comet alone (no Scorch etc.)
+	player.rune_state = RuneState.new(player, page)
+	foe.hp = foe.stats.max_hp
+	foe.teleport(center + Vector2(600, 0))
+	var comet_spot: Vector2 = foe.global_position
+	foe.take_damage(10.0, player, "magic", {"ability": "q"})
+	var comet: Dictionary = player.rune_state.state.get("comet", {})
+	ok = _check(not comet.is_empty() and Vector2(comet.at) == comet_spot and Vector2(comet.from) == player.global_position
+		and is_equal_approx(float(comet.when) - world.time, RuneState.COMET_FLIGHT), "Arcane Comet launches from the caster toward where the target was hit") and ok
+	var before_comet: float = foe.hp
+	world.time += 0.5
+	player.rune_state.tick(0.0)
+	ok = _check(is_equal_approx(foe.hp, before_comet) and player.rune_state.state.has("comet"), "Arcane Comet is still in flight after 0.5 s") and ok
+	world.time += 0.4
+	player.rune_state.tick(0.0)
+	ok = _check(foe.hp < before_comet, "Arcane Comet lands after 0.825 s on a target that stayed") and ok
+	player.rune_state.timers.erase(8229)
+	foe.take_damage(10.0, player, "magic", {"ability": "q"})
+	before_comet = foe.hp
+	foe.teleport(comet_spot + Vector2(400, 0))
+	world.time += 0.9
+	player.rune_state.tick(0.0)
+	ok = _check(is_equal_approx(foe.hp, before_comet) and not player.rune_state.state.has("comet"), "a target that walks away dodges Arcane Comet") and ok
+	foe.teleport(center + Vector2(90, 0))
+
+	# Summon Aery: damage lands when she arrives (0.45 s), and she can't be resent until she is back.
+	page.major[0] = 8214
+	player.rune_state = RuneState.new(player, page)
+	foe.take_damage(1.0, player, "true", {"attack": true})
+	var before_aery: float = foe.hp
+	ok = _check(player.rune_state.state.has("aery") and is_equal_approx(foe.hp, before_aery), "Summon Aery flies out instead of hitting instantly") and ok
+	world.time += 0.5
+	player.rune_state.tick(0.016)
+	ok = _check(foe.hp < before_aery and not player.rune_state.ready(8214), "Aery damages on arrival and is not ready while away") and ok
+	world.time += 2.1
+	for i in 120:
+		player.rune_state.tick(0.016)
+		if not player.rune_state.state.has("aery"):
+			break
+	ok = _check(not player.rune_state.state.has("aery") and player.rune_state.ready(8214), "Aery lingers, flies home and can be sent again") and ok
+
 	page = {"primary": "Inspiration", "secondary": "Precision", "major": [8360, 8306, 8317, 8347],
 		"minor": [9102, 9107], "shards": [5007, 5008, 5011]}
 	player.rune_page = page
@@ -498,7 +540,7 @@ func _test_sion() -> void:
 	c.mana = c.stats.max_mana
 	before = t.total_taken
 	fired = c.cast("w", at, 0)
-	ok = _check(fired and not c.cast("w", at, 0) and is_equal_approx(c.sion.shield().get("amount", 0.0), 117.9),
+	ok = _check(fired and not c.cast("w", at, 0) and is_equal_approx(c.sion.shield().get("amount", 0.0), 96.32),
 		"W scales with stacked health and cannot detonate early") and ok
 	await get_tree().create_timer(3.1).timeout
 	ok = _check(c.cast("w", at, 0) and is_equal_approx(t.total_taken - before, 140.0),
@@ -2036,8 +2078,9 @@ func _test_feedback() -> void:
 	await _frames(2)
 	c.trinket_charges = 4
 	c.command("trinket", [center + Vector2(300, 0)])
-	checks["placing a Stealth Ward uses a charge and interrupts recall immediately"] = c.trinket_charges == 3 \
-		and c.recall_timer == 0.0 and int(c.net_state()[5]) & Unit.F_RECALL == 0
+	checks["placing a Stealth Ward uses a charge and keeps the recall going"] = c.trinket_charges == 3 \
+		and c.recall_timer > 0.0 and int(c.net_state()[5]) & Unit.F_RECALL != 0
+	c._cancel_recall()
 	var wards := world.units.filter(func(u): return u is Summon and u.is_ward and u.owner_unit == c)
 	checks["the ward has 3 health and 900 sight"] = wards.size() == 1 and is_equal_approx(wards[0].stats.max_hp, 3.0) and is_equal_approx(wards[0].stats.vision, 900.0)
 	await _frames(70)
@@ -2058,8 +2101,9 @@ func _test_feedback() -> void:
 	c.teleport(center)
 	c.trinket_charges = 1
 	c.command("recall", [])
-	checks["Oracle Lens starts a sweep and interrupts recall"] = c.recall_timer > 0.0 and c.use_trinket(c.global_position) \
-		and c.recall_timer == 0.0 and c.trinket_charges == 0 and c.oracle_until > world.time
+	checks["Oracle Lens starts a sweep and keeps the recall going"] = c.recall_timer > 0.0 and c.use_trinket(c.global_position) \
+		and c.recall_timer > 0.0 and c.trinket_charges == 0 and c.oracle_until > world.time
+	c._cancel_recall()
 	await _frames(20)
 	hidden.flags = hidden._compute_flags()
 	checks["Oracle Lens reveals and blinds hidden enemy wards"] = not hidden_before and world.can_see(hidden, c.team) and hidden.stats.vision == 0.0
@@ -2071,19 +2115,22 @@ func _test_feedback() -> void:
 	c.trinket_charges = 1
 	var far_at := c.global_position + Vector2(2500, 0)
 	c.command("recall", [])
-	checks["Farsight interrupts recall and places a visible one-hit ward far away"] = c.recall_timer > 0.0 \
-		and c.use_trinket(far_at) and c.recall_timer == 0.0 and world.units.any(func(u):
+	checks["Farsight keeps the recall going and places a visible one-hit ward far away"] = c.recall_timer > 0.0 \
+		and c.use_trinket(far_at) and c.recall_timer > 0.0 and world.units.any(func(u):
 			return u is Summon and not u.dead and u.global_position.distance_to(far_at) < 50.0 \
 				and u.display_name == "Farsight Ward" and u.owner_unit == c and is_equal_approx(u.stats.max_hp, 1.0) and not u.has_status("stealth"))
+	c._cancel_recall()
 	c.trinket_kind = "ward"
 
 	var ward_slot := c._free_slot()
 	c.items[ward_slot] = c.new_instance("control_ward")
 	c.command("recall", [])
-	checks["placing a Control Ward consumes the item and interrupts recall"] = c.recall_timer > 0.0 \
-		and c.use_item(ward_slot, c.global_position + Vector2(250, 0), 0) and c.recall_timer == 0.0 \
+	checks["placing a Control Ward consumes the item and keeps the recall going"] = c.recall_timer > 0.0 \
+		and c.use_item(ward_slot, c.global_position + Vector2(250, 0), 0) and c.recall_timer > 0.0 \
 		and c.items[ward_slot] == null and world.units.any(func(u):
 			return u is Summon and not u.dead and u.owner_unit == c and u.display_name == "Control Ward")
+
+	c._cancel_recall()
 
 	# Dynamic item suggestions.
 	var sugg := ItemAdvisor.suggest(c, 3)

@@ -85,8 +85,8 @@ Each bot in the lobby has a difficulty (the host picks it next to the bot; new b
 Bots understand abilities by reading their effects (`scripts/ai/bot_kit.gd`), so custom characters
 work too; the bundled ones also have curated builds and skill orders.
 
-### Bot positions and personalities
-Next to its difficulty, every bot has a **position** and a **personality** (host picks them in the lobby).
+### Bot positions
+Next to its difficulty (skill), every bot has a **position** (host picks it in the lobby).
 
 | Position | |
 |---|---|
@@ -95,16 +95,6 @@ Next to its difficulty, every bot has a **position** and a **personality** (host
 | Jungle | jungles (maps with a jungle) |
 | Support | sticks to its ADC, leaves the farm, helps allies fighting nearby |
 
-| Personality | |
-|---|---|
-| Standard | baseline |
-| Teamplayer | supportive: joins allies' fights, peels for them, bolder with them around |
-| E-Kitten | takes no resources (no farm, no kills), follows the richest ally and pushes them up; enchanter items |
-| Draven | only cares about itself: steals kills, holds its damage until it can kill alone, ignores allies and their calls, and ? pings them while dead |
-| Loner | keeps a bit of distance from teammates and stays in its own lane |
-| Mastermind | macro first: towers, objectives, invades the enemy jungle when it's safe; avoids even skirmishes; pings On My Way, Assist Me and jungle timers |
-| Goofball | plays for clips: off-meta builds (AP on AD champions...), level 1 invades, flashy Flash plays, wanders lanes - but reacts and dodges a bit better to make up for it |
-
 Normal and Scripting bots also play by their champion's **class** (`BotKit.CLASSES`, or
 `"rules": {"class": ...}` in character.json): assassins pick off low-health squishies and wait until
 their target is alone, tanks lead fights and peel, supports stay with their lane partner and leave
@@ -112,7 +102,9 @@ the farm, marksmen and mages hit whatever is closest and safe. All of them get b
 around and play safe when alone with enemies missing, take Dragon with nearby teammates (or when
 the enemy is down a champion), respect turrets more but dive for certain kills, and push towers
 when the enemy team is down a champion. A jungler that falls behind farms a lane to catch up;
-supports and junglers switch to Oracle Lens from level 7. After their first three core items, bots
+supports and junglers switch to Oracle Lens from level 7. Junglers finish a camp they're winning instead of
+walking away at low health (which resets it), skip camps that would cost more health than they have, and go
+heal first when no camp is worth it. After their first three core items, bots
 buy what the item suggestions recommend (see Autobuy).
 
 ## Controls
@@ -302,7 +294,9 @@ so their preset and Adaptive Force give attack damage. In a match your keystone 
 with its cooldown and stacks, and its name pops up above your champion when it goes off.
 The roster mixes historical League patches. Hover a rune in the editor to see its version.
 Phase Rush and Stormraider's Surge are separate choices. Lethal Tempo uses the 12.19 version:
-six stacks increase range and lift the attack speed cap. Effects are adapted to CusOba's
+six stacks increase range and lift the attack speed cap. Arcane Comet is thrown from you and lands
+0.825 s later where the target stood when hit (it can be dodged); Summon Aery flies out (0.45 s), lingers
+2 s, then flies home before she can be sent again. Effects are adapted to CusOba's
 combat, shop, and vision systems.
 
 Hold **Tab** and click **Rune actions** to use Biscuits, Predator, Minion Dematerializer,

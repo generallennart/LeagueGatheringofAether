@@ -1,5 +1,6 @@
 {
   "name": "Seeker's Armguard",
+  "icon": "icons/seekers_armguard.webp",
   "cost": 1000,
   "rarity": "epic",
   "from": [

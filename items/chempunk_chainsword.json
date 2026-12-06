@@ -1,5 +1,6 @@
 {
   "name": "Chempunk Chainsword",
+  "icon": "icons/chempunk_chainsword.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

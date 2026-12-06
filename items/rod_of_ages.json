@@ -1,5 +1,6 @@
 {
   "name": "Rod of Ages",
+  "icon": "icons/rod_of_ages.webp",
   "cost": 2800,
   "rarity": "legendary",
   "from": [

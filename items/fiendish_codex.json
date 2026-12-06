@@ -1,5 +1,6 @@
 {
   "name": "Fiendish Codex",
+  "icon": "icons/fiendish_codex.webp",
   "cost": 900,
   "rarity": "epic",
   "from": [

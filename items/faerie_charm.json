@@ -1,5 +1,6 @@
 {
   "name": "Faerie Charm",
+  "icon": "icons/faerie_charm.webp",
   "cost": 250,
   "rarity": "basic",
   "tags": [

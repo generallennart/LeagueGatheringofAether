@@ -1,5 +1,6 @@
 {
   "name": "Sorcerer's Shoes",
+  "icon": "icons/sorcerers_shoes.webp",
   "cost": 1100,
   "rarity": "boots",
   "from": [

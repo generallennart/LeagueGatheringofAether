@@ -1,5 +1,6 @@
 {
   "name": "Guinsoo's Rageblade",
+  "icon": "icons/guinsoos_rageblade.webp",
   "cost": 3200,
   "rarity": "mythic",
   "from": [

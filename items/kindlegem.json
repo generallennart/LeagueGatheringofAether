@@ -1,5 +1,6 @@
 {
   "name": "Kindlegem",
+  "icon": "icons/kindlegem.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

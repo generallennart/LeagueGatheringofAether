@@ -1,5 +1,6 @@
 {
   "name": "Liandry's Anguish",
+  "icon": "icons/liandrys_anguish.webp",
   "cost": 3200,
   "rarity": "mythic",
   "from": [

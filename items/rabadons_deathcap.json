@@ -1,5 +1,6 @@
 {
   "name": "Rabadon's Deathcap",
+  "icon": "icons/rabadons_deathcap.webp",
   "cost": 3600,
   "rarity": "legendary",
   "from": [

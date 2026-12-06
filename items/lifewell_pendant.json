@@ -1,5 +1,6 @@
 {
   "name": "Lifewell Pendant",
+  "icon": "icons/lifewell_pendant.webp",
   "cost": 1050,
   "rarity": "epic",
   "from": [

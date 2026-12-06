@@ -1,5 +1,6 @@
 {
   "name": "Redemption",
+  "icon": "icons/redemption.webp",
   "cost": 2300,
   "rarity": "legendary",
   "from": [

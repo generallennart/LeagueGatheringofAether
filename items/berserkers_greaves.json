@@ -1,5 +1,6 @@
 {
   "name": "Berserker's Greaves",
+  "icon": "icons/berserkers_greaves.webp",
   "cost": 1100,
   "rarity": "boots",
   "from": [

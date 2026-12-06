@@ -1,5 +1,6 @@
 {
   "name": "Mobility Boots",
+  "icon": "icons/mobility_boots.webp",
   "cost": 1000,
   "rarity": "boots",
   "from": [

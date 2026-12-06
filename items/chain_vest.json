@@ -1,5 +1,6 @@
 {
   "name": "Chain Vest",
+  "icon": "icons/chain_vest.webp",
   "cost": 800,
   "rarity": "epic",
   "from": [

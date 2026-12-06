@@ -1,5 +1,6 @@
 {
   "name": "Evenshroud",
+  "icon": "icons/evenshroud.webp",
   "cost": 2300,
   "rarity": "mythic",
   "from": [

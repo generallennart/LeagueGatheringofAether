@@ -1,5 +1,6 @@
 {
   "name": "Kircheis Shard",
+  "icon": "icons/kircheis_shard.webp",
   "cost": 700,
   "rarity": "epic",
   "from": [

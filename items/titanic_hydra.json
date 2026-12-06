@@ -1,5 +1,6 @@
 {
   "name": "Titanic Hydra",
+  "icon": "icons/titanic_hydra.webp",
   "cost": 3300,
   "rarity": "legendary",
   "from": [

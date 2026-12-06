@@ -1,5 +1,6 @@
 {
   "name": "B. F. Sword",
+  "icon": "icons/b_f_sword.webp",
   "cost": 1300,
   "rarity": "basic",
   "tags": [

@@ -1,5 +1,6 @@
 {
   "name": "Bami's Cinder",
+  "icon": "icons/bamis_cinder.webp",
   "cost": 1000,
   "rarity": "epic",
   "from": [

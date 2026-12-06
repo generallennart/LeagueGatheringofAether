@@ -1,5 +1,6 @@
 {
   "name": "Zhonya's Hourglass",
+  "icon": "icons/zhonyas_hourglass.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

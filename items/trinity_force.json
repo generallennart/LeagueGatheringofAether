@@ -1,5 +1,6 @@
 {
   "name": "Trinity Force",
+  "icon": "icons/trinity_force.webp",
   "cost": 3333,
   "rarity": "mythic",
   "from": [

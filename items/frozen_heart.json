@@ -1,5 +1,6 @@
 {
   "name": "Frozen Heart",
+  "icon": "icons/frozen_heart.webp",
   "cost": 2700,
   "rarity": "legendary",
   "from": [

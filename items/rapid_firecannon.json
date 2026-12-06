@@ -1,5 +1,6 @@
 {
   "name": "Rapid Firecannon",
+  "icon": "icons/rapid_firecannon.webp",
   "cost": 3000,
   "rarity": "legendary",
   "from": [

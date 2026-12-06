@@ -239,7 +239,7 @@ func begin() -> void:
 		var c: Champion = spawn("champion", {"peer": pid, "team": t, "character": p.character, "name": p.name, "gold": start_gold,
 			"bot": bool(p.get("bot", false)) or gone, "difficulty": str(p.get("difficulty", "normal")),
 			"pos": map.spawn_point(t) + off, "lane": role, "summoners": sums, "runes": p.get("runes", {}),
-			"position": roles[pid].position, "personality": str(p.get("personality", "standard"))})
+			"position": roles[pid].position})
 		for k in int(map.data.get("start_level", 1)) - 1:
 			c.cheat("level")
 		if mayhem:
@@ -1334,6 +1334,10 @@ func on_unit_died(u: Unit, killer) -> void:
 		for ch in champions.values():
 			if ch.team != u.team and not ch.dead and ch.rune_state != null and ch.rune_state.has(8451) and ch.global_position.distance_to(u.global_position) <= 1400:
 				ch.rune_state.count("growth")
+		var killer_team: int = killer.team if is_instance_valid(killer) and killer is Unit else -1
+		for ch in champions.values():
+			if ch.team == killer_team and ch.team != u.team and not ch.dead and ch.rune_state != null and ch.rune_state.has(6262) and ch.global_position.distance_to(u.global_position) <= 1400:
+				ch.rune_state.strength_of_ages(u)
 	var credit = killer
 	if is_instance_valid(credit) and credit is Summon and is_instance_valid(credit.owner_unit):
 		credit = credit.owner_unit

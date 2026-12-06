@@ -1,5 +1,6 @@
 {
   "name": "Essence Reaver",
+  "icon": "icons/essence_reaver.webp",
   "cost": 2900,
   "rarity": "legendary",
   "from": [
