@@ -122,6 +122,8 @@ func _ready() -> void:
 			"zl": await _zl()
 			"crowd": await _crowd()
 			"ey": await _ey()
+			"le": await _le()
+			"hero": await _hero()
 	var L := LillyFx.layer(w)
 	print("[lcap] done ", frame, " peak_parts ", L.peak if L != null else 0, " lillyfx_peak_us ", L.peak_us if L != null else 0)
 	get_tree().quit()
@@ -570,3 +572,71 @@ func _zl() -> void:
 	_kill_minions()
 	await _sec(2.4)
 	_mark("zl", f0)
+
+
+## Lilly's eyes close-up (zoom 1.8): facing the camera idle (violet glints), a Q toward the camera (brighter glints +
+## cast light at her hands / veil), then she turns a full circle (glints hide when the eyes face away), then an E.
+func _le() -> void:
+	_reset()
+	cam_at = base + Vector2(0, -50)
+	w.cam_zoom = 1.8
+	w.camera.zoom = Vector2(1.8, 1.8)
+	foe.teleport(base + Vector2(60, 420))
+	c.face_angle = PI * 0.5
+	await _sec(0.6)
+	var f0 := frame
+	await _sec(0.8)
+	w.test_aim = base + Vector2(0, 300)
+	c.cast("q", base + Vector2(0, 300), 0)
+	await _sec(1.3)
+	for k in 8:
+		c.face_angle = PI * 0.5 + TAU * (k + 1) / 8.0
+		await _sec(0.35)
+	w.test_aim = base + Vector2(80, 400)
+	c.cast("e", base + Vector2(80, 400), 0)
+	await _sec(1.4)
+	_mark("le", f0)
+	w.cam_zoom = 0.8
+
+
+## PREVIEW hero shot (run at 1600x900+): Lilly with 4 zombies, a picked card floating over her, Q on minions.
+func _hero() -> void:
+	_reset()
+	var at := base + Vector2(330, 50)
+	cam_at = base + Vector2(170, 30)
+	w.cam_zoom = 1.45
+	w.camera.zoom = Vector2(1.45, 1.45)
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = false
+	var hidden := []
+	for u in w.units:
+		if not (u is Champion or u is Minion or u is LillyZombie) and u.visible and u != dummy:
+			hidden.append([u, u.global_position])
+			u.teleport(base + Vector2(-2000, -2000))
+	foe.teleport(base + Vector2(1200, -700))
+	_zombies(4, base + Vector2(-60, -30))
+	await _sec(0.6)
+	print("[dbg] hero zoom ", w.cam_zoom, " ", w.camera.zoom)
+	var f0 := frame
+	c.counters["lilly_force"] = 1.0
+	var press := c.global_position + Vector2(40, -40)
+	LillyFx.mouse_override = press + Vector2(30, 0)
+	c.cooldowns["w"] = 0.0
+	c.cast("w", press, 0)
+	await _sec(0.45)
+	c.command("slot_release", ["w", press + Vector2(30, 0)])
+	await _sec(1.0)
+	_minions(at, 4, 95.0)
+	foe.teleport(at + Vector2(30, -10))
+	c.face_angle = 0.3
+	w.test_aim = at
+	c.cast("q", at, 0)
+	await _sec(2.0)
+	c.counters["lilly_force"] = 0.0
+	for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(n as CanvasLayer).visible = true
+	for e in hidden:
+		if is_instance_valid(e[0]):
+			e[0].teleport(e[1])
+	_mark("hero", f0)
+	w.cam_zoom = 0.8

@@ -1251,3 +1251,14 @@ See `characters/margulon/TEST.md`.
 - **Ability `hide_aim`** now also keeps the caster from turning toward the target spot when a cast-time cast starts.
 - **Animation sets for channels:** Wynn's W/E/R give themselves a hidden buff with `anim_set` (`calm`, `omni`,
   `pacify`) so `idle@calm` etc. loop while channelling; `exit@calm` plays when W ends.
+
+## Lilly polish additions (generic)
+- `Unit.stock_death_fx` (bool, default true): false skips the engine's death puff for that unit (its kit's fx layer
+  draws its own death; LillyZombie / LillyThrall).
+- `rules.windup_style` key `"line": false`: the cast windup ring draws no aim line (the character draws its own telegraph).
+- `World.note_bot_warn(kind, data)` (host): an invisible bot warning ("telegraph" {pos, radius} or "line" {from, to,
+  width}, + team, dur) for kits that draw their own telegraphs in an fx layer.
+- `fx_events` (GKit): damage-over-time ticks still send `hit` events but never hit-stop or shake the camera.
+- Summon sprites: `summon_sprites` blocks in character.json (16 directions, `spawn` plays on creation, `run@hunt`
+  via anim_set) - see characters/lilly/character.json and scripts/units/lilly_zombie.gd.
+- Lilly effects: `lilly_vfx` (fx events, see LillyFx), `lilly_hitstop` {d, punch} (cosmetic freeze when the target is a champion).

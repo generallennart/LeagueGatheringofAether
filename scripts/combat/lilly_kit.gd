@@ -40,6 +40,7 @@ static func register() -> void:
 	Kits.add_effect("lilly_bounty", func(e: Dictionary, ctx: Dictionary) -> void: bounty(e, ctx))
 	Kits.add_effect("lilly_order", func(e: Dictionary, ctx: Dictionary) -> void: order(e, ctx))
 	Kits.add_effect("lilly_vfx", func(e: Dictionary, ctx: Dictionary) -> void: vfx(e, ctx))
+	Kits.add_effect("lilly_hitstop", func(e: Dictionary, ctx: Dictionary) -> void: hitstop(e, ctx))
 	Kits.add_fx("lilly", func(w: World, d: Dictionary) -> void: LillyFx.play(w, d))
 	LillyFx.register_looks()
 
@@ -661,6 +662,34 @@ static func vfx(e: Dictionary, ctx: Dictionary) -> void:
 	if bool(e.get("always", false)):
 		d.always = true
 	w.fx("lilly", d)
+	_bot_warn(w, d)
+
+
+## The "lilly_hitstop" effect: a cosmetic freeze + camera punch for her and the target when it is a champion
+## (Q's centre stun: her Q damage is a DoT, and DoT ticks never hit-stop). {"d": seconds, "punch": px}.
+static func hitstop(e: Dictionary, ctx: Dictionary) -> void:
+	var c = ctx.get("caster")
+	var t = ctx.get("target")
+	if Game.world == null or not (c is Unit) or not (t is Unit) or not t.is_champion:
+		return
+	Game.world.fx("g_hitstop", {"v": [c.net_id, t.net_id], "d": Effects.num(e.get("d"), ctx, 0.06), "p": t.global_position,
+		"s": c.net_id, "pu": Effects.num(e.get("punch"), ctx, 4.0), "a": (t.global_position - c.global_position).angle()})
+
+
+## Host: Lilly draws her own telegraphs (LillyFx), so the bots get matching invisible warns to dodge.
+static func _bot_warn(w, d: Dictionary) -> void:
+	var p: Vector2 = d.get("p", Vector2.ZERO)
+	var dir: Vector2 = d.get("dir", Vector2.RIGHT)
+	var ln: float = float(d.get("len", 0.0))
+	var wd: float = float(d.get("w", 100.0))
+	var dur: float = float(d.get("dur", 0.5))
+	match str(d.get("k", "")):
+		"x_warn":
+			for a in [deg_to_rad(float(d.get("rot", 45.0))), deg_to_rad(float(d.get("rot", 45.0)) + 90.0)]:
+				var arm: Vector2 = dir.rotated(a)
+				w.note_bot_warn("line", {"from": p - arm * ln, "to": p + arm * ln, "width": wd, "team": int(d.get("team", 0)), "dur": dur})
+		"e_line":
+			w.note_bot_warn("line", {"from": p, "to": p + dir * ln, "width": wd, "team": int(d.get("team", 0)), "dur": dur})
 
 
 # --------------------------------------------------------------- drawing ---

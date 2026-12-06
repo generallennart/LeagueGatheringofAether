@@ -44,6 +44,7 @@ func init_server(owner, duration: float, e: Dictionary, ctx: Dictionary) -> void
 	_refresh_stats()
 	recompute_stats()
 	hp = stats.max_hp
+	attack_cd = randf() * 0.35   # zombies risen together don't strike on the same frame
 
 
 func _ctx(t = null) -> Dictionary:

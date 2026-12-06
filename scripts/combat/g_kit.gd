@@ -389,7 +389,8 @@ static func on_dealt(ch: Champion, victim: Unit, dealt: float, _dtype: String, h
 	w.fx(_fx_kind(ch), {"k": "hit", "s": src, "c": ch.net_id, "u": victim.net_id, "p": victim.global_position,
 		"a": ang, "crit": bool(hit.get("crit", false)), "big": big, "champ": champ, "dmg": dealt,
 		"emp": src in ["q", "w", "e", "r"] and ch.slot_marks.has(src), "always": true})
-	if dealt <= 0.0:
+	# Damage-over-time ticks keep their hit event (numbers, small sparks) but never freeze or shake anything.
+	if dealt <= 0.0 or bool(hit.get("dot", false)):
 		return
 	if not big:
 		# Small targets: only the victim twitches (farming is his passive, it should still have weight).

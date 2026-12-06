@@ -63,6 +63,10 @@ const CARD_NAME := {"murder": "Murder", "pox": "Pox", "smokestax": "Smokestax", 
 const SQ := 0.62                # ground squash for decorative rings (never for hitbox shapes)
 ## The kit's champion "draw" hook returns early while this is true: LillyFx owns the floating card, hand card and pick UI.
 const DRAWS_CARD_UI := true
+const EYE_CORE := Color(0.93, 0.84, 1.0)        # her eye glint core (the halo is VIO)
+## Cast light per clip: [colour, veil glow too]
+const CAST_LIGHT := {"cast_q": [Color(0.718, 0.482, 1.0), true], "cast_e": [Color(0.718, 0.482, 1.0), false],
+	"cast_r": [Color(0.718, 0.482, 1.0), true], "cast_r_recast": [Color(0.718, 0.482, 1.0), false]}
 const EYES_BAKED_HUNT := false  # true only if the zombie sprites bake the red hunt eyes into run@hunt again
 const SOFT_PARTS := 150         # above this, cosmetic debris spawns are thinned (see LLayer.spawn)
 const MAX_PARTS := 1200         # all Lillys of a world share one layer
@@ -344,12 +348,64 @@ static func zombie_eyes(z: Unit) -> Array:
 	return [base + Vector2(a.x, a.y), base + Vector2(b.x, b.y)]
 
 
+## A socket of the frame shown as [offset from u.global_position (with lean / kick / lift), z toward the camera];
+## Vector3.INF without engine sprite sockets.
+static func sock3(u: Unit, name: String) -> Vector3:
+	if u == null or u.sprite == null or not (u.get("shown_clip") is Dictionary):
+		return Vector3.INF
+	var o: Vector3 = u.socket_offset(u.shown_clip, u.sprite.frame, int(u.get("_row")), name)
+	if o == Vector3.INF:
+		return o
+	var b: Vector2 = u._body_offset()
+	return Vector3(o.x + b.x, o.y + b.y, o.z)
+
+
+## The engine clip key shown right now ("cast_q", "attack#1", ...), "" without a sprite.
+static func clip_of(u: Unit) -> String:
+	if u == null or u.sprite == null:
+		return ""
+	return str(u.sprite.animation).get_slice("/", 0).get_slice(":", 0).get_slice("@", 0)
+
+
+## How far in front of her body a socket is: 1 in front of / level with `chest`, down to 0.3 well behind it (the glow
+## canvas draws over her sprite, so light on a hand behind her body is dimmed instead of shining through).
+static func front_k(u: Unit, name: String) -> float:
+	var a := sock3(u, name)
+	var ch := sock3(u, "chest")
+	if a == Vector3.INF or ch == Vector3.INF:
+		return 1.0
+	return clampf(1.0 - (ch.z - a.z - 2.0) / 14.0, 0.3, 1.0)
+
+
+## Her eyes (review: dark slits at game size): offsets of eye_L / eye_R that face the camera (an eye whose z is
+## behind the head's is left out).
+static func lilly_eyes(c: Unit) -> Array:
+	var out := []
+	var h := sock3(c, "head")
+	if h == Vector3.INF:
+		return out
+	for n in ["eye_L", "eye_R"]:
+		var e := sock3(c, n)
+		if e != Vector3.INF and e.z >= h.z:
+			out.append(Vector2(e.x, e.y))
+	return out
+
+
 ## Whether Lilly's real sprite sockets are in (engine sprite sockets or fx/sockets.json): then the sprite bakes the card
 ## in her hand and the VFX only adds the glow at the `card` socket.
 static func has_sockets(u: Unit = null) -> bool:
 	if u != null and u.sprite_info != null and (u.sprite_info.get("socket_index", {}) as Dictionary).has("card"):
 		return true
 	return _sockets is Dictionary and not (_sockets as Dictionary).is_empty()
+
+
+## The loaded card has left her hand: attack_finisher on / after its hit (release) frame (the sprite no longer shows
+## it and the thrown card look carries it).
+static func card_gone(c: Unit) -> bool:
+	if clip_of(c) != "attack_finisher":
+		return false
+	var sc = c.get("shown_clip")
+	return sc is Dictionary and c.sprite.frame >= int(sc.get("hit", 99))
 
 
 ## The card art: 256x358 (pick UI, burn, halves) or the 128x179 `small/` set (`small`: the float, the hand and the
@@ -1317,6 +1373,7 @@ class LLayer extends Node2D:
 		var from := p.global_position
 		var h := -60.0
 		var card := ""
+		var off0 := Vector2.ZERO
 		if src != null:
 			var sock := "card" if kind == "card" else "hand_R"
 			if kind == "bolt" and src.sprite != null and (str(src.sprite.animation).begins_with("attack2") \
@@ -1325,6 +1382,8 @@ class LLayer extends Node2D:
 			var o := LillyFx.socket(src, sock, "hit")
 			from = src.global_position + Vector2(o.x, 0.0)
 			h = o.y
+			# the projectile spawns at the unit's muzzle: draw it from the socket and ease into the real path
+			off0 = src.global_position + Vector2(o.x, 0.0) - p.global_position
 			if src.is_visible_in_tree():
 				flare(src.global_position + Vector2(o.x, 0.0), -o.y, 34.0, HOT, 0.16)
 				soft(src.global_position + Vector2(o.x, 0.0), -o.y, 40.0, Color(VIO, 0.7), 0.2, 14.0)
@@ -1335,7 +1394,7 @@ class LLayer extends Node2D:
 		if kind == "card" and card == "" and p.attack is Dictionary:
 			card = str(p.attack.get("card", ""))
 		var st := {"proj": p, "from": from, "h": h, "hist": PackedVector2Array(), "t0": t, "card": card, "src": src.net_id if src != null else -1,
-			"spin": randf() * TAU}
+			"spin": randf() * TAU, "off0": off0}
 		if kind == "card":
 			st.tex = LillyFx.card_tex(card, true) if card != "" else p.tex
 			cards[p.get_instance_id()] = st
@@ -1373,7 +1432,8 @@ class LLayer extends Node2D:
 				var total := maxf(from.distance_to(tp), 1.0)
 				var prog := clampf(from.distance_to(proj.global_position) / total, 0.0, 1.0)
 				var arc := sin(prog * PI) * (14.0 if is_card else 6.0)
-				var pos := proj.global_position + Vector2(0, lerpf(float(m.h), th, prog) - arc)
+				var ob := 1.0 - smoothstep(0.0, 0.45, prog)
+				var pos := proj.global_position + Vector2(0, lerpf(float(m.h), th, prog) - arc) + Vector2(m.get("off0", Vector2.ZERO)) * ob
 				m.pos = pos
 				m.dir = (tp - from).normalized() if total > 1.0 else Vector2.RIGHT
 				m.vis = proj.is_visible_in_tree()
@@ -1646,7 +1706,7 @@ class LLayer extends Node2D:
 			return
 		spawn({"p": _over_center(c), "life": 0.14, "kind": "cfly", "tex": LillyFx.card_tex(card, true), "cu": c.net_id, "to": "hand",
 			"s0": OVERHEAD.x, "s1": HAND_CARD.x, "layer": 3, "card": card})
-		var hand := c.global_position + LillyFx.socket(c, "card")
+		var hand := c.global_position + LillyFx.socket(c, "card", "hit")
 		var cc := LillyFx.card_col(card)
 		flare(hand, 0.0, 60.0, cc.lerp(HOT, 0.4), 0.25, 0.12)
 		soft(hand, 0.0, 70.0, Color(cc, 0.7), 0.35, 24.0, c.net_id, hand - c.global_position, 0.12)
@@ -1657,7 +1717,7 @@ class LLayer extends Node2D:
 		throws[id] = {"card": str(d.get("card", "")), "u": int(d.get("u", 0)), "t": t}
 		if c == null or not c.is_visible_in_tree():
 			return
-		var hand := c.global_position + LillyFx.socket(c, "card")
+		var hand := c.global_position + LillyFx.socket(c, "card", "hit")
 		var cc := LillyFx.card_col(str(d.get("card", "")))
 		flare(hand, 0.0, 50.0, cc.lerp(HOT, 0.5), 0.16)
 		soft(hand, 0.0, 60.0, Color(cc, 0.6), 0.2, 20.0)
@@ -3172,7 +3232,8 @@ class LCanvas extends Node2D:
 	## five skulls fanning out behind her head. Dark bone with near-black outlines: a clear silhouette at 64 px.
 	func _throne(c: Unit, el: float) -> void:
 		var k := LillyFx.ease_out(clampf(el / 0.8, 0.0, 1.0))
-		var feet := c.global_position + LillyFx.feet(c)
+		var fs := LillyFx.sock3(c, "feet")
+		var feet := c.global_position + (Vector2(fs.x, fs.y) if fs != Vector3.INF else LillyFx.feet(c))
 		var head := LillyFx.headpos(c)
 		var BH := maxf(feet.y - head.y, 60.0)          # feet to head
 		var Wd := clampf(BH * 0.42, 38.0, 80.0)        # half width (wider than she is)
@@ -3607,11 +3668,15 @@ class LCanvas extends Node2D:
 				draw_texture_rect(g, Rect2((ep as Vector2) - Vector2.ONE * es, Vector2.ONE * es * 2.0), false, Color(ec, 0.6 if hunt else 0.5))
 				draw_rect(Rect2((ep as Vector2) - Vector2.ONE * 0.75, Vector2.ONE * 1.5), core)
 		for id in lay.lil:
+			var cl := LillyFx.unit(id)
+			if LillyFx.shown(cl) and not cl.dead:
+				_lilly_light(cl, g)
+		for id in lay.lil:
 			var st2: Dictionary = lay.lil[id]
 			if int(st2.phase) != 3:
 				continue
 			var c := LillyFx.unit(id)
-			if not LillyFx.shown(c):
+			if not LillyFx.shown(c) or LillyFx.card_gone(c):
 				continue
 			var hand := c.global_position + LillyFx.socket(c, "card")
 			var cc2 := LillyFx.card_col(str(st2.card))
@@ -3628,6 +3693,12 @@ class LCanvas extends Node2D:
 				continue
 			var tx: Texture2D = m.get("tex")
 			if tx == null:
+				continue
+			# the projectile can spawn a frame before her sprite reaches the release frame: while the sprite still
+			# shows the card in her hand, don't draw a second one
+			var thrower := LillyFx.any_unit(m.get("src", -1))
+			if thrower != null and LillyFx.clip_of(thrower) == "attack_finisher" and not LillyFx.card_gone(thrower) \
+					and lay.t - float(m.t0) < 0.12:
 				continue
 			var sz := THROWN
 			var pos: Vector2 = m.pos
@@ -3655,10 +3726,44 @@ class LCanvas extends Node2D:
 				_held_card(lay._over_center(c), tx2, pop, float(id), str(st.card))
 			else:
 				var since2 := lay.t - float(st.load_t)
-				if since2 < 0.14:
+				if since2 < 0.14 or LillyFx.card_gone(c):
 					continue
 				var hp := c.global_position + LillyFx.socket(c, "card")
 				_hand_card(c, hp, tx2, str(st.card))
+
+	## Her eye glints (violet, 1.5 px core + 3 px halo, brighter while casting) and the Q / E / R cast light at her hands
+	## (and the veil for Q / R), ramping to the clip's hit frame and fading in 3 frames after it.
+	func _lilly_light(c: Unit, g: Texture2D) -> void:
+		var clip := LillyFx.clip_of(c)
+		var k := 0.0
+		var sc = c.get("shown_clip")
+		if clip in CAST_LIGHT and sc is Dictionary:
+			var fr: int = c.sprite.frame
+			var hit := maxi(int(sc.get("hit", -1)), 0)
+			k = float(fr + 1) / float(hit + 1) if fr <= hit else maxf(0.0, 1.0 - float(fr - hit) / 3.0)
+		var base := c.global_position
+		var eye_k := 1.0 + 0.8 * k
+		for e in LillyFx.lilly_eyes(c):
+			var ep: Vector2 = base + e
+			var hs := 2.6 + 1.2 * k
+			draw_texture_rect(g, Rect2(ep - Vector2.ONE * hs, Vector2.ONE * hs * 2.0), false, Color(VIO, 0.42 * eye_k))
+			draw_rect(Rect2(ep - Vector2(0.75, 0.6), Vector2(1.5, 1.2)), Color(EYE_CORE, minf(0.75 * eye_k, 1.0)))
+		if k <= 0.0:
+			return
+		var info: Array = CAST_LIGHT[clip]
+		var col: Color = info[0]
+		if clip == "cast_e" and c.sprite.frame >= maxi(int(sc.get("hit", 0)), 0):
+			col = GRN
+		for n in ["hand_R", "hand_L"]:
+			var o := LillyFx.socket(c, n)
+			var hp := base + o
+			var fk := LillyFx.front_k(c, n) * k
+			var r := 10.0 + 12.0 * k
+			draw_texture_rect(g, Rect2(hp - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, Color(col, 0.55 * fk))
+			draw_texture_rect(g, Rect2(hp - Vector2.ONE * 4.0, Vector2.ONE * 8.0), false, Color(HOT, 0.42 * fk))
+		if bool(info[1]):
+			var vp := base + LillyFx.socket(c, "veil")
+			draw_texture_rect(g, Rect2(vp - Vector2(18, 12) * k, Vector2(36, 24) * k), false, Color(col, 0.28 * k))
 
 	## The held card: MTG-shaped (rounded corners), its identity colour as rim and halo, slowly turning; readable by
 	## enemies at game zoom (46x64 world px from the 128 px small/ art).
