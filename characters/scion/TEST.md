@@ -24,7 +24,8 @@ counts the charge from the end of that delay.
   (radius 525); W's cooldown is **0 while the shield holds** and **15** right at the detonation; a break starts it too
   (> 14.9 right after); expiry detonates; **dying with the shield up detonates it (140)**.
 - E: 65 magic to the champion, slow, armor 32 -> **25.6** (x0.8), the minion it hits is stunned and flies to x **2300**;
-  for 0.25 s after the missile no attack (lockout), and a Q cast in that window fires at once (12.8 bug); raptors and
+  for 0.25 s after the missile no attack (lockout); a Q cast in it charges, and a move command in the 0.25 s after
+  the lockout ends the charge at once (12.8 bug); raptors and
   minions can be hurled, drakes can't.
 - R: speed 345 / 345 (0.09 s) / 385 (0.1 s) / 745 (1 s) / 945 (1.5 s) / **950** cap; stun tiers collision
   **0.25 / 0.75 / 1.25 / 1.75**, leap **0.75 / 1.083 / 1.417 / 1.75**; no movement in the first 0.05 s; ignores stuns and

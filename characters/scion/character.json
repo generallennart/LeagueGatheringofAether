@@ -502,7 +502,7 @@
     "r": {
       "name": "Unstoppable Onslaught",
       "short_description": "Charge toward your cursor with limited steering and crowd-control immunity. Recast to leap and slam, or crash into an enemy champion or terrain.",
-      "description": "Charge for up to 8s, unstoppable and ghosted, gaining 40 movement speed every 0.1s up to 950. Runs through minions (5x damage, each unit hit once per second). Hitting a champion slams at once; hitting terrain slams and stuns you for 0.5s; a recast (after 0.5s) or the end leaps 300 units forward, then slams. The slam deals 150/300/450 (+40% bonus AD) to 400/800/1200 (+80% bonus AD) physical damage (full after 3s), knocks up and stuns enemies near the impact for 0.25-1.75s (a leap: 0.75-1.75s) and slows the rest by 40/45/50% for 3s. Cooldown starts when it ends.",
+      "description": "Charge for up to 8s, unstoppable and ghosted, gaining 40 movement speed every 0.1s up to 950. Runs through minions (5x damage, each unit hit once per second). Hitting a champion slams at once; hitting terrain stops you, stuns you for 0.5s and only damages and slows nearby enemies (no knock-up); a recast (after 0.5s) or the end leaps 300 units forward, then slams. The slam deals 150/300/450 (+40% bonus AD) to 400/800/1200 (+80% bonus AD) physical damage (full after 3s, turrets included), knocks up and stuns enemies near the impact for 0.25-1.75s (a leap: 0.75-1.75s) and slows the rest by 40/45/50% for 3s. Cooldown starts when it ends.",
       "targeting": "direction",
       "range": 7500,
       "cost": 100,
