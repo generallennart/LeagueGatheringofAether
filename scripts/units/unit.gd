@@ -1188,7 +1188,11 @@ func die(killer = null) -> void:
 	flags = F_DEAD
 	if is_structure:
 		collision_layer = 0
-	world.fx("death", {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id})
+	# rules "death_fx": "quiet": no engine death smoke (the champion's death clip and VFX layer carry it).
+	var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
+	if str(_rules().get("death_fx", "")) == "quiet":
+		dfx.q = true
+	world.fx("death", dfx)
 	# Kill/takedown triggers may still look at the victim's marks; clear them afterwards.
 	world.on_unit_died(self, killer if is_instance_valid(killer) else null)
 	statuses = statuses.filter(func(s): return s.get("persist", false))

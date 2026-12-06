@@ -2956,7 +2956,7 @@ func die(killer = null) -> void:
 		sion.form = SionKit.ALIVE
 		# rules "death_fx": "quiet" leaves out the engine's death smoke (the champion's own death clip + VFX layer show it).
 		var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
-		if str(def.get("rules", {}).get("death_fx", "")) == "quiet":
+		if str(_rules().get("death_fx", "")) == "quiet":
 			dfx.q = true
 		world.fx("death", dfx)
 		return
