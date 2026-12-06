@@ -257,6 +257,7 @@ static func cast_slot(ch: Champion, slot: String, aim: Vector2, _tid: int) -> in
 			s.offer = [deck[0], deck[1] if deck.size() > 1 else deck[0]]
 			s.press = aim
 			s.phase = "pick"
+			ch.play_clip("cast_w")   # draws two cards from the case (cosmetic; walking cuts it)
 			_log(ch, "W draws %s (left) and %s (right)" % [s.offer[0], s.offer[1]])
 			Game.world.fx("lilly", {"k": "draw", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "aim": aim, "offer": s.offer, "only_team": ch.team})
 			_sync(ch, true)
@@ -266,7 +267,7 @@ static func cast_slot(ch: Champion, slot: String, aim: Vector2, _tid: int) -> in
 				return 0
 			s.phase = "loaded"
 			s.until = Game.world.time + Effects.num(cr.get("load_time"), _ctx(ch, slot), 10.0)
-			ch.set_anim_lock(Unit.ANIM_CAST, 0.2)
+			ch.play_clip("cast_w_load", 0.1)   # snaps the card into her throwing hand (0.2 s with recovery)
 			_log(ch, "W loads %s into the next attack (%.0fs)" % [s.card, float(s.until) - Game.world.time])
 			Game.world.fx("lilly", {"k": "load", "p": ch.global_position, "v": ch.net_id, "c": ch.net_id, "card": s.card, "always": true})
 			ch.attack_cd = minf(ch.attack_cd, 0.05)

@@ -5,6 +5,7 @@
   "description": "Ranged mage who raises and commands zombies. A pale necromancer with dark hair, dressed in purple. Her curse marks enemies, marked enemies that die near her rise as her zombies, her cards empower her attacks and her ultimate turns a fallen champion into her puppet.",
   "color": "#8a4fd0",
   "gameplay_radius": 65,
+  "sprite": {"directions": 16, "scale": 1.0, "offset": [0, 48.75], "filter": "linear", "blend": 0, "turn_rate": 720.0, "sockets": "fx/sockets.json", "animations": {"attack": [{"sheet": "sprites/attack.webp", "frame_width": 180, "frame_height": 203, "frames": 12, "fps": 20, "anchor": [89.5, 162.9], "strike": 4, "hit": 6, "loop": false, "events": {"bolt": 6}}, {"sheet": "sprites/attack2.webp", "frame_width": 161, "frame_height": 203, "frames": 8, "fps": 20, "anchor": [80.5, 162.9], "strike": 2, "hit": 4, "loop": false, "events": {"bolt": 4}}], "attack_finisher": {"sheet": "sprites/attack_finisher.webp", "frame_width": 177, "frame_height": 204, "frames": 12, "fps": 20, "anchor": [88.5, 162.9], "strike": 4, "hit": 6, "loop": false, "events": {"release": 6}}, "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 187, "frame_height": 212, "frames": 12, "fps": 20, "anchor": [93.5, 167.9], "hit": 10, "loop": false, "events": {"point": 10}}, "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 111, "frame_height": 209, "frames": 14, "fps": 20, "anchor": [55.5, 168.9], "hit": 12, "loop": false, "events": {"warn": 3, "slam": 12}}, "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 176, "frame_height": 205, "frames": 10, "fps": 20, "anchor": [88.5, 164.9], "hit": 5, "loop": false, "events": {"reach": 5}}, "cast_r_recast": {"sheet": "sprites/cast_r_recast.webp", "frame_width": 163, "frame_height": 203, "frames": 6, "fps": 20, "anchor": [81.5, 162.9], "hit": 3, "loop": false, "events": {"order": 3}}, "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 107, "frame_height": 204, "frames": 6, "fps": 20, "anchor": [53.5, 163.9], "hit": 3, "loop": false, "events": {"draw": 0, "hold": 3}}, "cast_w_load": {"sheet": "sprites/cast_w_load.webp", "frame_width": 109, "frame_height": 204, "frames": 6, "fps": 20, "anchor": [54.5, 163.9], "hit": 2, "loop": false, "events": {"catch": 2}}, "death": {"sheet": "sprites/death.webp", "frame_width": 357, "frame_height": 298, "frames": 14, "fps": 12, "anchor": [178.5, 170.9], "loop": false, "events": {"knees": 6, "fall": 12, "dark": 12}}, "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 121, "frame_height": 203, "frames": 12, "fps": 12, "anchor": [60.5, 162.9], "loop": false, "events": {"fan": 5, "snap": 9}}, "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 117, "frame_height": 211, "frames": 6, "fps": 20, "anchor": [58.5, 168.9], "loop": false}, "idle": {"sheet": "sprites/idle.webp", "frame_width": 111, "frame_height": 205, "frames": 16, "fps": 10, "anchor": [55.5, 163.9], "loop": true}, "recall": {"sheet": "sprites/recall.webp", "frame_width": 165, "frame_height": 214, "frames": 12, "fps": 8, "anchor": [82.5, 163.9], "loop": true, "loop_from": 5, "events": {"seated": 4}}, "run": {"sheet": "sprites/run.webp", "frame_width": 125, "frame_height": 196, "frames": 16, "fps": 18, "anchor": [62.5, 148.9], "speed": 270.0, "loop": true}, "stun": {"sheet": "sprites/stun.webp", "frame_width": 115, "frame_height": 204, "frames": 8, "fps": 10, "anchor": [57.5, 159.9], "loop": true}, "taunt": {"sheet": "sprites/taunt.webp", "frame_width": 111, "frame_height": 205, "frames": 10, "fps": 10, "anchor": [55.5, 164.9], "loop": false, "events": {"beckon": 3}}}},
   "rules": {
     "role": "mage",
     "windup_style": {"color": "#b77bff", "thin": true, "line": false},
@@ -100,6 +101,7 @@
   "attack": {"ranged": true, "projectile_speed": 1500, "projectile_color": "#c49bff", "projectile_size": 7, "look": "lilly_bolt"},
   "passive": {
     "name": "Veiled Necromancer",
+    "icon": "icons/passive.png",
     "short_description": "Marked units that die near Lilly rise as zombies that fight for her. She can have up to {[1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 14, 15][min(level, 21.0) - 1.0]} zombies.",
     "description": "When a marked unit dies near Lilly, it rises as a zombie that fights for her. She can have 1 - 12 zombies (by level).\nZombies grow with her level and gain a little of her AP, AD, HP and attack speed. Their attacks apply her on-hit effects at 20% strength, count as her ability hits, and have a 25 - 100% (by level) chance to mark the enemy.\nZombies stay near her and recall with her.",
     "triggers": []
@@ -107,6 +109,7 @@
   "abilities": {
     "q": {
       "name": "Curse",
+      "icon": "icons/q.png",
       "short_description": "Lilly places an X on the ground. Enemies it touches take {[60, 90, 120, 150, 180][rank - 1] + 0.45 * ap} magic damage over time, are slowed and are marked. Enemies in the center are also stunned.",
       "description": "After 0.15s an X warns enemies; it activates 0.45s later (0.6s total). Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.\nEnemies in the center are stunned for 1s and take 25% more damage.",
       "cost": [45, 50, 55, 60, 65], "cooldown": [6, 5.5, 5, 4.5, 4],
@@ -134,6 +137,7 @@
     },
     "w": {
       "name": "Topdeck",
+      "icon": "icons/w.png",
       "short_description": "Hold W to draw two cards and pick one. Recast to load it into Lilly's next attack. Each card adds magic damage and its own effect.",
       "description": "Hold W to draw two random cards, move the mouse left or right and release to pick one. The card floats above Lilly, and enemies can see it. Recast W to load it into her next attack. A loaded card is discarded if she doesn't attack within 10s. The cooldown only starts when the card is thrown or discarded.\nMurder: 60 / 90 / 120 / 150 / 180 (+50% AP) magic damage, up to 150% more against low-health enemies.\nPox: 30 / 45 / 60 / 75 / 90 (+25% AP) magic damage, then a 30% slow and 15 / 25 / 35 / 45 / 55 (+15% AP) magic damage per second for 5s.\nSmokestax: 30 / 50 / 70 / 90 / 110 (+30% AP) magic damage and a 1.25s stun.\nBloodMoney: 70 / 105 / 140 / 175 / 210 (+50% AP) magic damage. A kill gives +5 gold (minion or monster), +10 (large minion or monster) or +50 (champion).\nExsanguinate: 80 / 115 / 150 / 185 / 220 (+55% AP) magic damage. Heals Lilly for 120% of the damage against champions, 60% against others.\nSawInHalf: 50 / 75 / 100 / 125 / 150 (+40% AP) magic damage. Two cards split off to nearby enemies for half damage, and two more from each of those for a quarter.",
       "cost": 50, "cooldown": [10, 9, 8, 7, 6],
@@ -142,6 +146,7 @@
     },
     "e": {
       "name": "Dreadhorde General",
+      "icon": "icons/e.png",
       "short_description": "Lilly strikes a long line for {[60, 90, 120, 150, 180][rank - 1] + 0.4 * ap} magic damage. Her zombies hunt the enemies hit, wherever she is, and run faster toward them.",
       "description": "After a 0.5s channel, Lilly hits every enemy in a long line for 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage. Enemies hit are hunted for 8s.\nHer zombies attack hunted enemies wherever she is. They go for champions first, split up between the targets and move 25 - 100% (by level) faster toward them.",
       "cost": 80, "cooldown": [30, 27, 24, 21, 18],
@@ -160,6 +165,7 @@
     },
     "r": {
       "name": "Reanimate",
+      "icon": "icons/r.png",
       "short_description": "Lilly marks a champion or an epic monster. A marked enemy takes heavy magic damage over time and rises as her controlled zombie if it dies. A marked ally that dies comes back to life.",
       "description": "Lilly marks a champion or an epic monster, but never herself.\nEnemy (8s): it takes 100 / 150 / 200 (+30% AP) magic damage at once, then 150 / 250 / 350 (+50% AP) plus 8 / 10 / 12% (+1.5% per 100 AP) of its max HP as magic damage over the 8s. If it dies marked, it rises as a zombie under Lilly's control for 45 / 60 / 75s. She orders it around by recasting R, and it casts its abilities at random.\nAlly (4s): if the ally dies marked, it revives after 4s with 150 + 40 per level (+150% AP) (+15% bonus HP) health.",
       "cost": 100, "cooldown": [240, 210, 180],
