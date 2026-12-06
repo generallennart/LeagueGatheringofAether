@@ -251,7 +251,7 @@
           "type": "buff",
           "target": "self",
           "id": "hackan_q_charge",
-          "duration": 1.0,
+          "duration": 0.95,
           "quiet_fx": true,
           "anim_set": "charge"
         },
@@ -271,7 +271,8 @@
               "type": "animation",
               "if": "hp > 0",
               "action": "cast_q_recast",
-              "windup": 0.08
+              "windup": 0.08,
+              "face": "aim"
             },
             {
               "type": "hackan_vfx",
@@ -483,5 +484,13 @@
         }
       ]
     }
-  }
+  },
+  "build": [
+    "titanic_hydra",
+    "plated_steelcaps",
+    "steraks_gage",
+    "warmogs_armor",
+    "deaths_dance",
+    "spirit_visage"
+  ]
 }
