@@ -11,7 +11,7 @@
       0,
       54.5
     ],
-    "top": 179,
+    "top": 170,
     "filter": "linear",
     "blend": 0.04,
     "sockets": "sockets.json",
@@ -308,7 +308,18 @@
       "thin": true,
       "attacks": true
     },
-    "hit_flash": 1.35
+    "hit_flash": 1.35,
+    "builds": {
+      "Blood-oath Juggernaut": [
+        "titanic_hydra",
+        "plated_steelcaps",
+        "steraks_gage",
+        "warmogs_armor",
+        "deaths_dance",
+        "spirit_visage"
+      ]
+    },
+    "death_fx": "quiet"
   },
   "stats": {
     "max_hp": 660,
@@ -393,7 +404,7 @@
           "type": "buff",
           "target": "self",
           "id": "hackan_q_charge",
-          "duration": 0.95,
+          "duration": 0.875,
           "quiet_fx": true,
           "anim_set": "charge"
         },
@@ -407,15 +418,20 @@
         },
         {
           "type": "delay",
-          "time": 1.0,
+          "time": 0.875,
           "effects": [
             {
               "type": "animation",
               "if": "hp > 0",
-              "action": "cast_q_recast",
-              "windup": 0.08,
+              "clip": "cast_q_recast",
               "face": "aim"
-            },
+            }
+          ]
+        },
+        {
+          "type": "delay",
+          "time": 1.0,
+          "effects": [
             {
               "type": "hackan_vfx",
               "if": "hp > 0",
@@ -629,13 +645,5 @@
         }
       ]
     }
-  },
-  "build": [
-    "titanic_hydra",
-    "plated_steelcaps",
-    "steraks_gage",
-    "warmogs_armor",
-    "deaths_dance",
-    "spirit_visage"
-  ]
+  }
 }

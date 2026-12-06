@@ -1242,6 +1242,8 @@ See `characters/margulon/TEST.md`.
   (the green-yellow specks) on the host or on guests. Limitation: the flag is all guests get, so the small `buff` icon
   over the health bar goes too while only quiet buffs are up; the buff stays in the owner's buff row. Another normal
   buff on the unit still shows both. Hackan's Q charge, W and R buffs.
+- **`rules.death_fx`** `"quiet"`: no engine death smoke for this champion (its death clip and VFX layer carry the
+  moment; Hackan).
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
   thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress. Add `"attacks": true`
   to use the same colour/thin ring for basic-attack wind-ups (otherwise attacks keep the shared yellow ring; Hackan).

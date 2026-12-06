@@ -286,13 +286,17 @@ static func _sk_tick() -> void:
 static func _socket(u: Unit, name: String, pose := "") -> Vector2:
 	# (1) engine sockets (sprite block "sockets")
 	var si = u.sprite_info.get("socket_index") if u.sprite_info != null else null
-	if name == "pauldron_R" and si is Dictionary and (si as Dictionary).has("pauldron") and (si as Dictionary).has("head"):
-		# not published by anim: the left pauldron mirrored across the helm
+	if name == "pauldron_R" and si is Dictionary and not (si as Dictionary).has("pauldron_R") and (si as Dictionary).has("pauldron") and (si as Dictionary).has("head"):
+		# older sheets without pauldron_R: the left pauldron mirrored across the helm
 		var pl := socket3(u, "pauldron")
 		var hd := socket3(u, "head")
 		if pl != Vector3.INF and hd != Vector3.INF:
 			return Vector2(2.0 * hd.x - pl.x, pl.y + 6.0)
 	if u.sprite != null and u.shown_clip != null and si is Dictionary and (si as Dictionary).has(name):
+		if (name == "blade_tip" or name == "blade_mid") and (si as Dictionary).has("blade_base"):
+			var g := _blade_above_ground(u, name)
+			if g != Vector2.INF:
+				return g
 		var e: Vector2 = u.socket(name)
 		if e != Vector2.INF:
 			return e - u.global_position
@@ -333,6 +337,96 @@ static func _socket(u: Unit, name: String, pose := "") -> Vector2:
 	var base: Dictionary = FALLBACK[""]
 	var v: Array = tab.get(name, base.get(name, [0, 0, 90]))
 	return ground_off(u.face_angle, float(v[0]), float(v[1]), float(v[2])) * float(u.stats.get("size", 1.0)) + Vector2(0, foot(u)) + u._body_offset()
+
+
+## The final sheets render the planted / chopping blade through a ground holdout (cast_e f10-12, cast_r f8-14,
+## death, stun, recall): the tip socket is then up to ~85 px BELOW the ground and the glow / drips / ground flash would
+## float off the visible blade. Height above the ground from a socket offset (x, y, z): the sprites are rendered by
+## an orthographic camera at 50 deg elevation, so h = -(y - offset.y) cos 50 + z sin 50 (sprite units, feet = 0).
+## Returns the blade point clipped to where the blade enters the ground (offset from the unit position, with the
+## body offset), or Vector2.INF when that point is above the ground (use the plain socket).
+const GROUND_COS := 0.6427876
+const GROUND_SIN := 0.7660444
+
+
+static func _blade_above_ground(u: Unit, name: String) -> Vector2:
+	var p := socket3(u, name)
+	var b := socket3(u, "blade_base")
+	if p == Vector3.INF or b == Vector3.INF:
+		return Vector2.INF
+	var oy: float = Vector2(u.sprite_info.offset).y * float(u.stats.get("size", 1.0)) + u._body_offset().y
+	var hp := -(p.y - oy) * GROUND_COS + p.z * GROUND_SIN
+	if hp >= 0.0:
+		return Vector2.INF
+	var hb := -(b.y - oy) * GROUND_COS + b.z * GROUND_SIN
+	if hb <= 0.0:
+		return Vector2(b.x, b.y)
+	var t := hb / (hb - hp)
+	return Vector2(lerpf(b.x, p.x, t), lerpf(b.y, p.y, t))
+
+
+## E chop streak on the final sheets: from the blade tip in the last raised frame (cast_e hit - 1) to where the
+## blade enters the ground in the hit frame, in his current direction row; offsets from the unit position (body
+## offset included). [] when the sprite has no cast_e sockets (old sheets: the analytic streak is used).
+static func chop_line(u: Unit) -> Array:
+	if u == null or u.sprite_info == null or not (u.sprite_info.get("socket_index", {}) as Dictionary).has("blade_tip"):
+		return []
+	var list = (u.sprite_info.get("clips", {}) as Dictionary).get("cast_e")
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var clip: Dictionary = list[0]
+	var hit := int(clip.get("hit", -1))
+	if hit < 1:
+		return []
+	var t0 := u.socket_offset(clip, hit - 1, u._row, "blade_tip")
+	var t1 := u.socket_offset(clip, hit, u._row, "blade_tip")
+	var b1 := u.socket_offset(clip, hit, u._row, "blade_base")
+	if t0 == Vector3.INF or t1 == Vector3.INF or b1 == Vector3.INF:
+		return []
+	var oy: float = Vector2(u.sprite_info.offset).y * float(u.stats.get("size", 1.0))
+	var ht := -(t1.y - oy) * GROUND_COS + t1.z * GROUND_SIN
+	var hb := -(b1.y - oy) * GROUND_COS + b1.z * GROUND_SIN
+	var g := Vector2(t1.x, t1.y)
+	if ht < 0.0 and hb > 0.0:
+		var k := hb / (hb - ht)
+		g = Vector2(lerpf(b1.x, t1.x, k), lerpf(b1.y, t1.y, k))
+	var bo := u._body_offset()
+	return [Vector2(t0.x, t0.y) + bo, g + bo]
+
+
+## Where the blade meets the ground in `frame` of clip `clip_name` (first variant) in his current direction row: the
+## blade's ground entry when the tip is under the ground holdout, else the tip; offset from the unit position with the
+## body offset. Vector2.INF without sockets for that clip. Used for the R plant (cast_r hit frame).
+static func clip_ground_point(u: Unit, clip_name: String, frame: int) -> Vector2:
+	if u == null or u.sprite_info == null or not (u.sprite_info.get("socket_index", {}) as Dictionary).has("blade_tip"):
+		return Vector2.INF
+	var list = (u.sprite_info.get("clips", {}) as Dictionary).get(clip_name)
+	if not (list is Array) or (list as Array).is_empty():
+		return Vector2.INF
+	var clip: Dictionary = list[0]
+	var t := u.socket_offset(clip, frame, u._row, "blade_tip")
+	var b := u.socket_offset(clip, frame, u._row, "blade_base")
+	if t == Vector3.INF or b == Vector3.INF:
+		return Vector2.INF
+	var oy: float = Vector2(u.sprite_info.offset).y * float(u.stats.get("size", 1.0))
+	var ht := -(t.y - oy) * GROUND_COS + t.z * GROUND_SIN
+	var hb := -(b.y - oy) * GROUND_COS + b.z * GROUND_SIN
+	var g := Vector2(t.x, t.y)
+	if ht < 0.0 and hb > 0.0:
+		var k := hb / (hb - ht)
+		g = Vector2(lerpf(b.x, t.x, k), lerpf(b.y, t.y, k))
+	return g + u._body_offset()
+
+
+## Seconds from the start of clip `clip_name` to its "hit" frame (0 without that clip / hit).
+static func clip_hit_time(u: Unit, clip_name: String) -> float:
+	if u == null or u.sprite_info == null:
+		return 0.0
+	var list = (u.sprite_info.get("clips", {}) as Dictionary).get(clip_name)
+	if not (list is Array) or (list as Array).is_empty():
+		return 0.0
+	var clip: Dictionary = list[0]
+	return maxf(float(clip.get("hit", 0)), 0.0) / maxf(float(clip.get("fps", 12.0)), 1.0)
 
 
 ## His feet below the unit point. With sprite sockets: the "feet" socket of the frame shown (so ground effects sit
@@ -772,7 +866,15 @@ class HkLayer extends Node2D:
 					u.hit_stop(0.05)
 					slowed[u.net_id] = {"t": 0.0, "dur": 3.0, "drip": 0.0, "step": 0.0, "side": 1.0, "last": u.global_position}
 			"r":
-				_ev_r(d, p)
+				# final sheets: cast_r plants the blade on its hit frame (f8 = 0.5 s); the burst waits for the plant
+				var ur := HackanFx.unit(d.get("u"))
+				var dl := HackanFx.clip_hit_time(ur, "cast_r") if ur != null and HackanFx.clip_ground_point(ur, "cast_r", 0) != Vector2.INF else 0.0
+				if ur != null:
+					_track(ur.net_id).flare = 0.8
+				if dl > 0.02 and world != null:
+					world.schedule_visual(maxf(dl - 0.03, 0.0), func(): _ev_r(d, p))
+				else:
+					_ev_r(d, p)
 			"cost":
 				var u := HackanFx.unit(d.get("u", d.get("c")))
 				if u != null:
@@ -917,6 +1019,13 @@ class HkLayer extends Node2D:
 		var u := HackanFx.unit(d.get("u"))
 		var c := u.global_position if u != null else p
 		var tip := c + (HackanFx.socket(u, "blade_tip", "r") if u != null else Vector2(0, 20))
+		if u != null:
+			var gp := Vector2.INF
+			var lst = (u.sprite_info.get("clips", {}) as Dictionary).get("cast_r") if u.sprite_info != null else null
+			if lst is Array and not (lst as Array).is_empty():
+				gp = HackanFx.clip_ground_point(u, "cast_r", int((lst as Array)[0].get("hit", 0)))
+			if gp != Vector2.INF:
+				tip = c + gp
 		if u != null:
 			var s := _track(u.net_id)
 			s.flare = 0.8
@@ -2170,6 +2279,10 @@ class HkLayer extends Node2D:
 						var fa3 := Vector2(a.dir).angle()
 						var top := u.global_position + HackanFx.ground_off(fa3, 10.0, 6.0, 250.0)
 						var bot := u.global_position + Vector2(0, HackanFx.foot(u)) + HackanFx.ground_off(fa3, 70.0, 0.0, 0.0)
+						var cl := HackanFx.chop_line(u)
+						if not cl.is_empty():
+							top = u.global_position + Vector2(cl[0])
+							bot = u.global_position + Vector2(cl[1])
 						var g3 := clampf(f3 / 0.3, 0.0, 1.0)
 						HackanFx.lens(self, top, top.lerp(bot, g3), 34.0, Color(BLOOD_BK, 0.6 * (1.0 - f3)), Color(BLOOD_BK, 0.0))
 						HackanFx.lens(self, top, top.lerp(bot, g3), 22.0, Color(CRIMSON, 0.85 * (1.0 - f3)), Color(CRIMSON, 0.0))
@@ -2280,15 +2393,6 @@ class HkLayer extends Node2D:
 						n.draw_line(dc.a, dc.b, Color(HOT.lerp(CRIMSON, k2), 0.9 * (1.0 - k2)), 1.6)
 				"fissure":
 					_draw_fissure_glow(n, dc)
-				"rcrack":
-					var k5 := clampf(dt / 1.6, 0.0, 1.0)
-					var grow := clampf(dt / 0.18, 0.0, 1.0)
-					if k5 < 1.0:
-						for cr in dc.cr:
-							var cp: PackedVector2Array = cr
-							var nn := int(grow * (cp.size() - 1)) + 1
-							if nn >= 2:
-								n.draw_polyline(cp if nn == cp.size() else cp.slice(0, nn), Color(CRIMSON.lerp(HOT, 1.0 - k5), 0.85 * (1.0 - k5)), 1.6)
 		for a in anims:
 			_draw_anim_glow(n, a)
 		if HackanFx.profile:
@@ -2299,6 +2403,20 @@ class HkLayer extends Node2D:
 	## sprite, so it rims his silhouette and never washes his iron pink (review P0-V1/V2).
 	func _draw_back(n: Node2D) -> void:
 		var t0 := Time.get_ticks_usec()
+		# R crack light: on the ground UNDER the units (on the final sheets the plant point is right at his feet, so a
+		# glow-layer crack would run across his cloak in the back rows)
+		for dc in decals:
+			if str(dc.kind) != "rcrack":
+				continue
+			var dt := float(dc.t)
+			var k5 := clampf(dt / 1.6, 0.0, 1.0)
+			var grow := clampf(dt / 0.18, 0.0, 1.0)
+			if k5 < 1.0:
+				for cr in dc.cr:
+					var cp: PackedVector2Array = cr
+					var nn := int(grow * (cp.size() - 1)) + 1
+					if nn >= 2:
+						n.draw_polyline(cp if nn == cp.size() else cp.slice(0, nn), Color(CRIMSON.lerp(HOT, 1.0 - k5), 0.85 * (1.0 - k5)), 1.6)
 		for q in _backs:
 			if str(q.k) != "flame":
 				continue
@@ -2466,6 +2584,10 @@ class HkLayer extends Node2D:
 					var fa2 := Vector2(a.dir).angle()
 					var top2 := u.global_position + HackanFx.ground_off(fa2, 10.0, 6.0, 250.0)
 					var bot := u.global_position + Vector2(0, HackanFx.foot(u)) + HackanFx.ground_off(fa2, 70.0, 0.0, 0.0)
+					var cl2 := HackanFx.chop_line(u)
+					if not cl2.is_empty():
+						top2 = u.global_position + Vector2(cl2[0])
+						bot = u.global_position + Vector2(cl2[1])
 					var g3 := clampf(f / 0.3, 0.0, 1.0)
 					HackanFx.lens(n, top2, top2.lerp(bot, g3), 8.0, Color(CORE, 1.0 - f), Color(HOT, 0.0))
 					if f < 0.5:
