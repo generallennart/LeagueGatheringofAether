@@ -159,7 +159,7 @@ func _smash() -> void:
 		if Effects._blocked(t, ctx):
 			continue
 		var mult := 0.6 if t is Minion else (1.5 if t is Monster else 1.0)
-		t.take_damage(amount * mult, c, "physical", {"ability": "q", "aoe": true, "col": IMPACT_COLOR})
+		t.take_damage(amount * mult, c, "physical", {"ability": "q", "aoe": true, "col": IMPACT_COLOR, "vfx": "none"})
 		# Patch 12.8: a slam (1 s or more of charge) knocks up for 0.5-1 s and stuns for 1.25-2.25 s by charge;
 		# a quicker release only slows by 50% for 0.25 s.
 		if elapsed >= 1.0:
@@ -176,7 +176,11 @@ func shield() -> Dictionary:
 
 func detonate(ab: Dictionary, cast_ctx: Dictionary) -> void:
 	c.remove_status_id(FURNACE, c)
-	fx("w_boom", {"r": 400.0})
+	var blast_r := 525.0
+	for e in ab.get("effects", []):
+		if e is Dictionary and e.get("type") == "area":
+			blast_r = float(e.get("radius", blast_r))
+	fx("w_boom", {"r": blast_r})
 	cast_ctx.origin = c.global_position
 	cast_ctx.pos = c.global_position
 	Effects.run(ab.effects, cast_ctx)
@@ -315,7 +319,7 @@ func _r_damage(t: Unit, mult: float) -> void:
 	var rank: int = ctx.rank
 	var bonus_ad: float = c.stats.attack_damage - c.base_stats.attack_damage
 	var amount := lerpf(150.0 * rank + 0.4 * bonus_ad, 400.0 * rank + 0.8 * bonus_ad, _rush_power())
-	t.take_damage(amount * mult, c, "physical", {"ability": "r", "aoe": true, "col": IMPACT_COLOR})
+	t.take_damage(amount * mult, c, "physical", {"ability": "r", "aoe": true, "col": IMPACT_COLOR, "vfx": "none"})
 
 
 static func _airborne(t: Unit, d: Vector2, duration: float, cast_ctx: Dictionary, air := 0.5) -> void:
@@ -396,7 +400,7 @@ func draw_body() -> void:
 	var side := facing.orthogonal()
 	var col := c.body_color()
 	if form == ZOMBIE:
-		col = col.lerp(Color("#ed8a43"), 0.45)
+		col = col.lerp(Color("#6f7880"), 0.55)   # grave-frost grey (no orange in zombie form)
 	var r := 48.0 * float(c.stats.size)
 	var step := sin(c.life * (19.0 if action == CHARGE else 12.0)) * (r * 0.16) if c.anim == Unit.ANIM_WALK else 0.0
 	for sign_dir in [-1.0, 1.0]:
@@ -416,19 +420,6 @@ func draw_body() -> void:
 		blade + side * r * 0.24 - facing * r * 0.32]), Color("#a5a2a3"))
 
 
+## The Q cone, its stun-ready border and the R speed lines are drawn by SionFx (scripts/vfx/sion_fx.gd).
 func draw_action() -> void:
-	if action == SMASH:
-		var d := c.windup_dir
-		var side := d.orthogonal()
-		var reach: float = c.def.abilities.q.range
-		var points := PackedVector2Array([-side * 100.0, d * reach - side * 200.0,
-			d * reach + side * 200.0, side * 100.0])
-		var ready := c.windup_left <= Q_TIME - 1.0
-		c.draw_colored_polygon(points, Color(IMPACT_COLOR, 0.27 if ready else 0.13))
-		points.append(points[0])
-		c.draw_polyline(points, Color(IMPACT_COLOR, 0.9 if ready else 0.55), 4.0, true)
-	elif action == CHARGE:
-		var d := Vector2.from_angle(c.face_angle)
-		for i in [-1.0, 1.0]:
-			var start := d.orthogonal() * c.radius * 0.7 * float(i)
-			c.draw_line(start, start - d * 145.0, Color(IMPACT_COLOR, 0.63), 9.0, true)
+	pass
