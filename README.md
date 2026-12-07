@@ -346,12 +346,12 @@ traps, knockbacks, beams, zones...), passives and sprites. The bundled character
 - **Zeri** - Summoner's Rift patch 16.23 recreation, with a separate right-click zap and aimed Q,
   terrain-powered W and E, and R chain lightning. Read the green battery bar below mana.
   Stat growth stops at 18 even on maps that allow levels 19-21.
-- **Sion** - Summoner's Rift patch 12.8 recreation. Unlike the default aim-and-release controls,
+- **Scion** - placeholder blueprint: a 1:1 copy of League's Sion at patch 12.8 (bugs included). Unlike the default aim-and-release controls,
   pressing Q immediately starts charging the axe in the cursor's direction; release to swing.
   W stacks permanent health and can detonate its shield, and E hurls minions through enemies.
   Steer R with the cursor and press the R binding again to end the charge early. After death,
-  Sion rises briefly; any ability key activates his one-use Death Surge. Uses original
-  procedural art and CusOba's terrain, items, runes, and match rules.
+  Scion rises briefly; any ability key activates his one-use Death Surge. Uses original
+  Blender-rendered art (retexture: characters/scion/texture) and CusOba's terrain, items, runes, and match rules.
 - **Nad** - support built on stuns, displacement and time manipulation: a point-and-click water jet
   that slams enemies into walls for a share of their max health (more against high armor), a spectral wall
   nobody can walk through (attacks and spells pass), a 3-second stun from across the screen, and an

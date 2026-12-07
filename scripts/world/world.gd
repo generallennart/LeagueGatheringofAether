@@ -101,6 +101,8 @@ var _steer_sent := Vector2.ZERO    # last WASD direction sent to the host
 var _press_slot := ""   # a "press_cast" ability whose key is held (its release sends "slot_release")
 var _sion_q_held := false
 var _sion_steer_timer := 0.0
+var _cam_follow_t := 0.0          # "cam_follow" fx: the camera follows (and leads) the local champion this long
+var _cam_follow_lead := 0.0
 var soft_target: Unit = null       # Action controls: the enemy an attack goes for right now (white marker)
 var aiming := false                # Action controls: right mouse held - attacks and skills go where you point
 var _attack_held := false          # Action controls: left mouse held for attacks
@@ -541,6 +543,12 @@ func _play_fx(kind: String, data: Dictionary) -> void:
 					"color": Color(1.0, 0.85, 0.25), "size": 18, "dur": 0.9})
 				fx_layer.add_child(g)
 				_sfx("coin", data.p, -16.0)
+			return
+		"cam_follow":
+			# The owner's camera follows its champion, leading ahead of it (Sion's R), until "on" false or "dur" ends.
+			if local_champion != null and int(data.get("v", 0)) == local_champion.net_id:
+				_cam_follow_t = float(data.get("dur", 1.0)) if bool(data.get("on", false)) else 0.0
+				_cam_follow_lead = float(data.get("lead", 0.0))
 			return
 		"camera":
 			if local_champion != null and int(data.get("v", 0)) == local_champion.net_id:
@@ -2128,7 +2136,8 @@ func _cast(slot: String, at := Vector2.INF, tid_override := -1) -> void:
 		return
 	var m := at if at.is_finite() else aim_point()
 	if c.sion != null and slot in Champion.SLOTS:
-		if c.sion.form == SionKit.ZOMBIE or (slot == "r" and c.sion.action == SionKit.CHARGE):
+		# During R every key goes to the host: R recasts, Q/E in the first 0.25 s free the camera (Q also leaps).
+		if c.sion.form == SionKit.ZOMBIE or c.sion.action == SionKit.CHARGE:
 			send_command("cast", [slot, m, 0])
 			return
 	var tid := 0
@@ -2287,6 +2296,11 @@ func _process(delta: float) -> void:
 		# an ability (e.g. Clorinde's R) points the caster's camera at its target for a moment
 		_cam_focus_t -= delta
 		camera.global_position = camera.global_position.lerp(focus.global_position, minf(16.0 * delta, 1.0))
+		_cam_return = 0.3
+	elif _cam_follow_t > 0.0 and local_champion != null and not local_champion.dead:
+		_cam_follow_t -= delta
+		var lead := Vector2.from_angle(local_champion.face_angle) * _cam_follow_lead
+		camera.global_position = camera.global_position.lerp(local_champion.global_position + lead, minf(8.0 * delta, 1.0))
 		_cam_return = 0.3
 	elif (cam_locked or _cam_hold) and local_champion != null:
 		_cam_return = maxf(_cam_return - delta, 0.0)

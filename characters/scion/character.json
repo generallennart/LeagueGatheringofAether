@@ -1,0 +1,586 @@
+{
+  "name": "Scion",
+  "title": "The Undead Juggernaut",
+  "description": "Scion: a blueprint champion built as a 1:1 copy of League's Sion at patch 12.8 (his peak before the 12.9 undead-form nerfs): charges up crushing blows, stacks permanent health, and keeps fighting (and taking turrets) after death.",
+  "color": "#bb5650",
+  "gameplay_radius": 80,
+  "pathing_radius": 26,
+  "selection_radius": 125,
+  "sprite": {
+    "directions": 16,
+    "scale": 1.12,
+    "offset": [
+      0,
+      58
+    ],
+    "filter": "linear",
+    "blend": 0.12,
+    "animations": {
+      "attack": [
+        {
+          "sheet": "sprites/attack.webp",
+          "frame_width": 558,
+          "frame_height": 501,
+          "frames": 8,
+          "fps": 16,
+          "anchor": [
+            279.0,
+            357.2
+          ],
+          "strike": 3,
+          "hit": 4
+        },
+        {
+          "sheet": "sprites/attack2.webp",
+          "frame_width": 556,
+          "frame_height": 546,
+          "frames": 8,
+          "fps": 16,
+          "anchor": [
+            278.0,
+            365.2
+          ],
+          "strike": 3,
+          "hit": 4
+        }
+      ],
+      "cast_e": {
+        "sheet": "sprites/cast_e.webp",
+        "frame_width": 444,
+        "frame_height": 405,
+        "frames": 8,
+        "fps": 16,
+        "anchor": [
+          222.0,
+          346.2
+        ],
+        "hit": 4
+      },
+      "cast_q": {
+        "sheet": "sprites/cast_q.webp",
+        "frame_width": 516,
+        "frame_height": 573,
+        "frames": 10,
+        "fps": 5,
+        "anchor": [
+          258.0,
+          371.2
+        ],
+        "hit": 9
+      },
+      "cast_q_recast": {
+        "sheet": "sprites/cast_q_recast.webp",
+        "frame_width": 536,
+        "frame_height": 583,
+        "frames": 7,
+        "fps": 20,
+        "anchor": [
+          268.0,
+          387.2
+        ],
+        "hit": 2
+      },
+      "cast_r_recast": {
+        "sheet": "sprites/cast_r_recast.webp",
+        "frame_width": 624,
+        "frame_height": 619,
+        "frames": 8,
+        "fps": 20,
+        "anchor": [
+          312.0,
+          400.2
+        ],
+        "hit": 3
+      },
+      "cast_w": {
+        "sheet": "sprites/cast_w.webp",
+        "frame_width": 444,
+        "frame_height": 405,
+        "frames": 7,
+        "fps": 20,
+        "anchor": [
+          222.0,
+          346.2
+        ],
+        "hit": 3
+      },
+      "cast_w_recast": {
+        "sheet": "sprites/cast_w_recast.webp",
+        "frame_width": 548,
+        "frame_height": 609,
+        "frames": 7,
+        "fps": 20,
+        "anchor": [
+          274.0,
+          433.2
+        ],
+        "hit": 3
+      },
+      "death": {
+        "sheet": "sprites/death.webp",
+        "frame_width": 572,
+        "frame_height": 540,
+        "frames": 10,
+        "fps": 8,
+        "anchor": [
+          286.0,
+          346.2
+        ]
+      },
+      "fidget": {
+        "sheet": "sprites/fidget.webp",
+        "frame_width": 528,
+        "frame_height": 507,
+        "frames": 10,
+        "fps": 10,
+        "anchor": [
+          264.0,
+          353.2
+        ]
+      },
+      "hurt": {
+        "sheet": "sprites/hurt.webp",
+        "frame_width": 444,
+        "frame_height": 405,
+        "frames": 4,
+        "fps": 16,
+        "anchor": [
+          222.0,
+          346.2
+        ]
+      },
+      "idle": {
+        "sheet": "sprites/idle.webp",
+        "frame_width": 444,
+        "frame_height": 405,
+        "frames": 10,
+        "fps": 8,
+        "anchor": [
+          222.0,
+          346.2
+        ]
+      },
+      "q_flail": {
+        "sheet": "sprites/q_flail.webp",
+        "frame_width": 566,
+        "frame_height": 508,
+        "frames": 8,
+        "fps": 24,
+        "anchor": [
+          283.0,
+          346.2
+        ],
+        "hit": 2
+      },
+      "recall": {
+        "sheet": "sprites/recall.webp",
+        "frame_width": 444,
+        "frame_height": 523,
+        "frames": 8,
+        "fps": 6,
+        "anchor": [
+          222.0,
+          346.2
+        ],
+        "loop_from": 3
+      },
+      "run": {
+        "sheet": "sprites/run.webp",
+        "frame_width": 281,
+        "frame_height": 388,
+        "frames": 12,
+        "fps": 14,
+        "anchor": [
+          140.0,
+          314.2
+        ],
+        "speed": 345
+      },
+      "stun": {
+        "sheet": "sprites/stun.webp",
+        "frame_width": 444,
+        "frame_height": 405,
+        "frames": 6,
+        "fps": 6,
+        "anchor": [
+          222.0,
+          346.2
+        ]
+      },
+      "taunt": {
+        "sheet": "sprites/taunt.webp",
+        "frame_width": 446,
+        "frame_height": 552,
+        "frames": 8,
+        "fps": 8,
+        "anchor": [
+          223.0,
+          346.2
+        ]
+      }
+    },
+    "forms": {
+      "charge": {
+        "idle": {
+          "sheet": "sprites/charge.webp",
+          "frame_width": 512,
+          "frame_height": 439,
+          "frames": 10,
+          "fps": 16,
+          "anchor": [
+            256.0,
+            232.2
+          ],
+          "speed": 560
+        },
+        "run": {
+          "sheet": "sprites/charge.webp",
+          "frame_width": 512,
+          "frame_height": 439,
+          "frames": 10,
+          "fps": 16,
+          "anchor": [
+            256.0,
+            232.2
+          ],
+          "speed": 560
+        }
+      },
+      "zombie": {
+        "rise": {
+          "sheet": "sprites/rise.webp",
+          "frame_width": 448,
+          "frame_height": 421,
+          "frames": 10,
+          "fps": 10,
+          "anchor": [
+            224.0,
+            229.2
+          ],
+          "hit": 5
+        },
+        "attack": [
+          {
+            "sheet": "sprites/zombie_attack.webp",
+            "frame_width": 456,
+            "frame_height": 553,
+            "frames": 6,
+            "fps": 18,
+            "anchor": [
+              228.0,
+              371.2
+            ],
+            "strike": 1,
+            "hit": 2
+          },
+          {
+            "sheet": "sprites/zombie_attack2.webp",
+            "frame_width": 544,
+            "frame_height": 556,
+            "frames": 6,
+            "fps": 18,
+            "anchor": [
+              272.0,
+              374.2
+            ],
+            "strike": 1,
+            "hit": 2
+          }
+        ],
+        "death": {
+          "sheet": "sprites/zombie_death.webp",
+          "frame_width": 598,
+          "frame_height": 492,
+          "frames": 10,
+          "fps": 8,
+          "anchor": [
+            299.0,
+            237.2
+          ]
+        },
+        "hurt": {
+          "sheet": "sprites/zombie_hurt.webp",
+          "frame_width": 346,
+          "frame_height": 411,
+          "frames": 4,
+          "fps": 16,
+          "anchor": [
+            173.0,
+            229.2
+          ]
+        },
+        "idle": {
+          "sheet": "sprites/zombie_idle.webp",
+          "frame_width": 346,
+          "frame_height": 411,
+          "frames": 8,
+          "fps": 10,
+          "anchor": [
+            173.0,
+            229.2
+          ]
+        },
+        "run": {
+          "sheet": "sprites/zombie_run.webp",
+          "frame_width": 512,
+          "frame_height": 442,
+          "frames": 10,
+          "fps": 16,
+          "anchor": [
+            256.0,
+            235.2
+          ],
+          "speed": 420
+        }
+      }
+    }
+  },
+  "stats": {
+    "max_hp": 545,
+    "hp_regen": 1.5,
+    "max_mana": 330,
+    "mana_regen": 1.6,
+    "attack_damage": 68,
+    "attack_speed": 0.679,
+    "attack_range": 175,
+    "armor": 32,
+    "magic_resist": 32,
+    "move_speed": 345
+  },
+  "per_level": {
+    "max_hp": 73,
+    "hp_regen": 0.16,
+    "max_mana": 42,
+    "mana_regen": 0.12,
+    "attack_damage": 4,
+    "bonus_attack_speed": 0.013,
+    "armor": 3,
+    "magic_resist": 1.25
+  },
+  "attack": {
+    "ranged": false,
+    "hit_vfx": "none",
+    "windup_ratio": 0.24909
+  },
+  "passive": {
+    "name": "Glory in Death",
+    "short_description": "After dying, briefly rise again with rapidly decaying health and empowered attacks. All ability keys become Death Surge, a one-use burst of movement speed.",
+    "description": "After 1.5s, rise at full health (mana 0) for up to 60s. Health decays increasingly fast (2-19 by level every 0.26s, 70% more each tick) and heals and regeneration don't work except life steal, but you attack at 1.75 attack speed with 100% life steal and deal 10% of the target's maximum health as bonus physical damage (maximum 75 against non-champions; not against turrets). Full damage to structures (patch 12.8). Ghosted; no summoner spells, recall or shop until you respawn. Death Surge grants 67% movement speed, losing 8% every 0.26s.",
+    "icon": "icons/passive.png"
+  },
+  "abilities": {
+    "q": {
+      "name": "Decimating Smash",
+      "short_description": "Hold to charge an axe smash in a fixed direction, then release. Charge for at least 1s to knock enemies up and stun them.",
+      "description": "Charge for up to 2s (range 500 to 850, growing every 0.25s). Deals 30/50/70/90/110 (+45/52.5/60/67.5/75% total AD) to 70/135/200/265/330 (+135/157.5/180/202.5/225% total AD) physical damage (60% to minions, 150% to monsters). At 1s or more, knocks enemies up for 0.5-1s and stuns them for 1.25-2.25s based on charge time; a quicker release slows by 50% for 0.25s. An interruption puts Q on a 2s cooldown.",
+      "targeting": "direction",
+      "range": 850,
+      "cost": 45,
+      "cooldown": [
+        10,
+        9,
+        8,
+        7,
+        6
+      ],
+      "cancels_attacks": true,
+      "effects": [
+        {
+          "type": "beam",
+          "width": 350,
+          "on_hit": [
+            {
+              "type": "damage",
+              "amount": "20 * rank + 10 + (0.375 + 0.075 * rank) * ad",
+              "damage_type": "physical",
+              "vfx": "none"
+            },
+            {
+              "type": "stun",
+              "duration": 1.25
+            }
+          ]
+        }
+      ],
+      "icon": "icons/q.png"
+    },
+    "w": {
+      "name": "Soul Furnace",
+      "short_description": "Gain permanent health from kills and champion takedowns. Shield yourself, then recast after 3s to detonate the shield if it still holds.",
+      "description": "Kills grant 4 permanent health, or 15 for champions, large monsters and large minions. Shield for 6s for 60/85/110/135/160 (+40% AP) (+10/11/12/13/14% max HP). An intact shield detonates on recast or expiry.",
+      "targeting": "self",
+      "range": 525,
+      "cost": [
+        65,
+        70,
+        75,
+        80,
+        85
+      ],
+      "cooldown": [
+        15,
+        14,
+        13,
+        12,
+        11
+      ],
+      "effects": [
+        {
+          "type": "shield",
+          "id": "sion_furnace",
+          "quiet": true,
+          "amount": "35 + 25 * rank + 0.4 * ap + (0.09 + 0.01 * rank) * max_hp",
+          "duration": 6
+        }
+      ],
+      "recast": {
+        "name": "Detonate Soul Furnace",
+        "description": "Deals 40/65/90/115/140 (+40% AP) plus 10/11/12/13/14% of the target's maximum health as magic damage. The max-health damage is capped at 400 against minions and monsters.",
+        "targeting": "self",
+        "range": 525,
+        "cost": 0,
+        "cooldown": 3,
+        "status": "sion_furnace",
+        "effects": [
+          {
+            "type": "area",
+            "at": "self",
+            "radius": 525,
+            "show": false,
+            "effects": [
+              {
+                "type": "damage",
+                "amount": "15 + 25 * rank + 0.4 * ap + (min(400, (0.09 + 0.01 * rank) * t_max_hp) if not t_champion else (0.09 + 0.01 * rank) * t_max_hp)",
+                "damage_type": "magic",
+                "vfx": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "icon": "icons/w.png"
+    },
+    "e": {
+      "name": "Roar of the Slayer",
+      "short_description": "Fire a shockwave that slows and shreds armor. A minion or small monster hit is hurled through enemies, applying the same effects.",
+      "description": "Deals 65/100/135/170/205 (+55% AP) magic damage, slows by 40/45/50/55/60% for 2.5s, and reduces armor by 20% for 4s. Launches a minion or non-epic monster up to 1,350 units, hitting enemies in its path.",
+      "targeting": "direction",
+      "range": 800,
+      "cast_time": 0.25,
+      "cost": [
+        35,
+        40,
+        45,
+        50,
+        55
+      ],
+      "cooldown": [
+        12,
+        11,
+        10,
+        9,
+        8
+      ],
+      "effects": [
+        {
+          "type": "projectile",
+          "speed": 1800,
+          "radius": 80,
+          "through_walls": true,
+          "on_hit": [
+            {
+              "type": "damage",
+              "amount": "30 + 35 * rank + 0.55 * ap",
+              "damage_type": "magic",
+              "vfx": "none"
+            },
+            {
+              "type": "slow",
+              "amount": "0.35 + 0.05 * rank",
+              "duration": 2.5
+            },
+            {
+              "type": "buff",
+              "id": "sion_roar",
+              "duration": 4,
+              "multiply": {
+                "armor": 0.8
+              }
+            }
+          ]
+        }
+      ],
+      "icon": "icons/e.png"
+    },
+    "r": {
+      "name": "Unstoppable Onslaught",
+      "short_description": "Charge toward your cursor with limited steering and crowd-control immunity. Recast to leap and slam, or crash into an enemy champion or terrain.",
+      "description": "Charge for up to 8s, unstoppable and ghosted, gaining 40 movement speed every 0.1s up to 950. Runs through minions (5x damage, each unit hit once per second). Hitting a champion slams at once; hitting terrain stops you, stuns you for 0.5s and only damages and slows nearby enemies (no knock-up); a recast (after 0.5s) or the end leaps 300 units forward, then slams. The slam deals 150/300/450 (+40% bonus AD) to 400/800/1200 (+80% bonus AD) physical damage (full after 3s, turrets included), knocks up and stuns enemies near the impact for 0.25-1.75s (a leap: 0.75-1.75s) and slows the rest by 40/45/50% for 3s. Cooldown starts when it ends.",
+      "targeting": "direction",
+      "range": 7500,
+      "cost": 100,
+      "cooldown": [
+        140,
+        100,
+        60
+      ],
+      "cancels_attacks": true,
+      "effects": [
+        {
+          "type": "projectile",
+          "radius": 125,
+          "speed": 950,
+          "on_hit": [
+            {
+              "type": "damage",
+              "amount": "150 * rank + 0.4 * bonus_ad",
+              "damage_type": "physical",
+              "vfx": "none"
+            },
+            {
+              "type": "stun",
+              "duration": 0.75
+            }
+          ]
+        }
+      ],
+      "recast": {
+        "name": "End Unstoppable Onslaught",
+        "description": "End the charge: leap 300 units forward and slam.",
+        "targeting": "self",
+        "range": 500,
+        "cooldown": 0.5,
+        "effects": [
+          {
+            "type": "area",
+            "at": "self",
+            "radius": 500,
+            "show": false,
+            "effects": []
+          }
+        ]
+      },
+      "icon": "icons/r.png"
+    }
+  },
+  "rules": {
+    "role": "bruiser",
+    "fx_events": {
+      "fx": "sfx",
+      "hits": true
+    },
+    "death_fx": "sfx",
+    "kill_fx": "sfx",
+    "spawn_fx": "sfx",
+    "hit_flash": 1.3,
+    "tints": {
+      "stun": "#c8968c"
+    },
+    "afterimages": false,
+    "windup_style": {
+      "color": "#c8361e",
+      "thin": true,
+      "line": false
+    }
+  }
+}

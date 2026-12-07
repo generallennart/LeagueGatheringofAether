@@ -226,6 +226,8 @@ var _prev_hp := 0.0
 var _last_pos := Vector2.INF
 var _afterimage_t := 0.0
 var _was_shielded := false
+var _fx_rules = null        # cached character rules read by the engine visuals (fx_rule); {} for units without any
+var _fx_tints = null        # cached rules.tints {status: Color}
 var status_fx: CPUParticles2D = null
 
 
@@ -1175,6 +1177,26 @@ func restore_mana(amount: float) -> void:
 	mana = clampf(mana + amount, 0.0, stats.max_mana)
 
 
+## The engine death puff, unless a character rule replaces it: the victim's rules "death_fx", else (not for
+## structures) the killer's rules "kill_fx". "none" skips it; any other value names a kit fx kind (Kits.add_fx)
+## that gets {"k": "death", "c": the rule owner's net id, "v": victim id, "p", "r", "kind", "col"} instead.
+func death_fx(killer = null) -> void:
+	var how := str(fx_rule("death_fx", ""))
+	var owner_id := net_id
+	if how == "" and not is_structure and killer is Unit and is_instance_valid(killer) and killer != self:
+		how = str((killer as Unit).fx_rule("kill_fx", ""))
+		owner_id = (killer as Unit).net_id
+	if how == "" or how == "quiet":
+		# "quiet" (victim's own rule): the engine death flash/sparks without the smoke (the death clip + VFX layer carry it).
+		var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
+		if how == "quiet":
+			dfx.q = true
+		world.fx("death", dfx)
+	elif how != "none":
+		world.fx(how, {"k": "death", "c": owner_id, "v": net_id, "p": global_position, "r": radius, "kind": kind,
+			"col": color})
+
+
 func die(killer = null) -> void:
 	if dead:
 		return
@@ -1193,11 +1215,7 @@ func die(killer = null) -> void:
 	flags = F_DEAD
 	if is_structure:
 		collision_layer = 0
-	# rules "death_fx": "quiet": no engine death smoke (the champion's death clip and VFX layer carry it).
-	var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
-	if str(_rules().get("death_fx", "")) == "quiet":
-		dfx.q = true
-	world.fx("death", dfx)
+	death_fx(killer)
 	# Kill/takedown triggers may still look at the victim's marks; clear them afterwards.
 	world.on_unit_died(self, killer if is_instance_valid(killer) else null)
 	statuses = statuses.filter(func(s): return s.get("persist", false))
@@ -1986,6 +2004,11 @@ func _afterimages(delta: float) -> void:
 	_last_pos = global_position
 	if dead or is_structure or delta <= 0.0 or moved > 150.0 or moved / delta < 820.0 or not visible or modulate.a < 0.5:
 		return
+	# rules "afterimages": false (the kit draws its own motion trail), or a kit FX layer muting them on this unit
+	# for a moment (meta "no_afterimage_until" = World.time, e.g. a unit flung by a kit that draws its smoke trail).
+	if fx_rule("afterimages", true) == false or (has_meta("no_afterimage_until") and world != null \
+			and world.time < float(get_meta("no_afterimage_until"))):
+		return
 	_afterimage_t -= delta
 	if _afterimage_t > 0.0:
 		return
@@ -2442,11 +2465,7 @@ func _present(c: Dictionary, frame: int, delta: float) -> void:
 	if _stop > 0.0:
 		sprite.position += Vector2(randf_range(-2.0, 2.0), randf_range(-1.0, 1.0))
 	sprite.scale = Vector2.ONE * info.scale * stats.size * _squash_scale()
-	if flash > 0.0:
-		var hf := _hit_flash()
-		sprite.modulate = Color(hf, hf, hf)
-	else:
-		sprite.modulate = _tint()
+	sprite.modulate = _flash_col() if flash > 0.0 else _tint()
 	sprite.visible = not dead or info.clips.has("death")
 	_presented = true
 	if _fade != null and _fade.visible:
@@ -2508,19 +2527,47 @@ func _update_stealth_look() -> void:
 		m.set_shader_parameter("line_col", Color(1.0, 0.3 + 0.4 * pulse, 0.85, 0.25 + 0.75 * pulse))
 
 
+## A character rule read by the engine visuals (character.json "rules"; cached on first use). Units without a
+## character definition (minions, monsters) have none.
+func fx_rule(key: String, default = null):
+	if _fx_rules == null:
+		var dd = get("def")
+		_fx_rules = dd.rules if dd is Dictionary and dd.get("rules") is Dictionary else {}
+	return _fx_rules.get(key, default)
+
+
+## rules "tints" {"stun": "#c8968c", "slow": ..., "sleep": ..., "dot": ...}: the sprite tint for that status instead
+## of the engine's default (a sprite whose colours clash with the default, e.g. pale skin turning sickly under yellow).
+func _status_tint(status: String, fallback: Color) -> Color:
+	if _fx_tints == null:
+		_fx_tints = {}
+		var t = fx_rule("tints")
+		if t is Dictionary:
+			for k in t:
+				_fx_tints[str(k)] = Color.from_string(str(t[k]), Color.WHITE)
+	return _fx_tints.get(status, fallback)
+
+
+## The sprite colour while the hit flash runs: rules "hit_flash" (a modulate multiplier, default 2.2) lets a
+## character with very light colours keep its shading instead of blowing out to white.
+func _flash_col() -> Color:
+	var k := _hit_flash()
+	return Color(k, k, k)
+
+
 func _tint() -> Color:
 	if self is Champion and has_meta("looks_now"):
 		var it = ItemLooks.tint(self)
 		if it != null:
 			return it
 	if flags & F_SLEEP:
-		return Color(0.72, 0.72, 1.05)
+		return _status_tint("sleep", Color(0.72, 0.72, 1.05))
 	if flags & F_STUN:
-		return Color(1, 1, 0.6)
+		return _status_tint("stun", Color(1, 1, 0.6))
 	if flags & F_SLOW:
-		return Color(0.7, 0.85, 1.2)
+		return _status_tint("slow", Color(0.7, 0.85, 1.2))
 	if flags & F_DOT:
-		return Color(1.2, 0.8, 0.6)
+		return _status_tint("dot", Color(1.2, 0.8, 0.6))
 	return Color.WHITE
 
 

@@ -8,7 +8,7 @@ extends RefCounted
 ## focus. Brick bots are left alone (they play randomly on purpose).
 
 const THINK := 0.2
-const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "sion", "sniff", "hackan"]
+const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan"]
 
 static var _state := {}   # champion net_id -> {t, hp: [[time, hp]...], ...}
 
@@ -58,7 +58,7 @@ static func tick(ch: Champion, delta: float) -> void:
 		"shadowsniper": _shadowsniper(ch, s)
 		"wynn": _wynn(ch, s)
 		"hackan": _hackan(ch, s)
-		"sion": _sion(ch, s)
+		"scion": _sion(ch, s)
 		"sniff": _sniff(ch, s)
 
 
@@ -360,19 +360,42 @@ static func _wynn(ch: Champion, s: Dictionary) -> void:
 				cast_gated(ch, "q", first, 0, p + dir * 300.0)
 
 
-## Sion: Decimating Smash (Q) at an enemy champion in front of him (bots release it after 1.25s).
+## Sion: Decimating Smash (Q) at an enemy champion in front of him (bots release it after 1.25s of charge, a
+## knock-up; reach then 719). Not right after E: a Q inside E's lockout would fire at once (12.8 bug).
 static func _sion(ch: Champion, s: Dictionary) -> void:
-	if ch.sion == null or ch.sion.form in [SionKit.ZOMBIE, SionKit.RISING] or ch.sion.action != SionKit.IDLE or not ready(ch, "q"):
+	if ch.sion == null or ch.sion.form in [SionKit.ZOMBIE, SionKit.RISING] or ch.sion.action != SionKit.IDLE \
+			or ch.sion.q_lock > 0.0 or ch.sion.e_lock > 0.0 or not ready(ch, "q"):
 		return
 	var f := focus(ch)
-	if f != null and fighting(ch) and f.global_position.distance_to(ch.global_position) < 550.0:
-		ch.cast("q", lead(f, 1.0), 0)
+	var reach := float(SionKit.q_zone(1.25).reach)
+	if f != null and fighting(ch) and f.global_position.distance_to(ch.global_position) < reach - 150.0:
+		ch.cast("q", lead(f, 1.25 + ch.sion.q_startup()), 0)
 	elif mode(ch) == "lane" and foes(ch, 1200.0).is_empty():
 		for u in ch.world.units:
 			if u is Minion and u.team != ch.team and not u.dead and u.global_position.distance_to(ch.global_position) < 450.0 \
 					and minions_near(ch, u.global_position, 250.0) >= 4:
 				ch.cast("q", u.global_position, 0)
 				return
+
+
+## Sion's R while it runs (called by SionKit.rush every frame for bots): steer at the nearest enemy champion
+## ahead; recast (leap) once 0.5 s have passed if that champion is within the leap's reach or got behind him,
+## or after 3 s with nobody ahead, so a bot never runs the whole 8 s into nothing.
+static func sion_rush(ch: Champion) -> void:
+	var k := ch.sion
+	var t := ch.world.nearest_enemy(ch.global_position, ch.team, 1800.0, true)
+	var ahead := t != null and k.dir.dot(ch.global_position.direction_to(t.global_position)) > 0.3
+	if ahead:
+		k.steer_to(t.global_position)
+	if k.elapsed < SionKit.R_RECAST:
+		return
+	if t != null and not ahead and ch.global_position.distance_to(t.global_position) < 700.0:
+		k.recast_r()   # it slipped past: slam where it is
+	elif ahead and ch.global_position.distance_to(t.global_position) < SionKit.R_LEAP + ch.radius + t.radius \
+			and absf(k.dir.angle_to(ch.global_position.direction_to(t.global_position))) > 0.35:
+		k.recast_r()   # close but off the line: the leap's slam still catches it
+	elif t == null and k.elapsed > 3.0:
+		k.recast_r()
 
 
 ## Sniff: Complaints (R) when enemy champions are around him in a fight.

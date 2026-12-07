@@ -1285,3 +1285,42 @@ See `characters/margulon/TEST.md`.
 - Summon sprites: `summon_sprites` blocks in character.json (16 directions, `spawn` plays on creation, `run@hunt`
   via anim_set) - see characters/lilly/character.json and scripts/units/lilly_zombie.gd.
 - Lilly effects: `lilly_vfx` (fx events, see LillyFx), `lilly_hitstop` {d, punch} (cosmetic freeze when the target is a champion).
+## Engine visual rules (Scion polish, generic: any character can use them)
+Read by `Unit.fx_rule` (character.json `"rules"`, cached per unit); a kit's VFX layer usually pairs with them.
+- **`rules.death_fx`** / **`rules.kill_fx`**: replaces the engine death puff (smoke cloud + flash). `death_fx` is the
+  character's own deaths, `kill_fx` every non-structure unit it kills (the victim's own `death_fx` wins). `"none"`
+  plays nothing; `"quiet"` (as `death_fx`) keeps the engine flash/sparks but no smoke (Hackan); any other value names a kit fx kind (`Kits.add_fx`) that gets `{"k": "death", "c": rule owner's
+  net id, "v": the unit that died, "p", "r", "kind", "col"}` instead (fog-checked at `p` like the puff). Scion:
+  `"sfx"` both (SionFx draws a dust/ash knock-down for his kills; his own deaths are the furnace gutter / crumble).
+- **`rules.spawn_fx`**: the same for the champion's respawn at the fountain (`{"k": "spawn", "c", "p", "r"}`).
+- **`rules.hit_flash`** (number, default 2.2): the sprite's modulate multiplier during the hit flash. A pale sprite
+  blows out to white at 2.2; Scion uses 1.3.
+- **`rules.tints`** `{"stun": "#c8968c", "slow": ..., "sleep": ..., "dot": ...}`: the sprite tint for that status
+  instead of the engine default (yellow for stun turned Scion's lavender skin sickly green).
+- **`rules.afterimages`** `false`: no engine afterimages (fading copies above 820 px/s) for this character; its kit
+  draws its own motion trail (Scion's R).
+- **Unit meta `no_afterimage_until`** (World.time): a kit's VFX layer can mute the afterimages of any unit for a moment
+  (SionFx sets it on a minion flung by his E, which gets a smoke ribbon instead).
+- **World fx `arc`** `{"v": net id, "d": seconds, "h": px}` (existing): Scion's R end leap sends it so the body rises on
+  a jump arc with its ground shadow (cosmetic: the unit stays on the ground line).
+- Area effects with `"show": false` (existing) on Scion's W and R recasts: the engine's blast ring/flash is not drawn
+  (SionFx draws both at the true radii).
+
+## Sion's kit (patch 12.8 copy, parts any character can use)
+Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1:1 copy of League's Sion at patch 12.8,
+12.8 bugs included. Scripted tests: `characters/scion/TEST.md`; selftest `--char=scion --map=arena --selftest=scion`.
+- **`rules.q_startup`** (seconds, default 0 = League): optional time between pressing Q and the start of the charge
+  (and of its telegraph). While it
+  runs `sion.action` is 3 (STARTUP); Sion stands still, and a release during it fires the Q as soon as the charge
+  starts (0 s of charge).
+- `sion.action` (synced): 0 idle, 1 Q charging, 2 R running, 3 Q startup, 4 R end leap (0.55 s, still unstoppable).
+- Static helpers (also for the VFX layer): `SionKit.q_zone(held)` -> {back 800, half_angle 8 deg, inner 720,
+  reach 500..850 in front of his centre (stepped every 0.25 s), outer = min(back + reach, 1550) (the cone; 12.8 castConeDistance), center_max = back + reach (where a unit's centre may be), ready (>= 1 s), step 0..8},
+  `q_hits(zone, origin, dir, pos, radius)` (the Q hit test), `q_damage(rank, ad, held)`, `r_speed(start, channel)`,
+  `r_stun(channel, leap)`, `surge_bonus(seconds_left)`, `decay_amount(level, tick)`, `launchable(unit)` (E).
+- **World fx `cam_follow`** (generic): `{"v": champion net id, "on": bool, "lead": px, "dur": s}`: the owner's camera
+  follows its champion, leading `lead` px ahead of where it faces, until "on" false or `dur` ends. Sion's R sends it
+  0.25 s into the charge unless Q or E was pressed in that window (the camera then stays free for that R: League's
+  camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
+- Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
+  ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
