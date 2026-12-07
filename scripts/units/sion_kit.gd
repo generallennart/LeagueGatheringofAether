@@ -3,7 +3,7 @@ extends RefCounted
 
 enum { ALIVE, RISING, ZOMBIE }
 ## action (synced): IDLE, SMASH (Q charging), CHARGE (R running), STARTUP (Q pressed, its charge not begun yet:
-## rules.q_startup, G's deliberate delay), LEAP (R's end leap: 300 units over 0.55 s, still unstoppable).
+## rules.q_startup, optional delay, 0 by default), LEAP (R's end leap: 300 units over 0.55 s, still unstoppable).
 enum { IDLE, SMASH, CHARGE, STARTUP, LEAP }
 
 const FURNACE := "sion_furnace"
@@ -24,7 +24,7 @@ const Q_INNER := 720.0
 const Q_REACH_MIN := 500.0
 const Q_REACH_MAX := 850.0
 const Q_CONE := 1550.0       # 12.8 castConeDistance: the damage cone ends 1550 from the apex (750 in front of Sion)
-const Q_STARTUP := 0.1        # rules.q_startup default (G's deliberate deviation: League has none)
+const Q_STARTUP := 0.0        # rules.q_startup default (0 = League 12.8: the charge starts on the press)
 const ATTACK_COMBAT_LOCK := 0.25   # 12.8 bug: no attacks for 0.25 s after entering champion combat
 const RELEASE_WINDUP := 0.05  # cosmetic: seconds from a release/slam to its clip's contact frame
 const Q_LOCK := 0.25          # no action at all after the release (12.8: W included)

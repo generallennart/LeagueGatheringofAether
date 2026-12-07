@@ -518,8 +518,8 @@ func _test_sion() -> void:
 	var ok := true
 	# --- stats (12.8)
 	ok = _check(c.stats.attack_range == 175.0 and is_equal_approx(c.attack_windup_ratio(), 0.24909)
-		and c.stats.attack_damage == 68.0 and is_equal_approx(startup, 0.1),
-		"Sion stats: range 175, windup 24.909%%, AD 68, q_startup 0.1 (got %.1f, %.5f)" % [c.stats.attack_range, c.attack_windup_ratio()]) and ok
+		and c.stats.attack_damage == 68.0 and is_equal_approx(startup, 0.0),
+		"Sion stats: range 175, windup 24.909%%, AD 68, q_startup 0 (got %.1f, %.5f)" % [c.stats.attack_range, c.attack_windup_ratio()]) and ok
 	# --- Q zone geometry (static helper shared with the VFX telegraph)
 	var z0 := SionKit.q_zone(0.0)
 	var z1 := SionKit.q_zone(1.0)
@@ -549,7 +549,7 @@ func _test_sion() -> void:
 	var early := t.total_taken
 	await get_tree().create_timer(startup * 0.5 + 0.1).timeout
 	print("[scion] tap Q: %.2f damage, slowed %s" % [t.total_taken, t.has_status("slow")])
-	ok = _check(fired and in_startup and early == 0.0 and is_equal_approx(t.total_taken, 60.6) and not t.has_status("stun"),
+	ok = _check(fired and (in_startup or startup == 0.0) and (early == 0.0 or startup == 0.0) and is_equal_approx(t.total_taken, 60.6) and not t.has_status("stun"),
 		"Sion tap Q waits q_startup, then does minimum damage without stunning (got %.2f)" % t.total_taken) and ok
 	ok = _check(c.sion.q_lock > 0.0 and not c.cast("w", at, 0) and not c.can_attack(),
 		"0.25 s after the release nothing works, W included (12.8 bug)") and ok

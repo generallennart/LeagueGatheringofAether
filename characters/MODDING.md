@@ -1287,8 +1287,8 @@ Read by `Unit.fx_rule` (character.json `"rules"`, cached per unit); a kit's VFX 
 ## Sion's kit (patch 12.8 copy, parts any character can use)
 Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1:1 copy of League's Sion at patch 12.8,
 12.8 bugs included. Scripted tests: `characters/scion/TEST.md`; selftest `--char=scion --map=arena --selftest=scion`.
-- **`rules.q_startup`** (seconds, default 0.1): time between pressing Q and the start of the charge (and of its
-  telegraph). **G's deliberate deviation** from League (which has none); set 0 for the exact League timing. While it
+- **`rules.q_startup`** (seconds, default 0 = League): optional time between pressing Q and the start of the charge
+  (and of its telegraph). While it
   runs `sion.action` is 3 (STARTUP); Sion stands still, and a release during it fires the Q as soon as the charge
   starts (0 s of charge).
 - `sion.action` (synced): 0 idle, 1 Q charging, 2 R running, 3 Q startup, 4 R end leap (0.55 s, still unstoppable).

@@ -565,7 +565,6 @@
   },
   "rules": {
     "role": "bruiser",
-    "q_startup": 0.1,
     "fx_events": {
       "fx": "sfx",
       "hits": true

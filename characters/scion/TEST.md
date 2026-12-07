@@ -4,14 +4,12 @@ Run from the game folder (Godot 4.7.2 on PATH). Every hit and status is printed 
 lines). **All numbers below come from running these exact commands headless** on branch `sion-polish` (kit worker,
 2026-12-06).
 
-**G's deliberate deviation:** `rules.q_startup` = **0.1 s** (character.json): Q's charge (and its telegraph) starts
-0.1 s after the key press. League has no such delay; set it to 0 for the exact League timing. Every Q time below
-counts the charge from the end of that delay.
+Q's charge starts on the key press, as in League (`rules.q_startup` is an optional delay, not set: 0).
 
 ## 1. Kit selftest
 `godot --headless --path . -- --auto=practice --map=arena --char=scion --selftest=scion` -> prints **`[scion] passed`**
 (rank 1 everywhere, level 1, no runes: AD 68). It checks, with these printed values:
-- stats: attack range **175**, windup **24.909%**, `q_startup` 0.1.
+- stats: attack range **175**, windup **24.909%**, `q_startup` 0.
 - Q zone (`SionKit.q_zone`): reach in front of his centre **500 / 675 / 850** at 0 / 1 / 2 s (outer radius from the
   apex 1300 / 1475 / 1650 = `center_max`, step 0 / 4 / 8, ready from 1 s), 543.75 at 0.25 s; the cone itself (`outer`)
   ends 1550 from the apex (750 in front, 12.8 castConeDistance); the hit test counts the centre for the reach, the edge
@@ -47,10 +45,10 @@ Sir Bonk HP 1620, armor 58.3 (physical x0.6317), MR 38.8 (magic x0.7205)).
 | # | steps | expected |
 |---|---|---|
 | 1 | `--level=18`, `stats` | HP **1851** (545 + 17 x 73, +65 runes), mana **1044**, AD **136**, AS 0.92, armor 83, MR 53.2, ms **345**, range **175** |
-| 2 | `cast_now:q,cmdarg:sion_release=x,wait:0.5,estat,astat` | tap: **118.3** physical (187.3 x 0.6317) 0.1 s after the press, `slow 0.25s 0.5`, no stun; Q cooldown **5.4** at astat (6 s from the release) |
-| 3 | `cast_now:q,wait:2.2,estat` | auto-release at 2 s of charge (t 2.70): **355.0** (562.0 x 0.6317), `stun 2.25s` |
+| 2 | `cast_now:q,cmdarg:sion_release=x,wait:0.5,estat,astat` | tap: **118.3** physical (187.3 x 0.6317) on the press (t 0.65), `slow 0.25s 0.5`, no stun; Q cooldown **5.4** at astat (6 s from the release) |
+| 3 | `cast_now:q,wait:2.2,estat` | auto-release at 2 s of charge (t 2.60): **355.0** (562.0 x 0.6317), `stun 2.25s` |
 | 4 | `cast_now:q,wait:1.1,amove:0,wait:0.05,estat` | the attack-move releases it at ~1.05 s (step 4): **236.6**, `stun 1.25s` |
-| 5 | `cast_now:e,wait:0.3,astat,cast_now:q,wait:0.2,walk:0/0/0.1,wait:0.1,estat,astat` | E **179.1** magic, `slow 2.50s 0.6`, `buff:sion_roar 4.00s` (armor x0.8); the Q cast inside E's lockout charges normally; the move command in the 0.25 s after the lockout ends it at once (12.8 bug): **127.7** at t 1.22 (the tap on the shredded armor), only `slow 0.25s`; Q cooldown 5.8 |
+| 5 | `cast_now:e,wait:0.3,astat,cast_now:q,wait:0.2,walk:0/0/0.1,wait:0.1,estat,astat` | E **179.1** magic, `slow 2.50s 0.6`, `buff:sion_roar 4.00s` (armor x0.8); the Q cast inside E's lockout charges normally; the move command in the 0.25 s after the lockout ends it at once (12.8 bug): **159.7** at t 1.22 (step 1 on the shredded armor), only `slow 0.25s` |
 | 6 | `cast_now:w,wait:3.5,astat,try:w,astat` | shield **366.8** (160 + 40% AP + 14% of 1250); W cooldown **0.0** while it holds; recast: **287.2** magic (140 + 31.7 + 14% of 1620, x0.7205), W cooldown **10.9** right after (11 s from the detonation) |
 | 7 | `cast_now:w,wait:1,hurtt:600,wait:0.1,astat` | 600 true damage breaks the shield (no blast); W cooldown **10.6** at astat (started at the break) |
 | 8 | `monster:raptor,mcast:e,wait:0.3,mhp` | Raptor **248.6** magic, `slow 2.50s`, `buff:sion_roar 4.00s`, **`stun 0.75s`** (hurled), HP 151.4/400 after |
