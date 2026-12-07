@@ -301,6 +301,12 @@
       "visuals": {
         "w": "hackan_w",
         "r": "hackan_r"
+      },
+      "w_chase": {
+        "buff": "hackan_w",
+        "move_speed_bonus": 0.15,
+        "range": 1500,
+        "angle": 60
       }
     },
     "windup_style": {
@@ -385,8 +391,8 @@
     "q": {
       "name": "Slashing",
       "icon": "icons/q.png",
-      "short_description": "Costs 5% current health. Hackan winds up and sweeps a half circle for {[20, 30, 40, 50, 60][rank - 1]} physical damage. Enemies at the outer edge are also hit by {[1, 1, 2, 2, 3][rank - 1]} full basic attacks and slowed by {[5, 10, 15, 20, 25][rank - 1]}%, fading over 2 seconds.",
-      "description": "Cost: 5% current health. Cooldown: 12 / 10.5 / 9 / 7.5 / 6s.\nAfter 1s, during which he can move, Hackan sweeps a half circle toward the clicked point, not his current facing, 560 units deep, for 20 / 30 / 40 / 50 / 60 physical damage. Enemies in the outer half (280-560) are also hit by 1 / 1 / 2 / 2 / 3 full basic attacks, with everything an attack does, and are slowed by 5 / 10 / 15 / 20 / 25%, fading over 2s.",
+      "short_description": "Costs 5% current health. Hackan winds up and sweeps a half circle for {[20, 30, 40, 50, 60][rank - 1]} physical damage. Enemies at the outer edge are also hit by {[1, 1, 2, 2, 3][rank - 1]} full basic attacks and slowed by {[10, 15, 20, 25, 30][rank - 1]}%, fading over 2 seconds.",
+      "description": "Cost: 5% current health. Cooldown: 12 / 10.5 / 9 / 7.5 / 6s.\nAfter 1s, during which he can move, Hackan sweeps a half circle toward the clicked point, not his current facing, 560 units deep, for 20 / 30 / 40 / 50 / 60 physical damage. Enemies in the outer half (280-560) are also hit by 1 / 1 / 2 / 2 / 3 full basic attacks, with everything an attack does, and are slowed by 10 / 15 / 20 / 25 / 30%, fading over 2s.",
       "cost": "0 if has('hackan_r') else 0.05 * hp",
       "cost_type": "health",
       "cooldown": [
@@ -468,11 +474,11 @@
                 {
                   "type": "slow",
                   "amount": [
-                    0.05,
                     0.1,
                     0.15,
                     0.2,
-                    0.25
+                    0.25,
+                    0.3
                   ],
                   "duration": 2,
                   "decay": true
@@ -499,8 +505,8 @@
     "w": {
       "name": "Massacre",
       "icon": "icons/w.png",
-      "short_description": "Costs 5% current health. Hackan gains a {[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp} shield, {[40, 55, 70, 85, 100][rank - 1]}% attack speed and {[15, 17.5, 20, 22.5, 25][rank - 1]}% move speed for 5 seconds. His attacks shorten this cooldown.",
-      "description": "Cost: 5% current health. Cooldown: 22s.\nFor 5s, Hackan gains a shield of 30 / 45 / 60 / 75 / 90 (+4% max HP), 40 / 55 / 70 / 85 / 100% attack speed and 15 / 17.5 / 20 / 22.5 / 25% move speed.\nEach basic attack reduces this cooldown by 1s.",
+      "short_description": "Costs 5% current health. Hackan gains a {[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp} shield, {[40, 55, 70, 85, 100][rank - 1]}% attack speed and {[10, 12.5, 15, 17.5, 20][rank - 1]}% move speed (15% more while moving toward a visible enemy champion) for 5 seconds. His attacks shorten this cooldown.",
+      "description": "Cost: 5% current health. Cooldown: 22s.\nFor 5s, Hackan gains a shield of 30 / 45 / 60 / 75 / 90 (+4% max HP), 40 / 55 / 70 / 85 / 100% attack speed and 10 / 12.5 / 15 / 17.5 / 20% move speed. While he moves toward an enemy champion in vision within 1500 units, he gains 15% more move speed (25 / 27.5 / 30 / 32.5 / 35% in total).\nEach basic attack reduces this cooldown by 1s.",
       "cost": "0 if has('hackan_r') else 0.05 * hp",
       "cost_type": "health",
       "cooldown": 22,
@@ -530,11 +536,11 @@
               1.0
             ],
             "move_speed_bonus": [
+              0.1,
+              0.125,
               0.15,
               0.175,
-              0.2,
-              0.225,
-              0.25
+              0.2
             ]
           }
         },
@@ -623,8 +629,8 @@
     "r": {
       "name": "Hackan will Hacken",
       "icon": "icons/r.png",
-      "short_description": "For 10 seconds, Hackan's abilities cost no health and his passive is {[50, 75, 100][rank - 1]}% stronger. He moves {[25, 50, 100][rank - 1]}% faster, slows on him are {[20, 35, 50][rank - 1]} points weaker, and stuns on him are shorter.",
-      "description": "Cooldown: 120s.\nFor 10s, Hackan's abilities cost no health and his passive is 50 / 75 / 100% stronger. He gains 25 / 50 / 100% move speed, stuns on him are 25 / 38 / 50% shorter, and every slow on him is reduced by a flat 20 / 35 / 50 percentage points (a 100% slow becomes 50% at rank 3, never below 0).",
+      "short_description": "For 10 seconds, Hackan's abilities cost no health and his passive is {[50, 75, 100][rank - 1]}% stronger. He moves {[25, 50, 100][rank - 1]}% faster, slows on him are half as strong, and stuns on him are shorter.",
+      "description": "Cooldown: 120s.\nFor 10s, Hackan's abilities cost no health and his passive is 50 / 75 / 100% stronger. He gains 25 / 50 / 100% move speed, stuns on him are 25 / 38 / 50% shorter, and every slow on him is half as strong (50% slow resist).",
       "cost": 0,
       "cooldown": 120,
       "targeting": "self",
@@ -647,11 +653,7 @@
               0.38,
               0.5
             ],
-            "slow_reduction": [
-              0.2,
-              0.35,
-              0.5
-            ]
+            "slow_resist": 0.5
           },
           "anim_set": "rage"
         },

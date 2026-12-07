@@ -31,7 +31,7 @@ Without runes the level 18 numbers are the spec's: 2615 HP, 1955 bonus HP, 196 A
 ## Q - Slashing
 | Steps | Expected |
 |---|---|
-| `cmd:ranks,far:460,cast_now:q,wait:1.6,stats` | 1s after the cast: 37.9 physical `aoe ab:q` (60 after armor), and `slow 2.00s 0.25` (fades over 2s), then 3 full basic attacks of 121.9, 0.12s apart, each healing 13.3 (the third sets off Press the Attack: they are real attacks). Q cooldown 6. Hackan paid 86.7 HP (5% of 1734) |
+| `cmd:ranks,far:460,cast_now:q,wait:1.6,stats` | 1s after the cast: 37.9 physical `aoe ab:q` (60 after armor), and `slow 2.00s 0.3` (fades over 2s), then 3 full basic attacks of 121.9, 0.12s apart, each healing 13.3 (the third sets off Press the Attack: they are real attacks). Q cooldown 6. Hackan paid 86.7 HP (5% of 1734) |
 | `cmd:ranks,far:100,cast_now:q,wait:1.3` | inner half: only 37.9 `ab:q`, no attacks and no slow |
 | `cmd:ranks,far:460,cast_now:q,aface:180,wait:1.3` | turning away during the charge does not change the clicked cast direction; the sweep and extra attacks still hit |
 
@@ -41,7 +41,9 @@ The charge warning, sweep and aiming preview all use the clicked direction.
 ## W - Massacre
 | Steps | Expected |
 |---|---|
-| `cmd:ranks,far:150,cast_now:w,wait:0.1,stats,attack:2,stats` | shield 159 (90 + 4% of 1734) for 5s, `buff:hackan_w` +100% attack speed (AS 1.47), +25% move speed (432 after the soft cap). After 2s and 3 attacks the W cooldown is 16.8 (22 - 2 - 3) |
+| `cmd:ranks,far:150,cast_now:w,wait:0.1,stats,attack:2,stats` | shield 159 (90 + 4% of 1734) for 5s, `buff:hackan_w` +100% attack speed (AS 1.47), +20% move speed (418). After 2s and 3 attacks the W cooldown is 16.8 (22 - 2 - 3) |
+
+| `cmd:ranks,far:1200,cast_now:w,walk:300/0/1,walk:-300/0/1,walk:0/300/1` | walking toward the enemy (in vision, within 1500): `move_speed_bonus` 0.35 (20% + 15% chase, MS 460); walking away or sideways: 0.20 (MS 418) |
 
 ## E - Bleed with me
 | Steps | Expected |
@@ -54,7 +56,7 @@ The charge warning, sweep and aiming preview all use the clicked direction.
 |---|---|
 | `--level=18 --steps=cmd:ranks,far:900,cast_now:r,wait:0.1,stats,cast_now:q,cast_now:w,self_cc:stun,stats,hp:0.5,wait:1.05,stats` | `buff:hackan_r` 10s: ls 0.30, AD 543 (404 from HP = 20% of 2020), MS 587, `hk_boost` 1 (passive x2 at rank 3). Q and W cost nothing (HP stays 2680). The stun lasts 0.75s instead of 1.5s. At half health the passive heals 26.7 per second (2 per 100 missing) |
 | `--level=18 --steps=far:900,self_cc:stun,stats` | without R the same stun lasts 1.5s |
-| `--level=18 --steps=cmd:ranks,far:900,self_cc:slow,stats,wait:2,cast_now:r,wait:0.1,self_cc:slow,stats` | a 40% slow drops MS 357 to 217; during R3 the same slow does nothing (MS stays 587, `slow_reduction` 0.5) |
+| `--level=18 --steps=cmd:ranks,far:900,self_cc:slow,stats,wait:2,cast_now:r,wait:0.1,self_cc:slow,stats` | a 40% slow drops MS 357 to 217; during R the same slow counts as 20% (`slow_resist` 0.5): MS 516 instead of 587 |
 
 ## Tooltips
 `cmd:ranks,tips,cast_now:r,wait:0.1,tips`: the short passive text says 10.9% / 85 AD, and 22% / 171 AD during R.

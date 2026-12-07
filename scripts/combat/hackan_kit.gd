@@ -81,6 +81,13 @@ static func _stats(ch: Champion, st: Dictionary) -> void:
 	ch.counters["hk_lifesteal"] = ls
 	ch.counters["hk_hp_ad"] = ad
 	ch.counters["hk_boost"] = m - 1.0
+	# W chase: extra move speed while the W buff is up and he walks toward a visible enemy champion (rules.bloodshed.w_chase).
+	var wc: Dictionary = r.get("w_chase", {})
+	var chase := 0.0
+	if not wc.is_empty() and bool(ch.get_meta("hk_chasing", false)) and not ch.find_status(str(wc.get("buff", "hackan_w"))).is_empty():
+		chase = float(wc.get("move_speed_bonus", 0.15))
+		st.move_speed_bonus = float(st.get("move_speed_bonus", 0.0)) + chase
+	ch.counters["hk_chase"] = chase
 
 
 static func _tick(ch: Champion, delta: float) -> void:
@@ -96,6 +103,10 @@ static func _tick(ch: Champion, delta: float) -> void:
 	var b := boost(ch)
 	if absf(b - float(ch.counters.get("hk_boost", 0.0))) > 0.001:
 		ch.stats_dirty = true
+	var chasing := _chasing(ch, r.get("w_chase", {}))
+	if chasing != bool(ch.get_meta("hk_chasing", false)):
+		ch.set_meta("hk_chasing", chasing)
+		ch.stats_dirty = true
 	var iv := maxf(float(r.get("interval", 1.0)), 0.1)
 	var t := float(ch.get_meta("hk_regen_t", 0.0)) + delta
 	if t < iv:
@@ -110,6 +121,27 @@ static func _tick(ch: Champion, delta: float) -> void:
 	var healed := ch.heal(amt, ch, false)
 	if healed >= 4.0:
 		w.fx("hkfx", {"k": "regen", "u": ch.net_id, "p": ch.global_position, "n": clampi(int(healed / 6.0), 2, 14)})
+
+
+## True while his W buff is up and he moves toward an enemy champion his team can see within `range`
+## (the angle between his movement and the enemy is at most `angle` degrees).
+static func _chasing(ch: Champion, wc: Dictionary) -> bool:
+	if wc.is_empty() or ch.velocity.length_squared() < 100.0:
+		return false
+	if ch.find_status(str(wc.get("buff", "hackan_w"))).is_empty():
+		return false
+	var rng := float(wc.get("range", 1500.0))
+	var cos_max := cos(deg_to_rad(float(wc.get("angle", 60.0))))
+	var dir := ch.velocity.normalized()
+	for u in ch.world.units:
+		if not (u is Champion) or u.dead or u.team == ch.team:
+			continue
+		var to: Vector2 = u.global_position - ch.global_position
+		if to.length() > rng or to.length() < 1.0 or not ch.world.can_see(u, ch.team):
+			continue
+		if dir.dot(to.normalized()) >= cos_max:
+			return true
+	return false
 
 
 ## Tells every client whether his W and R auras are up (on change, and every 2s for late joiners).

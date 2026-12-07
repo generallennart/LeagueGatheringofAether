@@ -1142,7 +1142,9 @@ sprites rendered by `tools/hackan_sprites/` (hackan_blender.py, pack.py)). Gener
   `missing_regen` (healed every `interval` s per missing HP; 0.01 = 1 per 100), `boost` (an expression: everything is
   multiplied by 1 + boost while it is above 0) and `visuals` {w, r} (status ids whose auras HackanFx draws). The
   lifesteal and AD come through the `item_stats` hook, so they count as bonus stats. Counters `hk_lifesteal`, `hk_hp_ad`,
-  `hk_regen`, `hk_boost` show the current values (itemtest `stats`).
+  `hk_regen`, `hk_boost` show the current values (itemtest `stats`). `w_chase` {buff, move_speed_bonus, range, angle}:
+  while the status `buff` is up and he moves within `angle` degrees toward an enemy champion his team sees within
+  `range`, he gets `move_speed_bonus` extra (counter `hk_chase`).
 - `hackan_vfx` {fx, at, aim, r, inner, dur, len, w, n}: one of his drawn particle effects: `leech` (lifesteal: blood spray
   and red motes flying into him), `regen`, `q_charge`, `q_sweep`, `x_hit`, `w`, `w_pulse`, `e_charge`, `e_slash`, `e_hit`, `r`.
   While he has W or R, auras are drawn too (W: a translucent red shell, embers, speed streaks; R: a blood pool, orbiting
@@ -1242,8 +1244,6 @@ See `characters/margulon/TEST.md`.
   (the green-yellow specks) on the host or on guests. Limitation: the flag is all guests get, so the small `buff` icon
   over the health bar goes too while only quiet buffs are up; the buff stays in the owner's buff row. Another normal
   buff on the unit still shows both. Hackan's Q charge, W and R buffs.
-- **Stat `slow_reduction`** (in a buff's `add`): every slow on the unit is that many points weaker, never below 0
-  (0.5 turns a 100% slow into 50% and removes a 40% slow; Hackan's R).
 - **`rules.death_fx`** `"quiet"`: no engine death smoke for this champion (its death clip and VFX layer carry the
   moment; Hackan).
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
