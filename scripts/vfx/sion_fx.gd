@@ -1097,6 +1097,10 @@ class SLayer extends Node2D:
 		var clip := str(d.get("clip", ""))
 		if clip == "":
 			clip = "cast_q_recast"
+		# Looks review r2: the telegraph must not blink out between the release and the contact frame.
+		if u != null and SionFx.seen_a(world, u) > 0.0:
+			spawn({"p": d.get("p", u.global_position), "life": 0.22, "kind": "qzone", "dir": d.get("dir", Vector2.RIGHT),
+				"zn": SionFx.q_zone(held), "a": 0.7, "hot": held >= 1.0, "layer": 0}, false)
 		gate(u, clip, func() -> void: _q_contact(unit(id), d), "q", 0.4)
 
 	func _q_contact(u: Unit, d: Dictionary) -> void:
@@ -1417,8 +1421,9 @@ class SLayer extends Node2D:
 		var h := sock(u, "head")
 		for i in 3:
 			arcwave(h, dir.angle(), 1.4, 30.0, 200.0 + 40.0 * i, 0.5, 6.0 - i * 1.5, i * 0.07)
-		flare(sock(u, "furnace"), 160.0, F_CORE, 0.2)
-		bloom(u.global_position, 80.0, 260.0, Color(F_BODY, 0.4), 0.4, SQ)
+		# looks review r2: an ember kindle at the belly furnace, not a white burst over the whole body
+		flare(sock(u, "furnace"), 80.0, F_EMBER, 0.2)
+		bloom(sock(u, "furnace"), 40.0, 130.0, Color(F_BODY, 0.3), 0.35, SQ)
 		dust(u.global_position, Vector2.ZERO, 8, 80.0, 220.0, 0.7, 0.42)
 		embers(sock(u, "furnace"), 10, 20.0, 160.0, 0.8, false, 200.0)
 		shake(u.global_position, 3.0)
@@ -1577,7 +1582,7 @@ class SLayer extends Node2D:
 		var f := sock(u, "furnace")
 		# the furnace point at death: the gutter keeps going there even if the engine hides the corpse
 		falls[u.net_id] = {"t0": t, "dur": float(d.get("dur", 1.5)), "f": f}
-		bloom(f, 40.0, 140.0, Color(F_BODY, 0.6), 0.25)
+		bloom(f, 30.0, 110.0, Color(F_EMBER, 0.35), 0.25)
 		# ash crumbling off the body as the furnace gutters
 		var R := SionFx.shell_r(u)
 		for k in 12:
@@ -2675,8 +2680,9 @@ class SCanvas extends Node2D:
 			var a := fin * (0.55 + 0.45 * kk)
 			# heat-haze shell: a dark ember fill, denser toward the rim (no wireframe)
 			draw_set_transform(c, 0.0, Vector2(1.0, 1.06))
-			draw_circle(Vector2.ZERO, R, Color(W_HAZE, 0.1 * a))
-			SionFx.band(self, Vector2.ZERO, R * 0.86, R * 0.28, Color(W_HAZE, 0.16 * a), 1.0, 40, 0.0, 1.0)
+			# looks review r2: haze at the rim only, the centre nearly clear so Sion keeps his own colours
+			draw_circle(Vector2.ZERO, R, Color(W_HAZE, 0.025 * a))
+			SionFx.band(self, Vector2.ZERO, R * 0.9, R * 0.2, Color(W_HAZE, 0.13 * a), 1.0, 40, 0.0, 1.0)
 			draw_set_transform(Vector2.ZERO)
 		# R speed lines (grow with speed)
 		for id in lay.charges:

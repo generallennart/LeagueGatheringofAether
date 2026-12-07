@@ -26,6 +26,7 @@ const Q_REACH_MAX := 850.0
 const Q_CONE := 1550.0       # 12.8 castConeDistance: the damage cone ends 1550 from the apex (750 in front of Sion)
 const Q_STARTUP := 0.1        # rules.q_startup default (G's deliberate deviation: League has none)
 const ATTACK_COMBAT_LOCK := 0.25   # 12.8 bug: no attacks for 0.25 s after entering champion combat
+const RELEASE_WINDUP := 0.05  # cosmetic: seconds from a release/slam to its clip's contact frame
 const Q_LOCK := 0.25          # no action at all after the release (12.8: W included)
 const Q_INTERRUPT_CD := 2.0
 const E_LOCK := 0.25          # 12.8 bug: no attack/move/dash for 0.25 s after E fires
@@ -306,7 +307,9 @@ func _smash() -> void:
 	var clip := ""
 	if not stun and c.sprite_info != null and c.sprite_info.get("clips", {}).has("q_flail"):
 		clip = "q_flail"
-	c.start_action(Unit.ANIM_CAST, Unit.ACT_RECAST, 0.0, 0.0, clip)
+	# The axe is already raised: the release clip reaches its contact frame almost at once (RELEASE_WINDUP), so
+	# the slam on screen lines up with the damage (looks review r2).
+	c.start_action(Unit.ANIM_CAST, Unit.ACT_RECAST, RELEASE_WINDUP, 0.0, clip)
 	var rank: int = ctx.rank
 	var amount := q_damage(rank, float(c.stats.attack_damage), held)
 	var origin := c.global_position
@@ -576,7 +579,7 @@ func end_rush(why := "champion") -> void:
 	if action != CHARGE:
 		return
 	r_held = r_channel()
-	c.start_action(Unit.ANIM_CAST, Unit.ACT_RECAST + 3, 0.0)
+	c.start_action(Unit.ANIM_CAST, Unit.ACT_RECAST + 3, RELEASE_WINDUP)
 	_slam(false, why)
 	if why == "wall":
 		fx("r_wall", {"dir": dir, "stun": R_WALL_STUN})
