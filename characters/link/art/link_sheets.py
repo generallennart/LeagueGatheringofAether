@@ -81,8 +81,7 @@ def pack_clip(render_dir, c, out_dir, ax, ay, px_per_m):
             sheet.paste(im.crop((x0, y0, x1, y1)), (f * w, d * h))
     file = sheet_file(c["name"])
     path = os.path.join(out_dir, file)
-    sheet.putalpha(sheet.getchannel("A").point(ALPHA_TABLE))
-    sheet.save(path, "WEBP", quality=60, alpha_quality=65, method=5)
+    sheet.save(path, "WEBP", quality=78, alpha_quality=65, method=6)
     a = {"sheet": "sprites/" + file, "frame_width": w, "frame_height": h, "frames": n, "fps": c["fps"],
          "anchor": [round(ax - x0, 1), round(ay - y0, 1)]}
     mk = clip_marks(c)
