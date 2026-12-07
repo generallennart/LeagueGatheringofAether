@@ -55,6 +55,7 @@ var ally_units: Array = []    # allied minions and summons
 var foe_towers: Array = []    # living enemy structures
 var ally_towers: Array = []
 var monsters: Array = []      # visible jungle monsters
+var _seen_removed := -1       # world.removed when the lists above were last made or tidied
 var seen := {}                # enemy champion net_id -> {pos, t} (last time we saw it)
 
 # decisions
@@ -97,6 +98,8 @@ var position := "auto"        # lobby position (support: follows its ADC and lea
 
 static var cost_usec := 0
      # total time spent in bot AI (read by the AI test harness)
+static var _decided_tick := -1     # the physics tick in which a bot last made its decisions (see _tick)
+var _decided := false              # this bot made its decisions in the tick that just ran
 
 
 static func position_name(v) -> String:
@@ -127,8 +130,13 @@ func tick(delta: float) -> void:
 	if me.dead or world == null:
 		return
 	var t0 := Time.get_ticks_usec()
+	_decided = false
 	_tick(delta)
 	cost_usec += Time.get_ticks_usec() - t0
+	if Perf.on:
+		var took := Perf.sim(&">bot brain", t0) - t0
+		if took > Perf.slow_usec:
+			Perf.slow("bot %s (%s)" % [me.player_name, me.char_id], took, "%s, mode %s" % ["deciding" if _decided else "reacting", mode])
 
 
 func _tick(delta: float) -> void:
@@ -141,12 +149,17 @@ func _tick(delta: float) -> void:
 	if me.forced != null:
 		return
 	think_t -= delta
-	if think_t <= 0.0:
+	# Deciding is the costly part, and bots that decide at the same pace would keep doing it in the same tick:
+	# only one bot decides per tick, the others that are due wait for the next.
+	if think_t <= 0.0 and _decided_tick != Engine.get_physics_frames():
+		_decided_tick = Engine.get_physics_frames()
+		_decided = true
 		think_t = float(cfg.think) + randf() * float(cfg.jitter)
 		# Nothing around: decide half as often (dodging and attacks stay frame-perfect).
 		if mode in ["lane", "heal", "recall"] and _foes_near(me.global_position, 1600.0) == 0 and _thr.is_empty():
 			think_t *= 2.0
 		_think()
+	_forget_removed()
 	if cfg.micro:
 		_micro()
 	elif cfg.dodge > 0.0 and me.recall_timer <= 0.0:
@@ -332,6 +345,7 @@ func _perceive() -> void:
 	monsters = snap.monsters.filter(live)
 	for u in foes:
 		seen[u.net_id] = {"pos": u.global_position, "t": world.time}
+	_seen_removed = world.removed
 	_aggro = _aggression()
 
 
@@ -375,6 +389,18 @@ func _team_snapshot() -> Dictionary:
 			snap.foe_units.append(u)
 	_snaps[key] = snap
 	return snap
+
+
+## Takes units that have left the match out of the lists above. The reactions that run every tick (dodging,
+## turret checks) go through those lists between two decisions, and a summon or minion can be gone by then.
+func _forget_removed() -> void:
+	if _seen_removed == world.removed:
+		return
+	_seen_removed = world.removed
+	var here := func(u): return is_instance_valid(u) and not u.is_queued_for_deletion()
+	for list: Array in [foes, friends, foe_units, ally_units, foe_towers, ally_towers, monsters]:
+		if not list.all(here):
+			list.assign(list.filter(here))
 
 
 ## Fight margin multiplier from the situation around us: allies close by make us bolder (0.75),

@@ -6,6 +6,7 @@ extends RefCounted
 ##   - custom entity kinds (World.spawn("jurgen"))   -> entity_kind(name)
 ##   - custom fx events (World.fx("ava_vote", ...))  -> fx_kind(name)
 ##   - custom champion commands (send_command)       -> command(name)
+##   - custom projectile looks ("look": "name")      -> look(name)
 ##   - scoreboard rows under a champion              -> scoreboard_rows(champion)
 ## and a champion's kit hooks live in Unit.hooks (see install()), so characters without a kit
 ## pay nothing.
@@ -20,14 +21,14 @@ static var _effects: Dictionary = {}    # effect type -> Callable(e: Dictionary,
 static var _entities: Dictionary = {}   # entity kind -> Script (must extend Node2D)
 static var _fx: Dictionary = {}         # fx kind -> Callable(w: World, d: Dictionary)
 static var _commands: Dictionary = {}   # command -> Callable(ch: Champion, args: Array)
-static var _looks: Dictionary = {}      # projectile look -> Callable(p: Projectile), called from Projectile._ready()
+static var _looks: Dictionary = {}      # projectile look -> Callable(p: Projectile) adds nodes in Projectile._ready(), or Callable(p, n: Node2D, lit: bool) draws it on n
 static var _indicators: Dictionary = {} # aim indicator -> Callable(n: Node2D, c: Champion, ab: Dictionary, ctx: Dictionary, mouse: Vector2, col: Color)
 static var _minimap: Dictionary = {}    # minimap overlay -> Callable(c: Control, sc: float, w: World), drawn above the unit dots
 static var _registered := false
 
 
 static func _kits() -> Array:
-	return [AvaKit, GKit, SniffKit, ShadowKit, NadKit, NullKit, RuneFx, TrinketFx, WynnKit, LillyKit, DarkraiKit, LinkKit, LegKit, CharBot, HackanKit, MaulKit, MargulonKit, VoiceKit, SionKit]
+	return [AvaKit, GKit, SniffKit, ShadowKit, NadKit, NullKit, RuneFx, TrinketFx, WynnKit, LillyKit, DarkraiKit, LinkKit, LegKit, CharBot, HackanKit, MaulKit, MargulonKit, VoiceKit, SionKit, ClorindeKit]
 
 
 static func _ensure() -> void:
@@ -64,7 +65,8 @@ static func minimap_overlays() -> Array:
 	return _minimap.values()
 
 
-## A projectile spawned with "look": name skips its default glow, trail and drawing; f(p) adds its own children.
+## A projectile spawned with "look": name skips its default glow, trail and drawing. Either f(p) adds its own
+## children once, or f(p, n, lit) draws it every frame on two child nodes (n under, then n additive with lit = true).
 static func add_look(name: String, f: Callable) -> void:
 	_looks[name] = f
 
@@ -74,13 +76,23 @@ static func add_indicator(name: String, f: Callable) -> void:
 	_indicators[name] = f
 
 
+## Node-style looks f(p): runs it and returns true. Draw-style looks (3 arguments) are left to look().
 static func apply_look(name: String, p: Node2D) -> bool:
 	_ensure()
 	var f = _looks.get(name)
-	if f is Callable:
+	if f is Callable and f.get_argument_count() < 3:
 		f.call(p)
 		return true
 	return false
+
+
+## How a projectile with a draw-style "look": `name` is drawn (an invalid Callable if no kit knows it).
+static func look(name: String) -> Callable:
+	_ensure()
+	var f = _looks.get(name)
+	if f is Callable and f.get_argument_count() >= 3:
+		return f
+	return Callable()
 
 
 static func indicator(name: String) -> Callable:

@@ -22,6 +22,25 @@ This refreshes Godot's local script-class cache. Errors such as `Identifier "Sni
 not declared` followed by missing `has_effect` or `run_command` calls indicate that
 new kit scripts have not been registered yet.
 
+Play.bat only runs that preparation pass when a script, an imported image or the Godot build has
+changed since the last one (`tools/import_stamp.ps1` takes the fingerprint); otherwise it starts the game
+straight away. Whatever is written after it goes to the game: `Play.bat --perf`, `Play.bat --models`.
+
+### Loading
+- **Characters** are read at launch, but their sprite sheets are only loaded when a match needs them, in the
+  background: a champion whose art is still on the way is drawn as its plain circle, and the HUD says
+  *Loading characters... N%*. Only the characters of the current match stay in video memory.
+- **Compact character textures** (Settings > Display, on by default): the game keeps a copy of every sheet in
+  the graphics card's own compressed format (BPTC). Such a copy takes a quarter of the video memory, loads
+  several times faster than the image file and looks a touch softer up close. The copies are made in the
+  background while you are in the menu or the lobby - the menu shows the progress, all bundled characters
+  take a few minutes, once - and a sheet that has none yet is loaded the old way. They live in Godot's user
+  folder under `cache/sheets` (delete the folder at any time; it is made again). `Play.bat --compact_now`
+  makes all of them in one go, `--compact=0` runs without them.
+- **Maps**: how a map's cliffs, trees and ground clutter are laid out is worked out the first time the map is
+  played and kept under `cache/map_art` in the user folder; it is made again when the map or the scripts that
+  lay it out change.
+
 **Practice** starts an offline lobby: add bots to either team, pick a map, start.
 The *Training Arena* map has dummies that show your DPS.
 
@@ -308,7 +327,9 @@ Hexflash uses your normal Flash key while Flash is on cooldown.
 2. Friends: enter the host's IP, **Join game**.
 3. Everyone picks a character and team; the host adds bots if wanted and presses **Start**.
 
-Only the host needs the character files - they're sent to everyone on join. To share a guest's
+Only the host needs the character files - they're sent to everyone on join: the guest's copy of the game
+compares its own files with the host's and fetches only the ones that differ, so joining with the same
+characters takes a second, and a missing character about a minute per 200 MB. To share a guest's
 character, choose **Suggest a character...** in the online lobby and select its folder (the one
 containing `character.json`). The host can review it under **Character suggestions** and approve
 or decline it. Approved characters appear for everyone right away, including guests who join
@@ -336,9 +357,14 @@ traps, knockbacks, beams, zones...), passives and sprites. The bundled character
 - **Honk Lord** - a goose. Custom pixel-art sprite sheet and goslings.
 - **Clorinde** - Genshin Impact's duelist: a recast ability (Night Vigil turns her sword into piercing
   pistol shots, recast to lunge), Bond of Life (healing debt that heal bonuses turn into huge heals),
-  a parry that stuns if it blocked a champion, adaptive AD/AP damage and a point-and-click ultimate that
-  blinks her around the target ten times in a second. 3D-rendered 8-direction sprites with a second
-  animation set while her pistol is drawn, afterimages and a lightning-spear dash.
+  a point-blank flashbang, a blade wave that calls her Nightvigil Shade to join her next attacks, adaptive
+  AD/AP damage and a point-and-click ultimate that blinks her around the target ten times in half a second.
+  3D-rendered 8-direction sprites with a second animation set while her pistol is drawn and afterimages;
+  her effects sit on her pistol and blade (sprite sockets), her sword trails are drawn by the engine, her
+  sounds are synthesized, and her lunge has start and end lag that keeps your attack order and buffers
+  the next key. With `--models` she is drawn from her 3D model instead: she turns freely, aims her pistol
+  and her lunge exactly where they go, and moves from one animation into the next. See
+  `characters/clorinde/TEST.md`.
 - **G.** - axe bruiser who grows stronger with every kill and empowers abilities of his choice
   at 50/100/150/200 stacks. In manual quick casting, hold Q to show its range and release to cast.
 - **Ava** - corrupted summoner with Jürgen and scarab companions, a parrying greatshield and
@@ -477,10 +503,13 @@ Sir Bonk's sprites come from the "2D HD Character Knight" pack (also `.gdignore`
 (lossless WebP, about 3 MB, since characters are sent to every client) and makes his portrait.
 
 Clorinde's sprites are rendered from an original 3D model that Python scripts build, rig and animate in
-Blender 4.5 (`characters/clorinde/art/`: model, IK pose solver with cloth/hair simulation, 23
-animations, weapon trails and muzzle flashes). `clorinde_render.py` renders the 8 directions and
-`clorinde_sheets.py` packs them into `characters/clorinde/sprites/` (lossy WebP) and updates the
-sprite block of her character.json. Godot ignores the `.py` files.
+Blender 4.5 (`characters/clorinde/art/`: model, IK pose solver with cloth/hair simulation, 33
+animations, muzzle flashes and lightning). `clorinde_render.py` renders the 8 directions and works out
+where her muzzle and blade are in every frame; `clorinde_sheets.py` packs the sheets into
+`characters/clorinde/sprites/` (lossy WebP), writes `sockets.json` and updates the sprite block of her
+character.json (clips that were not re-rendered stay as they are). `clorinde_gltf.py` exports the same model
+and animations as `model.glb` / `model.json` for `--models`. `clorinde_sounds.py` synthesizes her
+sounds into `characters/clorinde/sfx/`. Godot ignores the `.py` files.
 
 Link's sprites, props, icons and portrait come the same way from an original model built, rigged and
 animated by Python scripts for Blender 4.5 (`characters/link/art/`, rebuild commands in its README); his
@@ -504,9 +533,13 @@ The script regenerates both the Blender file and the PNGs, overwriting any manua
 - `scripts/world/map.gd` - map loading (walls, brush, mirroring), pathfinding grid, sight grid; `map_art.gd` draws it
 - `scripts/world/jungle.gd` - jungle camps, respawns, buffs, Dragon/Baron/Scuttler rewards
 - `scripts/units/` - Unit base + champion, minion, tower/nexus, summon, dummy, monster
-- `scripts/ai/` - bot AI: `bot_kit.gd` (reads abilities/items, builds) and `bot_brain.gd` (decisions, the three difficulties)
+- `scripts/ai/` - bot AI: `bot_kit.gd` (reads abilities/items, builds) and `bot_brain.gd` (decisions, the three difficulties;
+  one bot decides per tick, so ten of them don't pile their thinking into the same one)
 - `scripts/combat/effects.gd` - the effect interpreter behind every ability
-- `scripts/content.gd` - loads character/map/item folders
+- `scripts/content.gd` - loads character/map/item folders; loads sprite sheets on worker threads when a match asks
+  for them and keeps their compact copies
+- `scripts/units/model_view.gd` - draws a unit from its character's 3D model (`--models`)
+- `scripts/perf.gd` - the `--perf` timing
 - `scripts/world/fog.gd` - fog of war (vision, wall occlusion, brush, fog rendering)
 - `scripts/ui/hud.gd`, `shop.gd`, `item_ui.gd` - in-match UI; `settings_menu.gd` + `scripts/controls.gd` - settings and key bindings
 - `scripts/action_aim.gd` - Action mode auto-targeting (target scores, which ally/enemy/direction each skill goes to, leading)
@@ -519,6 +552,12 @@ Testing helpers (command line, after `--`): `--auto=practice|host|join`, `--char
 `--red_difficulty=`), `--blue_char=a,b` / `--red_char=a,b,c` (bot characters in order), `--autopilot[=difficulty]`,
 `--speed=4`, `--shots=5,10 --shot=prefix`, `--quit_at=20`, `--cam=x,y --zoom=0.5` (fixed camera for screenshots),
 `--fog=0`, `--wasd`, `--action` (control scheme), `--autobuy`, `--settings_at=2`, `--itemtest=...` (see MODDING.md).
+Timing: `--perf` prints where the time goes - `[load]` lines for every step of launching, joining and starting a
+match (with memory and texture memory), and every 30 s (`--perf=60`: every 60) a `[tick]` table of what the
+simulation and the drawing cost per system, with the worst tick and how many ran over a frame; `[slow]` lines name
+single units or bots that took more than 5 ms in a tick (`--perf_slow=10`: 10 ms).
+Looks: `--models` draws characters that have a 3D model from it (see MODDING.md, "Models"), `--compact=0|1`
+turns the compact character textures off or on, `--compact_now` makes all of them and quits.
 AI tests: `--aitest=dodge --difficulty=scripting --char=sir_bonk --shooter=gizmo --slot=q` (how many perfectly
 led skillshots hit the bot) and `--aitest=watch` (bot stats and AI time per frame during a match).
 Settings and key bindings are saved in Godot's user folder (`settings.cfg`; on Windows
@@ -535,3 +574,9 @@ Settings and key bindings are saved in Godot's user folder (`settings.cfg`; on W
 - Bots see only what their team sees (fog of war); Normal and Scripting bots drop their Stealth
   Wards into nearby brush but don't buy Control Wards.
 - Exported builds load `characters/` and `maps/` from the folder next to the executable.
+- Sprite sheets are big: all bundled characters together are 1,650 megapixels. With compact textures that is
+  about 2 GB of video memory if every one of them is in a match (8 GB without), and until a character's compact
+  copies exist its sheets take four times as much.
+- Drawing characters from 3D models (`--models`) is a trial with one character (Clorinde): effects that are
+  painted into her sheets are missing on the model, animations switch without a cross-fade, and afterimages
+  follow the model instead of holding a pose. Each visible model costs about 0.2 ms a frame.

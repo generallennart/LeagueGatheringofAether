@@ -37,6 +37,7 @@ var jungle: Jungle = null
 var entities := {}
 var units: Array = []
 var structures: Array = []
+var removed := 0           # how many entities have left the match so far (who keeps lists of units compares it)
 var champions := {}
 var dematerializer_armed := false
 var next_id := 1
@@ -134,10 +135,25 @@ func start(cfg: Dictionary) -> void:
 	local_peer = multiplayer.get_unique_id()
 	var me = cfg.players.get(local_peer)
 	local_team = int(me.team) if me != null else 0
+	# Only this match's characters keep their sprite sheets on the graphics card; theirs start loading now,
+	# your own first.
+	var cast := []
+	if me != null:
+		cast.append(str(me.character))
+	for p in cfg.players.values():
+		if not cast.has(str(p.character)):
+			cast.append(str(p.character))
+	Content.release_sprites(cast)
+	Content.refresh_sheets(cast)
+	for cid in cast:
+		Content.request_character(Game.characters.get(cid))
+	var pt := Time.get_ticks_usec()
 	map = GameMap.new()
 	map.z_index = -10
 	add_child(map)
 	map.build(cfg.map_data)
+	if Perf.on:
+		pt = Perf.step("match: map built", pt)
 	if not map.camps.is_empty():
 		jungle = Jungle.new(self)
 	zone_layer = _layer(-5, false)
@@ -177,6 +193,9 @@ func start(cfg: Dictionary) -> void:
 	hud = Hud.new()
 	hud.world = self
 	add_child(hud)
+	if Perf.on:
+		Perf.step("match: fog, layers and HUD", pt)
+		Perf.note_after_frame("match: first frame drawn")
 	if is_server:
 		check_ready()
 	else:
@@ -220,6 +239,7 @@ func begin() -> void:
 	if started:
 		return
 	started = true
+	var pt := Time.get_ticks_usec()
 	if mayhem:
 		mayhem_tiers.shuffle()
 	if online:
@@ -254,6 +274,8 @@ func begin() -> void:
 	next_wave_at = map.first_wave
 	if jungle != null:
 		sync_jungle()
+	if Perf.on:
+		Perf.step("match: spawned %d structures and %d champions" % [structures.size(), champions.size()], pt, Perf.take_decode())
 
 
 ## Lanes for everyone: bots with a lobby position take that role first, everyone else fills the
@@ -401,6 +423,7 @@ func _remove(id: int) -> void:
 	if e is Unit:
 		units.erase(e)
 		structures.erase(e)
+	removed += 1
 	e.queue_free()
 
 
@@ -578,7 +601,8 @@ func _play_fx(kind: String, data: Dictionary) -> void:
 		"ring":
 			_sfx("pop", data.get("pos"), -16.0)
 		"line", "beam":
-			_sfx("zap", data.get("from"), -12.0)
+			if not data.get("silent", false):
+				_sfx("zap", data.get("from"), -12.0)
 	if kind == "beam":
 		Vfx.particles(fx_layer, data.to, Color(data.get("color", Color.WHITE)).lightened(0.3), 10, 260.0, 0.4, 3.0)
 
@@ -972,6 +996,15 @@ func _rpc_augments(chosen: Array, offers: Array, rerolled: Array, tier: int) -> 
 func _physics_process(delta: float) -> void:
 	if not is_server:
 		return
+	if not Perf.on:
+		_simulate(delta)
+		return
+	var t0 := Time.get_ticks_usec()
+	_simulate(delta)
+	Perf.sim(&"world rules", t0)
+
+
+func _simulate(delta: float) -> void:
 	if not started:
 		_wait_t += delta
 		if _wait_t > 15.0:
@@ -990,10 +1023,13 @@ func _physics_process(delta: float) -> void:
 		jungle.tick(delta)
 	_frame += 1
 	if online and _frame % SNAP_EVERY == 0:
+		var pt := Time.get_ticks_usec() if Perf.on else 0
 		_send_snapshot()
 		if not _pending_fx.is_empty():
 			_rpc_fx.rpc(_pending_fx)
 			_pending_fx = []
+		if Perf.on:
+			Perf.sim(&">snapshot", pt)
 
 
 func _waves() -> void:
@@ -2189,7 +2225,7 @@ func _cast(slot: String, at := Vector2.INF, tid_override := -1) -> void:
 		send_command("cast", [slot, start, 0, m])
 	else:
 		send_command("cast", [slot, m, tid])
-	if c.cooldowns.get(slot, 0.0) <= 0.0:
+	if c.cooldowns.get(slot, 0.0) <= 0.0 and bool(ab.get("cast_fx", true)):
 		_sfx("cast", c.global_position, -14.0)
 
 
@@ -2239,6 +2275,7 @@ func _stream_aim(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var perf_t := Time.get_ticks_usec() if Perf.on else 0
 	if hud.scores.visible and not keys_free():
 		hud.show_scores(false)
 	pings.tick(delta)
@@ -2332,10 +2369,14 @@ func _process(delta: float) -> void:
 		rmb_timer -= delta
 		if rmb_timer <= 0.0:
 			_right_click(false)
-	# The punch spring (w = 30/s, damping 0.6), on top of the shake.
-	_punch_v += (-900.0 * _punch - 36.0 * _punch_v) * minf(delta, 0.05)
-	_punch += _punch_v * minf(delta, 0.05)
-	if _punch.length_squared() < 0.01 and _punch_v.length_squared() < 1.0:
+	# The punch spring (w = 30/s, damping 0.6), on top of the shake. Taken in one step, a frame longer than about
+	# 1/27 s makes it swing wider each time until the camera is lost, so long frames are taken in several steps.
+	var spring_dt := minf(delta, 0.05)
+	var spring_steps := 1 if spring_dt <= 0.02 else ceili(spring_dt * 60.0)
+	for k in spring_steps:
+		_punch_v += (-900.0 * _punch - 36.0 * _punch_v) * (spring_dt / spring_steps)
+		_punch += _punch_v * (spring_dt / spring_steps)
+	if (_punch.length_squared() < 0.01 and _punch_v.length_squared() < 1.0) or not _punch.is_finite() or not _punch_v.is_finite():
 		_punch = Vector2.ZERO
 		_punch_v = Vector2.ZERO
 	if _shake > 0.2:
@@ -2354,6 +2395,8 @@ func _process(delta: float) -> void:
 		_cursor_attack = want_attack
 		Input.set_custom_mouse_cursor(Cursors.attack() if want_attack else null, Input.CURSOR_ARROW, Vector2(15, 15) if want_attack else Vector2.ZERO)
 	indicator.queue_redraw()
+	if Perf.on:
+		Perf.draw(&"camera and input", perf_t)
 
 
 func inspect_at(pos: Vector2) -> Unit:
