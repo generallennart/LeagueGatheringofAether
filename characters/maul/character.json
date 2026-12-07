@@ -90,22 +90,45 @@
    "attack": [
     {
      "sheet": "sprites/attack.webp",
-     "frame_width": 308,
-     "frame_height": 308,
+     "frame_width": 436,
+     "frame_height": 436,
      "frames": 10,
      "fps": 16,
-     "hit": 5
+     "hit": 5,
+     "trail": {
+      "from": 3,
+      "to": 7,
+      "fade": 0.26,
+      "width": 0.6,
+      "style": "smear",
+      "color": "#c4c8d0c8",
+      "rim": "#ffa040e6",
+      "core": "#fff4e0",
+      "glow": 14
+     }
     },
     {
      "sheet": "sprites/attack2.webp",
-     "frame_width": 308,
-     "frame_height": 308,
+     "frame_width": 436,
+     "frame_height": 436,
      "frames": 10,
      "fps": 16,
-     "hit": 5
+     "hit": 5,
+     "trail": {
+      "from": 3,
+      "to": 7,
+      "fade": 0.26,
+      "width": 0.6,
+      "style": "smear",
+      "color": "#c4c8d0c8",
+      "rim": "#ffa040e6",
+      "core": "#fff4e0",
+      "glow": 14
+     }
     }
    ]
-  }
+  },
+  "sockets": "sockets.json"
  },
  "build": [
   "sunfire_aegis",
@@ -216,7 +239,13 @@
      }
     ]
    }
-  ]
+  ],
+  "lunge": {
+   "max": 36,
+   "max_vertical": 50,
+   "bite": 12
+  },
+  "impact": "contact"
  },
  "passive": {
   "name": "Titanic Presence",

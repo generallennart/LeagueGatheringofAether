@@ -47,6 +47,7 @@ BASE.update({
     "fL1": (4.0, -10.0, 0.0), "fL2": (-6.0, 4.0, 0.0), "fR1": (4.0, 10.0, 0.0), "fR2": (-6.0, -4.0, 0.0),
     "hips_z": 0.0, "hips_y": 0.0, "root_x": 0.0, "root_y": 0.0, "root_z": 0.0,
     "glow": 0.25, "jugg": 0.0, "spin": 0.0,
+    "reachR": 1.0, "reachL": 1.0,   # chain stretch per hand (attacks: the flail flies out at full length)
 })
 
 STEEL_D = (0.085, 0.09, 0.105)
@@ -228,6 +229,9 @@ def apply_pose(p, y):
         pv.location = rinv @ J["tip" + side].matrix_world.translation
         a = p["f" + ch]
         pv.rotation_euler = (R(a[0]), R(a[1]), R(a[2]))
+        k = p["reach" + ch[0]]
+        pv.scale = (1.0, 1.0, k)
+        J["ball" + ch].scale = (1.0, 1.0, 1.0 / k)
         J["ball" + ch].rotation_euler = (0, 0, R(p["spin"] + (37.0 if ch.endswith("2") else 0.0)))
     g = p["glow"]
     FX["glow"].node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 3.0 + 9.0 * g
@@ -314,29 +318,42 @@ def a_run_jugg(t):
 
 
 def a_attack(t):
-    # Overhead smash with the right hand: both of its morning stars whip over her head into the ground in front.
-    wind = P(shoulder_R=(-165.0, 22.0, 0), elbow_R=(-50.0, 0, 0), chest=(0, 0, 22.0), spine=(-8.0, 0, 0), hips=(0, 0, 8.0),
-             fR1=(165.0, 20.0, 0), fR2=(150.0, 0.0, 0), shoulder_L=(-30.0, -34.0, 0), elbow_L=(-60.0, 0, 0),
-             fL1=(30.0, -14.0, 0), fL2=(20.0, 4.0, 0), head=(-6.0, 0, -10.0), thigh_R=(10.0, 8.0, 0), knee_R=(16.0, 0, 0))
-    hit = P(shoulder_R=(-72.0, 16.0, 0), elbow_R=(-8.0, 0, 0), chest=(6.0, 0, -18.0), spine=(22.0, 0, 0), hips=(0, 0, -8.0),
-            fR1=(-78.0, 10.0, 0), fR2=(-64.0, -6.0, 0), hips_z=-0.08, hips_y=-0.05, thigh_L=(-26.0, -8.0, 0), knee_L=(30.0, 0, 0),
-            shoulder_L=(-10.0, -40.0, 0), fL1=(-20.0, -18.0, 0), glow=0.6, head=(6.0, 0, 6.0))
-    after = dict(hit)
-    after.update(fR1=(-70.0, 14.0, 0), fR2=(-58.0, -2.0, 0))
-    return keyed(t, [(0.0, P()), (0.34, wind), (0.5, hit), (0.62, after), (1.0, P())])
+    # A wide right-handed sweep: the flail trails out behind her right shoulder, then her straight arm whips it
+    # across the front at full chain length (the chain flies out, stretched) and on past her left side.
+    wind = P(chest=(0, 0, -28.0), spine=(-4.0, 0, 0), hips=(0, 0, -10.0), head=(-4.0, 0, 14.0),
+             shoulder_R=(-78.0, 0, -95.0), elbow_R=(-24.0, 0, 0), fR1=(-78.0, 0, -150.0), fR2=(-72.0, 0, -165.0),
+             reachR=1.25, shoulder_L=(-40.0, -30.0, 0), elbow_L=(-60.0, 0, 0), fL1=(10.0, -14.0, 0),
+             thigh_R=(8.0, 10.0, 0), knee_R=(14.0, 0, 0), glow=0.4)
+    hit = P(chest=(4.0, 0, 16.0), spine=(16.0, 0, 0), hips=(0, 0, 8.0), head=(4.0, 0, -6.0),
+            shoulder_R=(-90.0, 0, -4.0), elbow_R=(-2.0, 0, 0), fR1=(-93.0, 0, 6.0), fR2=(-90.0, 0, -14.0),
+            reachR=1.75, shoulder_L=(-20.0, -50.0, 0), elbow_L=(-30.0, 0, 0), fL1=(-10.0, -30.0, 0),
+            hips_z=-0.07, hips_y=-0.06, thigh_L=(-26.0, -8.0, 0), knee_L=(28.0, 0, 0), glow=0.7)
+    follow = dict(hit)
+    follow.update(chest=(4.0, 0, 30.0), hips=(0, 0, 14.0), shoulder_R=(-84.0, 0, 42.0), elbow_R=(-6.0, 0, 0),
+                  fR1=(-86.0, 0, 72.0), fR2=(-84.0, 0, 52.0), reachR=1.5, glow=0.55)
+    settle = dict(follow)
+    settle.update(shoulder_R=(-50.0, 0, 50.0), elbow_R=(-30.0, 0, 0), fR1=(-30.0, 0, 100.0), fR2=(-24.0, 0, 90.0),
+                  reachR=1.1)
+    return keyed(t, [(0.0, P()), (0.3, wind), (0.556, hit), (0.72, follow), (0.85, settle), (1.0, P())])
 
 
 def a_attack2(t):
-    # A flat sweep with the left hand, both of its balls swinging around in front of her.
-    wind = P(shoulder_L=(-70.0, -80.0, 0), elbow_L=(-20.0, 0, 0), chest=(0, 0, -26.0), hips=(0, 0, -8.0), spine=(4.0, 0, 0),
-             fL1=(40.0, -100.0, 0), fL2=(30.0, -90.0, 0), shoulder_R=(-30.0, 30.0, 0), elbow_R=(-60.0, 0, 0),
-             fR1=(20.0, 14.0, 0), head=(0, 0, 10.0))
-    hit = P(shoulder_L=(-82.0, 46.0, 0), elbow_L=(-10.0, 0, 0), chest=(4.0, 0, 30.0), hips=(0, 0, 10.0), spine=(14.0, 0, 0),
-            fL1=(-84.0, 50.0, 0), fL2=(-74.0, 30.0, 0), hips_y=-0.04, hips_z=-0.05, thigh_L=(-20.0, -8.0, 0), knee_L=(24.0, 0, 0),
-            fR1=(-10.0, 30.0, 0), glow=0.6, head=(4.0, 0, -12.0))
-    after = dict(hit)
-    after.update(fL1=(-70.0, 80.0, 0), fL2=(-60.0, 66.0, 0))
-    return keyed(t, [(0.0, P()), (0.34, wind), (0.5, hit), (0.64, after), (1.0, P())])
+    # The mirror: a backhand sweep with the left flail, from behind her left shoulder across to her right.
+    wind = P(chest=(0, 0, 28.0), spine=(-4.0, 0, 0), hips=(0, 0, 10.0), head=(-4.0, 0, -14.0),
+             shoulder_L=(-78.0, 0, 95.0), elbow_L=(-24.0, 0, 0), fL1=(-78.0, 0, 150.0), fL2=(-72.0, 0, 165.0),
+             reachL=1.25, shoulder_R=(-40.0, 30.0, 0), elbow_R=(-60.0, 0, 0), fR1=(10.0, 14.0, 0),
+             thigh_L=(8.0, -10.0, 0), knee_L=(14.0, 0, 0), glow=0.4)
+    hit = P(chest=(4.0, 0, -16.0), spine=(16.0, 0, 0), hips=(0, 0, -8.0), head=(4.0, 0, 6.0),
+            shoulder_L=(-90.0, 0, 4.0), elbow_L=(-2.0, 0, 0), fL1=(-93.0, 0, -6.0), fL2=(-90.0, 0, 14.0),
+            reachL=1.75, shoulder_R=(-20.0, 50.0, 0), elbow_R=(-30.0, 0, 0), fR1=(-10.0, 30.0, 0),
+            hips_z=-0.07, hips_y=-0.06, thigh_R=(-26.0, 8.0, 0), knee_R=(28.0, 0, 0), glow=0.7)
+    follow = dict(hit)
+    follow.update(chest=(4.0, 0, -30.0), hips=(0, 0, -14.0), shoulder_L=(-84.0, 0, -42.0), elbow_L=(-6.0, 0, 0),
+                  fL1=(-86.0, 0, -72.0), fL2=(-84.0, 0, -52.0), reachL=1.5, glow=0.55)
+    settle = dict(follow)
+    settle.update(shoulder_L=(-50.0, 0, -50.0), elbow_L=(-30.0, 0, 0), fL1=(-30.0, 0, -100.0), fL2=(-24.0, 0, -90.0),
+                  reachL=1.1)
+    return keyed(t, [(0.0, P()), (0.3, wind), (0.556, hit), (0.72, follow), (0.85, settle), (1.0, P())])
 
 
 def a_cast_q(t):
