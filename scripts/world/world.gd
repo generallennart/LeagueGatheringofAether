@@ -495,6 +495,13 @@ func note_cast(c: Champion, slot: String, recast: bool, item: String, ctx: Dicti
 		"dir": ctx.get("dir", Vector2.RIGHT), "from": c.global_position, "target": ctx.get("target"), "t": time, "ct": cast_time})
 
 
+## Host: a danger the bots should dodge, without drawing anything (a kit that draws its own telegraph).
+## kind "telegraph" {pos, radius} or "line" {from, to, width}; plus team and dur.
+func note_bot_warn(kind: String, data: Dictionary) -> void:
+	if is_server:
+		_note_warn(kind, data)
+
+
 func _note_warn(kind: String, data: Dictionary) -> void:
 	_bot_seq += 1
 	while not bot_warns.is_empty() and (float(bot_warns[0].t) < time or bot_warns.size() > 64):

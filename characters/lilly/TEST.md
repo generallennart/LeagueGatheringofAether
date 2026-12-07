@@ -1,5 +1,8 @@
 # Lilly of the Veil - scripted tests
 
+(Corrected by the feel tester, round 1, 6bea2b1: the passive/E rows wait 1 s after Q because Q lands at 0.75 s (0.6 s before G asked for a later Q on 2026-12-06); the
+Nashor row gives the item with `--itemtest=`. Every other row was run unchanged and matches.)
+
 Every command runs in the project folder (Godot 4.7.2, headless). Prefix for all of them:
 
 ```
@@ -26,9 +29,9 @@ The self-test also works: `godot --headless --path . -- --auto=practice --map=ar
 ## Passive - Veiled Necromancer (zombies)
 | Steps | Expected |
 |---|---|
-| `minions:3,cast_now:q,wait:0.5,kill_minions,wait:0.3,summons,kit,attack:3,summons` | 3 x "rises as a zombie", each hp 309/309, ad 22.2, as 0.68, armor/mr 27, ms 355; badge `"p": "3/7"`; zombies hit Sir Bonk for 14.0 physical `ab:zombie` |
-| `--level=1 --steps=minions:4,cast_now:q,wait:0.5,kill_minions,wait:0.5,summons,kit` | limit 1 at level 1: "zombie limit 1: destroys the zombie with the lowest health", 1 summon left, badge `1/1` |
-| `buy:nashors_tooth,minions:2,cast_now:q,wait:0.5,kill_minions,wait:0.3,wait:4` | each zombie hit is followed by `nashors_tooth ... on attack` and a ~5.6 magic `ab:item` hit (20% strength) |
+| `minions:3,cast_now:q,wait:1,kill_minions,wait:0.3,summons,kit,attack:3,summons` | 3 x "rises as a zombie (n/7) hp 310 ad 22.2" (the summons step shows hp 309/309; as 0.68 = one hit every 1.48 s, armor/mr 27, ms 355 are not printed by any step); badge `"p": "3/7"`; zombies hit Sir Bonk for 14.0 physical `ab:zombie` |
+| `--level=1 --steps=minions:4,cast_now:q,wait:1,kill_minions,wait:0.5,summons,kit` | limit 1 at level 1: 4 x "rises as a zombie (1/1) hp 110 ad 7.2" in the same frame, 3 x "zombie limit 1: destroys the zombie with the lowest health (110 hp)", 1 summon left, badge `1/1` |
+| `--itemtest=nashors_tooth --steps=minions:2,cast_now:q,wait:1,kill_minions,wait:0.3,wait:4` (`buy:` fails in the arena: "You can only shop in your base") | zombies rise with hp 335 ad 26.2 (Nashor's AP); each zombie hit (16.6 physical) is followed by `nashors_tooth#0 'Icathian Bite' on attack` and a 5.6 magic `onhit proc ab:item` hit (20% strength) |
 
 ## W - Topdeck (cards)
 `counter:lilly_force=N` forces the left card: 1 Murder, 2 Pox, 3 Smokestax, 4 BloodMoney, 5 Exsanguinate, 6 SawInHalf.
@@ -54,7 +57,7 @@ More W:
 ## E - Dreadhorde General
 | Steps | Expected |
 |---|---|
-| `minions:3,cast_now:q,wait:0.5,kill_minions,wait:0.3,far:1000,summons,cast:e,summons,wait:1.5,summons,estat` | zombies switch to Sir Bonk 1000 away, ms 600 (hunt bonus, not soft-capped), enemy has `buff:lilly_hunt` for 8s |
+| `minions:3,cast_now:q,wait:1,kill_minions,wait:0.3,far:1000,summons,cast:e,summons,wait:1.5,summons,estat` | E hits 0.5 s after the cast for 134.9 `aoe ab:e`, enemy has `buff:lilly_hunt` for 8s; 1 s later the zombies are ~800 from Lilly (at Sir Bonk: ~680 units in ~1 s, i.e. ms ~600, hunt bonus not soft-capped; ms is not printed by the summons step) |
 
 ## R - Reanimate
 | Steps | Expected |
@@ -69,4 +72,6 @@ More W:
 godot --headless --path . -- --auto=practice --map=two_lanes --bots_blue=3 --bots_red=3 --blue_char=lilly,lilly,ember
     --red_char=lilly,sir_bonk,mender --aitest=watch --every=120 --speed=8 --quit_at=900
 ```
+(Feel tester, round 1: see FEEL.md for the bot-game results and the line-up used; a mixed line-up with an autopilot
+player, as for Wynn, exercises more of the kit.)
 No script errors; Lilly bots draw, pick, load and throw cards and raise zombies.

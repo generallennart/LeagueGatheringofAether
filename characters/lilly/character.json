@@ -1,11 +1,16 @@
 {
+  "summon_sprites": {"zombie_husk": {"directions": 16, "scale": 1.0, "offset": [0, 0], "filter": "linear", "blend": 0, "sockets": "zombies/husk_sockets.json", "animations": {"spawn": {"sheet": "zombies/husk_rise.webp", "frame_width": 151, "frame_height": 160, "frames": 8, "fps": 11, "anchor": [75.5, 113.8]}, "idle": {"sheet": "zombies/husk_idle.webp", "frame_width": 146, "frame_height": 138, "frames": 3, "fps": 4, "anchor": [73.5, 121.8]}, "run": {"sheet": "zombies/husk_run.webp", "frame_width": 157, "frame_height": 158, "frames": 8, "fps": 14, "anchor": [78.5, 127.8], "speed": 319}, "run@hunt": {"sheet": "zombies/husk_run_hunt.webp", "frame_width": 143, "frame_height": 134, "frames": 6, "fps": 12, "anchor": [71.5, 94.8], "speed": 435}, "attack": {"sheet": "zombies/husk_attack.webp", "frame_width": 163, "frame_height": 137, "frames": 6, "fps": 10, "anchor": [81.5, 116.8], "strike": 2, "hit": 3}, "death": {"sheet": "zombies/husk_death.webp", "frame_width": 143, "frame_height": 181, "frames": 5, "fps": 6, "anchor": [71.5, 129.8]}}}, "zombie_ghoul": {"directions": 16, "scale": 1.0, "offset": [0, 0], "filter": "linear", "blend": 0, "sockets": "zombies/ghoul_sockets.json", "animations": {"spawn": {"sheet": "zombies/ghoul_rise.webp", "frame_width": 151, "frame_height": 160, "frames": 8, "fps": 11, "anchor": [75.5, 113.8]}, "idle": {"sheet": "zombies/ghoul_idle.webp", "frame_width": 145, "frame_height": 138, "frames": 3, "fps": 4, "anchor": [72.5, 121.8]}, "run": {"sheet": "zombies/ghoul_run.webp", "frame_width": 157, "frame_height": 158, "frames": 8, "fps": 14, "anchor": [78.5, 127.8], "speed": 319}, "run@hunt": {"sheet": "zombies/ghoul_run_hunt.webp", "frame_width": 143, "frame_height": 135, "frames": 6, "fps": 12, "anchor": [71.5, 95.8], "speed": 435}, "attack": {"sheet": "zombies/ghoul_attack.webp", "frame_width": 163, "frame_height": 137, "frames": 6, "fps": 10, "anchor": [81.5, 116.8], "strike": 2, "hit": 3}, "death": {"sheet": "zombies/ghoul_death.webp", "frame_width": 151, "frame_height": 180, "frames": 5, "fps": 6, "anchor": [75.5, 129.8]}}}, "zombie_brute": {"directions": 16, "scale": 1.0, "offset": [0, 0], "filter": "linear", "blend": 0, "sockets": "zombies/brute_sockets.json", "animations": {"spawn": {"sheet": "zombies/brute_rise.webp", "frame_width": 153, "frame_height": 162, "frames": 8, "fps": 11, "anchor": [76.5, 114.8]}, "idle": {"sheet": "zombies/brute_idle.webp", "frame_width": 147, "frame_height": 139, "frames": 3, "fps": 4, "anchor": [73.5, 122.8]}, "run": {"sheet": "zombies/brute_run.webp", "frame_width": 159, "frame_height": 158, "frames": 8, "fps": 14, "anchor": [79.5, 127.8], "speed": 319}, "run@hunt": {"sheet": "zombies/brute_run_hunt.webp", "frame_width": 145, "frame_height": 135, "frames": 6, "fps": 12, "anchor": [72.5, 94.8], "speed": 435}, "attack": {"sheet": "zombies/brute_attack.webp", "frame_width": 163, "frame_height": 138, "frames": 6, "fps": 10, "anchor": [81.5, 117.8], "strike": 2, "hit": 3}, "death": {"sheet": "zombies/brute_death.webp", "frame_width": 143, "frame_height": 174, "frames": 5, "fps": 6, "anchor": [71.5, 122.8]}}}},
   "name": "Lilly",
   "title": "of the Veil",
   "description": "Ranged mage who raises and commands zombies. A pale necromancer with dark hair, dressed in purple. Her curse marks enemies, marked enemies that die near her rise as her zombies, her cards empower her attacks and her ultimate turns a fallen champion into her puppet.",
   "color": "#8a4fd0",
   "gameplay_radius": 65,
+  "sprite": {"directions": 16, "scale": 1.0, "offset": [0, 48.75], "filter": "linear", "blend": 0, "turn_rate": 720.0, "sockets": "fx/sockets.json", "animations": {"attack": [{"sheet": "sprites/attack.webp", "frame_width": 180, "frame_height": 203, "frames": 12, "fps": 20, "anchor": [89.5, 162.9], "strike": 4, "hit": 6, "loop": false, "events": {"bolt": 6}}, {"sheet": "sprites/attack2.webp", "frame_width": 161, "frame_height": 203, "frames": 8, "fps": 20, "anchor": [80.5, 162.9], "strike": 2, "hit": 4, "loop": false, "events": {"bolt": 4}}], "attack_finisher": {"sheet": "sprites/attack_finisher.webp", "frame_width": 177, "frame_height": 204, "frames": 12, "fps": 20, "anchor": [88.5, 162.9], "strike": 4, "hit": 6, "loop": false, "events": {"release": 6}}, "cast_e": {"sheet": "sprites/cast_e.webp", "frame_width": 187, "frame_height": 212, "frames": 12, "fps": 20, "anchor": [93.5, 167.9], "hit": 10, "loop": false, "events": {"point": 10}}, "cast_q": {"sheet": "sprites/cast_q.webp", "frame_width": 111, "frame_height": 209, "frames": 14, "fps": 20, "anchor": [55.5, 168.9], "hit": 12, "loop": false, "events": {"warn": 3, "slam": 12}}, "cast_r": {"sheet": "sprites/cast_r.webp", "frame_width": 176, "frame_height": 205, "frames": 10, "fps": 20, "anchor": [88.5, 164.9], "hit": 5, "loop": false, "events": {"reach": 5}}, "cast_r_recast": {"sheet": "sprites/cast_r_recast.webp", "frame_width": 163, "frame_height": 203, "frames": 6, "fps": 20, "anchor": [81.5, 162.9], "hit": 3, "loop": false, "events": {"order": 3}}, "cast_w": {"sheet": "sprites/cast_w.webp", "frame_width": 107, "frame_height": 204, "frames": 6, "fps": 20, "anchor": [53.5, 163.9], "hit": 3, "loop": false, "events": {"draw": 0, "hold": 3}}, "cast_w_load": {"sheet": "sprites/cast_w_load.webp", "frame_width": 109, "frame_height": 204, "frames": 6, "fps": 20, "anchor": [54.5, 163.9], "hit": 2, "loop": false, "events": {"catch": 2}}, "death": {"sheet": "sprites/death.webp", "frame_width": 357, "frame_height": 298, "frames": 14, "fps": 12, "anchor": [178.5, 170.9], "loop": false, "events": {"knees": 6, "fall": 12, "dark": 12}}, "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 121, "frame_height": 203, "frames": 12, "fps": 12, "anchor": [60.5, 162.9], "loop": false, "events": {"fan": 5, "snap": 9}}, "hurt": {"sheet": "sprites/hurt.webp", "frame_width": 117, "frame_height": 211, "frames": 6, "fps": 20, "anchor": [58.5, 168.9], "loop": false}, "idle": {"sheet": "sprites/idle.webp", "frame_width": 111, "frame_height": 205, "frames": 16, "fps": 10, "anchor": [55.5, 163.9], "loop": true}, "recall": {"sheet": "sprites/recall.webp", "frame_width": 165, "frame_height": 214, "frames": 12, "fps": 8, "anchor": [82.5, 163.9], "loop": true, "loop_from": 5, "events": {"seated": 4}}, "run": {"sheet": "sprites/run.webp", "frame_width": 125, "frame_height": 196, "frames": 16, "fps": 18, "anchor": [62.5, 148.9], "speed": 270.0, "loop": true}, "stun": {"sheet": "sprites/stun.webp", "frame_width": 115, "frame_height": 204, "frames": 8, "fps": 10, "anchor": [57.5, 159.9], "loop": true}, "taunt": {"sheet": "sprites/taunt.webp", "frame_width": 111, "frame_height": 205, "frames": 10, "fps": 10, "anchor": [55.5, 164.9], "loop": false, "events": {"beckon": 3}}}},
   "rules": {
     "role": "mage",
+    "merge_numbers": true,
+    "windup_style": {"color": "#b77bff", "thin": true, "line": false},
+    "fx_events": {"fx": "lilly", "hits": true, "hitstop": {"aa": [0.0, 0.0], "q": [0.05, 3.0], "w": [0.04, 2.5], "e": [0.05, 4.0], "r": [0.06, 4.0], "zombie": [0.0, 0.0]}},
     "necromancer": {
       "mark": "lilly_mark", "mark_time": 6, "rise_range": 1200, "hunt": "lilly_hunt",
       "max": [1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 14, 15],
@@ -22,60 +27,60 @@
       }
     },
     "cards": {
-      "slot": "w", "load_time": 10, "projectile_speed": 1500, "projectile_size": 13,
+      "slot": "w", "load_time": 10, "projectile_speed": 1500, "projectile_size": 13, "look": "lilly_card",
       "list": ["murder", "pox", "smokestax", "bloodmoney", "exsanguinate", "sawinhalf"],
       "cards": {
         "murder": {
-          "name": "Murder", "short": "MUR", "color": "#e0303f", "vfx": "slash2_c2",
+          "name": "Murder", "short": "MUR", "color": "#db1738", "vfx": "none",
           "tip": "{[60, 90, 120, 150, 180][rank - 1] + 0.5 * ap} magic damage, up to 150% more against low-health enemies.",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "slash2_c2", "color": "#e0303f",
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#db1738",
              "amount": "([60, 90, 120, 150, 180][rank - 1] + 0.5 * ap) * (1.0 + 1.5 * t_missing_hp / t_max_hp)"}
           ]
         },
         "pox": {
-          "name": "Pox", "short": "POX", "color": "#7be04a", "vfx": "poison",
+          "name": "Pox", "short": "POX", "color": "#8ce63d", "vfx": "none",
           "tip": "{[30, 45, 60, 75, 90][rank - 1] + 0.25 * ap} magic damage, then a 30% slow and {[15, 25, 35, 45, 55][rank - 1] + 0.15 * ap} magic damage per second for 5s.",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "poison", "color": "#7be04a", "amount": "[30, 45, 60, 75, 90][rank - 1] + 0.25 * ap"},
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#8ce63d", "amount": "[30, 45, 60, 75, 90][rank - 1] + 0.25 * ap"},
             {"type": "slow", "id": "lilly_pox_slow", "amount": 0.3, "duration": 5},
-            {"type": "dot", "id": "lilly_pox", "damage_type": "magic", "color": "#7be04a", "duration": 5, "interval": 0.5,
+            {"type": "dot", "id": "lilly_pox", "damage_type": "magic", "color": "#8ce63d", "duration": 5, "interval": 0.5,
              "amount": "[15, 25, 35, 45, 55][rank - 1] + 0.15 * ap"}
           ]
         },
         "smokestax": {
-          "name": "Smokestax", "short": "SMK", "color": "#b8b8c8", "vfx": "smoke",
+          "name": "Smokestax", "short": "SMK", "color": "#a8a8b3", "vfx": "none",
           "tip": "{[30, 50, 70, 90, 110][rank - 1] + 0.3 * ap} magic damage and a 1.25s stun.",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "smoke", "color": "#b8b8c8", "amount": "[30, 50, 70, 90, 110][rank - 1] + 0.3 * ap"},
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#a8a8b3", "amount": "[30, 50, 70, 90, 110][rank - 1] + 0.3 * ap"},
             {"type": "stun", "duration": 1.25}
           ]
         },
         "bloodmoney": {
-          "name": "BloodMoney", "short": "$$$", "color": "#f0c040", "vfx": "star",
+          "name": "Blood Money", "short": "$$$", "color": "#ffc740", "vfx": "none",
           "tip": "{[70, 105, 140, 175, 210][rank - 1] + 0.5 * ap} magic damage. A kill gives +5 gold (minion or monster), +10 (large minion or monster) or +50 (champion).",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "star", "color": "#f0c040", "amount": "[70, 105, 140, 175, 210][rank - 1] + 0.5 * ap"}
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#ffc740", "amount": "[70, 105, 140, 175, 210][rank - 1] + 0.5 * ap"}
           ],
           "on_kill": [
             {"type": "lilly_bounty", "champion": 50, "large": 10, "small": 5}
           ]
         },
         "exsanguinate": {
-          "name": "Exsanguinate", "short": "EXS", "color": "#c0102c", "vfx": "splat",
+          "name": "Exsanguinate", "short": "EXS", "color": "#ff5c85", "vfx": "none",
           "tip": "{[80, 115, 150, 185, 220][rank - 1] + 0.55 * ap} magic damage. Heals Lilly for 120% of the damage against champions, 60% against others.",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "splat", "color": "#c0102c", "amount": "[80, 115, 150, 185, 220][rank - 1] + 0.55 * ap",
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#ff5c85", "amount": "[80, 115, 150, 185, 220][rank - 1] + 0.55 * ap",
              "vamp": "1.2 if t_champion else 0.6"}
           ]
         },
         "sawinhalf": {
-          "name": "SawInHalf", "short": "SAW", "color": "#c9a0ff", "vfx": "magic",
+          "name": "Saw in Half", "short": "SAW", "color": "#b3d9ff", "vfx": "none",
           "tip": "{[50, 75, 100, 125, 150][rank - 1] + 0.4 * ap} magic damage. Two cards split off to nearby enemies for half damage, and two more from each of those for a quarter.",
           "effects": [
-            {"type": "damage", "damage_type": "magic", "vfx": "magic", "color": "#c9a0ff", "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.4 * ap"},
+            {"type": "damage", "damage_type": "magic", "vfx": "none", "color": "#b3d9ff", "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.4 * ap"},
             {"type": "lilly_saw", "amount": "[50, 75, 100, 125, 150][rank - 1] + 0.4 * ap", "split": 2,
-             "range1": 275, "mult1": 0.5, "range2": 137, "mult2": 0.25, "color": "#c9a0ff"}
+             "range1": 275, "mult1": 0.5, "range2": 137, "mult2": 0.25, "color": "#b3d9ff"}
           ]
         }
       }
@@ -94,9 +99,10 @@
     "max_hp": 100, "hp_regen": 0.11, "max_mana": 30, "mana_regen": 0.16, "attack_damage": 3,
     "bonus_attack_speed": 0.015, "armor": 4.8, "magic_resist": 1.3, "ability_power": 0
   },
-  "attack": {"ranged": true, "projectile_speed": 1500, "projectile_color": "#c49bff", "projectile_size": 7},
+  "attack": {"ranged": true, "projectile_speed": 1500, "projectile_color": "#c49bff", "projectile_size": 7, "look": "lilly_bolt"},
   "passive": {
     "name": "Veiled Necromancer",
+    "icon": "icons/passive.png",
     "short_description": "Marked units that die near Lilly rise as zombies that fight for her. She can have up to {[1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 12, 13, 14, 15][min(level, 21.0) - 1.0]} zombies.",
     "description": "When a marked unit dies near Lilly, it rises as a zombie that fights for her. She can have 1 - 12 zombies (by level).\nZombies grow with her level and gain a little of her AP, AD, HP and attack speed. Their attacks apply her on-hit effects at 20% strength, count as her ability hits, and have a 25 - 100% (by level) chance to mark the enemy.\nZombies stay near her and recall with her.",
     "triggers": []
@@ -104,32 +110,36 @@
   "abilities": {
     "q": {
       "name": "Curse",
+      "icon": "icons/q.png",
       "short_description": "Lilly places an X on the ground. Enemies it touches take {[60, 90, 120, 150, 180][rank - 1] + 0.45 * ap} magic damage over time, are slowed and are marked. Enemies in the center are also stunned.",
-      "description": "After 0.15s an X warns enemies; it activates 0.45s later (0.6s total). Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.\nEnemies in the center are stunned for 1s and take 25% more damage.",
+      "description": "After 0.15s an X warns enemies; it activates 0.6s later (0.75s total). Enemies it touches take 60 / 90 / 120 / 150 / 180 (+45% AP) magic damage over 3s, are slowed by 20% for 2s and are marked for 6s. Minions are marked too.\nEnemies in the center are stunned for 1s and take 25% more damage.",
       "cost": [45, 50, 55, 60, 65], "cooldown": [6, 5.5, 5, 4.5, 4],
-      "targeting": "point", "range": 850, "cast_time": 0.6,
+      "targeting": "point", "range": 850, "cast_time": 0.75,
       "start_effects": [
         {"type": "delay", "time": 0.15, "effects": [
-          {"type": "lilly_vfx", "fx": "x_warn", "at": "pos", "len": 300, "w": 120, "r": 90, "rot": 45, "dur": 0.45, "color": "#b77bff"}
+          {"type": "lilly_vfx", "fx": "x_warn", "at": "pos", "len": 300, "w": 120, "r": 90, "rot": 45, "dur": 0.6, "color": "#b77bff"}
         ]}
       ],
       "effects": [
         {"type": "lilly_vfx", "fx": "x", "at": "pos", "len": 300, "w": 120, "r": 90, "rot": 45, "color": "#b77bff"},
         {"type": "area", "radius": 90, "show": false, "effects": [
           {"type": "mark", "id": "lilly_q_center", "duration": 0.1, "max_stacks": 1},
-          {"type": "stun", "duration": 1}
+          {"type": "stun", "duration": 1},
+          {"type": "lilly_hitstop", "d": 0.07, "punch": 5}
         ]},
         {"type": "area", "shape": "cross", "arm_length": 300, "arm_width": 120, "rotation": 45, "arms": 4, "show": false, "color": "#b77bff",
          "effects": [
            {"type": "dot", "id": "lilly_curse", "damage_type": "magic", "color": "#b77bff", "duration": 3, "interval": 0.5,
             "amount": "([60, 90, 120, 150, 180][rank - 1] + 0.45 * ap) / 3.0 * (1.25 if t_has('lilly_q_center') else 1.0)"},
            {"type": "slow", "id": "lilly_curse_slow", "amount": 0.2, "duration": 2},
-           {"type": "mark", "id": "lilly_mark", "duration": 6, "max_stacks": 1}
+           {"type": "mark", "id": "lilly_mark", "duration": 6, "max_stacks": 1},
+           {"type": "lilly_vfx", "fx": "mark", "at": "target", "dur": 6, "always": true}
          ]}
       ]
     },
     "w": {
       "name": "Topdeck",
+      "icon": "icons/w.png",
       "short_description": "Hold W to draw two cards and pick one. Recast to load it into Lilly's next attack. Each card adds magic damage and its own effect.",
       "description": "Hold W to draw two random cards, move the mouse left or right and release to pick one. The card floats above Lilly, and enemies can see it. Recast W to load it into her next attack. A loaded card is discarded if she doesn't attack within 10s. The cooldown only starts when the card is thrown or discarded.\nMurder: 60 / 90 / 120 / 150 / 180 (+50% AP) magic damage, up to 150% more against low-health enemies.\nPox: 30 / 45 / 60 / 75 / 90 (+25% AP) magic damage, then a 30% slow and 15 / 25 / 35 / 45 / 55 (+15% AP) magic damage per second for 5s.\nSmokestax: 30 / 50 / 70 / 90 / 110 (+30% AP) magic damage and a 1.25s stun.\nBloodMoney: 70 / 105 / 140 / 175 / 210 (+50% AP) magic damage. A kill gives +5 gold (minion or monster), +10 (large minion or monster) or +50 (champion).\nExsanguinate: 80 / 115 / 150 / 185 / 220 (+55% AP) magic damage. Heals Lilly for 120% of the damage against champions, 60% against others.\nSawInHalf: 50 / 75 / 100 / 125 / 150 (+40% AP) magic damage. Two cards split off to nearby enemies for half damage, and two more from each of those for a quarter.",
       "cost": 50, "cooldown": [10, 9, 8, 7, 6],
@@ -138,17 +148,18 @@
     },
     "e": {
       "name": "Dreadhorde General",
+      "icon": "icons/e.png",
       "short_description": "Lilly strikes a long line for {[60, 90, 120, 150, 180][rank - 1] + 0.4 * ap} magic damage. Her zombies hunt the enemies hit, wherever she is, and run faster toward them.",
       "description": "After a 0.5s channel, Lilly hits every enemy in a long line for 60 / 90 / 120 / 150 / 180 (+40% AP) magic damage. Enemies hit are hunted for 8s.\nHer zombies attack hunted enemies wherever she is. They go for champions first, split up between the targets and move 25 - 100% (by level) faster toward them.",
       "cost": 80, "cooldown": [30, 27, 24, 21, 18],
       "targeting": "direction", "range": 1400, "cast_time": 0.5,
       "start_effects": [
-        {"type": "vfx", "kind": "line_warn", "length": 1400, "width": 220, "dur": 0.5, "color": "#7dff6a"}
+        {"type": "lilly_vfx", "fx": "e_line", "at": "self", "len": 1400, "w": 220, "dur": 0.5, "always": true, "color": "#7dff6a"}
       ],
       "effects": [
-        {"type": "lilly_vfx", "fx": "e_hit", "at": "self", "len": 1400, "w": 220},
-        {"type": "beam", "length": 1400, "width": 220, "color": "#7dff6a", "effects": [
-          {"type": "damage", "damage_type": "magic", "color": "#7dff6a", "vfx": "poison", "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.4 * ap"},
+        {"type": "lilly_vfx", "fx": "e_hit", "at": "self", "len": 1400, "w": 220, "always": true},
+        {"type": "beam", "show": false, "length": 1400, "width": 220, "color": "#7dff6a", "effects": [
+          {"type": "damage", "damage_type": "magic", "color": "#7dff6a", "vfx": "none", "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.4 * ap"},
           {"type": "buff", "id": "lilly_hunt", "duration": 8, "add": {}},
           {"type": "lilly_vfx", "fx": "hunt", "at": "target", "dur": 8, "always": true}
         ]}
@@ -156,13 +167,14 @@
     },
     "r": {
       "name": "Reanimate",
+      "icon": "icons/r.png",
       "short_description": "Lilly marks a champion or an epic monster. A marked enemy takes heavy magic damage over time and rises as her controlled zombie if it dies. A marked ally that dies comes back to life.",
       "description": "Lilly marks a champion or an epic monster, but never herself.\nEnemy (8s): it takes 100 / 150 / 200 (+30% AP) magic damage at once, then 150 / 250 / 350 (+50% AP) plus 8 / 10 / 12% (+1.5% per 100 AP) of its max HP as magic damage over the 8s. If it dies marked, it rises as a zombie under Lilly's control for 45 / 60 / 75s. She orders it around by recasting R, and it casts its abilities at random.\nAlly (4s): if the ally dies marked, it revives after 4s with 150 + 40 per level (+150% AP) (+15% bonus HP) health.",
       "cost": 100, "cooldown": [240, 210, 180],
       "targeting": "unit", "allies_too": true, "target_if": "(t_champion or t_epic) and not t_self", "range": 650,
       "manual_recast": true,
       "effects": [
-        {"type": "damage", "if": "not ally", "damage_type": "magic", "color": "#a35cff", "vfx": "magic", "amount": "[100, 150, 200][rank - 1] + 0.3 * ap"},
+        {"type": "damage", "if": "not ally", "damage_type": "magic", "color": "#a35cff", "vfx": "none", "amount": "[100, 150, 200][rank - 1] + 0.3 * ap"},
         {"type": "dot", "if": "not ally", "id": "lilly_reanimate", "damage_type": "magic", "color": "#a35cff", "duration": 8, "interval": 0.5,
          "amount": "([150, 250, 350][rank - 1] + 0.5 * ap + (min(([0.08, 0.10, 0.12][rank - 1] + 0.015 * ap / 100.0) * t_max_hp, 800.0) if t_epic else ([0.08, 0.10, 0.12][rank - 1] + 0.015 * ap / 100.0) * t_max_hp)) / 8.0"},
         {"type": "mark", "if": "not ally", "id": "lilly_r", "duration": 8, "max_stacks": 1},

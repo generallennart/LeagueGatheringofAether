@@ -177,6 +177,7 @@ var windup_duration := 0.0
 var windup_dir := Vector2.ZERO
 var winding_attack: Unit
 var attack_starting := false
+var stock_death_fx := true   # false: the engine's death puff is skipped (the kit draws its own)
 var recovery_lock := 0.0
 var windup_marker := Vector2.ZERO
 var last_champion_hit = null
@@ -2603,7 +2604,8 @@ func _draw_windup() -> void:
 		draw_arc(Vector2.ZERO, r + 8.0, 0.0, TAU, 40, Color(col, 0.75), 5.0, true)
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col, 0.2 if thin else 0.35), 2.0 if thin else 3.0, true)
 	draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, col, 3.0 if thin else (7.0 if anim == ANIM_CAST else 4.0), true)
-	if anim == ANIM_CAST and windup_dir != Vector2.ZERO:
+	# "windup_style": {"line": false} leaves the aim line to the character's own telegraph (Lilly's Q X / E chain)
+	if anim == ANIM_CAST and windup_dir != Vector2.ZERO and not (ws is Dictionary and ws.get("line", true) == false):
 		var tip := windup_marker
 		if tip.length() < r + 20.0:
 			tip = windup_dir * (r + 20.0)

@@ -320,6 +320,10 @@ static func death(w: World, d: Dictionary) -> void:
 			var me = w.local_champion
 			w.shake_at(pos, 12.0 if me != null and int(d.get("v", -1)) == me.net_id else 6.0)
 		_:
+			# A unit with stock_death_fx = false (e.g. Lilly's zombies and thralls) draws its own death in its kit's fx layer.
+			var du = _unit(w, d)
+			if du is Unit and not du.stock_death_fx:
+				return
 			Vfx.play(lay, "smoke", pos, 0.0, maxf(rad / 34.0, 0.35), Color(1.25, 1.25, 1.25))
 			Vfx.particles(lay, pos, col, 10, 240.0, 0.5, 3.5, Vector2(0, 260))
 
