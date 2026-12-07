@@ -312,7 +312,8 @@ static func death(w: World, d: Dictionary) -> void:
 			Vfx.particles(lay, pos, col.lightened(0.3), 24, 420.0, 0.8, 4.0, Vector2.ZERO, Vector2.UP, 180.0, true)
 			w.shake_at(pos, 16.0)
 		"champion":
-			Vfx.play(lay, "smoke", pos, 0.0, rad / 30.0, Color(1.2, 1.2, 1.2))
+			if not bool(d.get("q", false)):
+				Vfx.play(lay, "smoke", pos, 0.0, rad / 30.0, Color(1.2, 1.2, 1.2))
 			Vfx.flash(lay, pos, Color(1, 1, 1, 0.8), rad * 3.0, 0.35)
 			Vfx.particles(lay, pos, col, 26, 380.0, 0.8, 5.0, Vector2(0, 260))
 			Vfx.particles(lay, pos, Color(0.85, 0.9, 1.0), 12, 80.0, 1.2, 3.0, Vector2(0, -90), Vector2.UP, 40.0, true)

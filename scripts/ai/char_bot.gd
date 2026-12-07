@@ -8,7 +8,7 @@ extends RefCounted
 ## focus. Brick bots are left alone (they play randomly on purpose).
 
 const THINK := 0.2
-const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "sion", "sniff"]
+const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "sion", "sniff", "hackan"]
 
 static var _state := {}   # champion net_id -> {t, hp: [[time, hp]...], ...}
 
@@ -57,6 +57,7 @@ static func tick(ch: Champion, delta: float) -> void:
 		"null": _null(ch, s)
 		"shadowsniper": _shadowsniper(ch, s)
 		"wynn": _wynn(ch, s)
+		"hackan": _hackan(ch, s)
 		"sion": _sion(ch, s)
 		"sniff": _sniff(ch, s)
 
@@ -381,3 +382,22 @@ static func _sniff(ch: Champion, s: Dictionary) -> void:
 	var near := foes(ch, 420.0)
 	if near.size() >= 2 or (near.size() == 1 and (fighting(ch) or low(near[0], 0.4))):
 		ch.cast("r", ch.global_position, 0)
+
+
+## Hackan: the generic logic spammed E (it costs him health) and rarely used Q, whose extra attacks only land in the
+## outer half (280-560). Q and E are kept away from it (disabled_slots while he is a bot) and cast here: Q when a
+## champion he is fighting is in (or walking into) the outer band, E only at a champion in reach while he can afford
+## the health (or R makes it free, or the target is low).
+static func _hackan(ch: Champion, s: Dictionary) -> void:
+	ch.disabled_slots["q"] = true
+	ch.disabled_slots["e"] = true
+	var f := focus(ch)
+	if f == null or not fighting(ch):
+		return
+	var d: float = f.global_position.distance_to(ch.global_position)
+	var free: bool = ch.find_status("hackan_r").size() > 0
+	if ready(ch, "q") and d >= 240.0 and d <= 560.0:
+		if cast_gated(ch, "q", f.global_position, f.net_id):
+			return
+	if ready(ch, "e") and d <= 640.0 and (free or ch.hp > ch.stats.max_hp * 0.4 or low(f, 0.3)):
+		cast_gated(ch, "e", f.global_position, f.net_id)

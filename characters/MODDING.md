@@ -314,7 +314,7 @@ and math functions, but cannot access object properties or call arbitrary engine
 | `grievous` | healing reduction: `amount` 0.4, `duration` 3 |
 | `slow` | `amount` 0.3 (0-1), `duration` 2, `decay` (fades toward `decay_to`, default 0, over the duration), `additive` (adds on top of the strongest other slow instead of only the strongest counting) |
 | `dot` / `hot` | `amount` per second 20, `duration` 3, `interval` 0.5, `damage_type`, `raw`, `vamp` (as on `damage`) |
-| `buff` | `duration` 4, `add` {stat: value}, `multiply` {stat: factor}; stacking: `max_stacks` 5 (+`stacks` per application, `refresh` true) - each stack adds the values again; `hidden` (no buff icon/particles); `attack` {...}: replaces basic-attack keys while it lasts (same keys as the character's `attack`, e.g. `{"ranged": true, "damage": "...", "damage_type": "magic", "on_hit": [...]}` - add `attack_range` with `add`) |
+| `buff` | `duration` 4, `add` {stat: value}, `multiply` {stat: factor}; stacking: `max_stacks` 5 (+`stacks` per application, `refresh` true) - each stack adds the values again; `hidden` (no buff icon/particles); `quiet_fx` true (no engine status particles or over-bar buff icon, still listed in the buff row: the kit's VFX layer shows it); `attack` {...}: replaces basic-attack keys while it lasts (same keys as the character's `attack`, e.g. `{"ranged": true, "damage": "...", "damage_type": "magic", "on_hit": [...]}` - add `attack_range` with `add`) |
 | `mark` | invisible stackable marker for bookkeeping: `id` (required), `duration` 5, `stacks` 1, `max_stacks` |
 | `remove` | removes your status with `id` from the target (`any_source`: from anyone), or `status`: "slow" (a whole type) |
 | `shield_break` | reduces the target's current shields by `amount` (0.5 = half); with `duration`, shields they gain meanwhile are reduced too |
@@ -403,7 +403,7 @@ lime, c2 red, c3 violet, c4 orange, c5 cyan), and `none`. They come from `assets
 | `text` | floating text: `text`, `color`, `size` 28, `at` "target" |
 | `vfx` | a visual only: `kind` "ring" (`at`, `radius`) / "blast" (`at`, `radius`, `vfx`) / "line" or "beam" (`from`, `to`, `width`) / "line_warn" (a line both teams and bots see for `dur` seconds, from `from` (the caster) along the aim, `length` (ability range) long and `width` wide; for a line that goes off after a cast time, Lilly's E) / "telegraph" (a warning both teams see for `dur` seconds: circle, or a cone with `angle` toward the aim and its edge beyond `inner` marked; `"follow": true` keeps it on the caster while he moves; good in `start_effects`) / "particles" (`at`, `radius`, `style`: "sparks", "embers", "debris" or several joined with "+"). Any `vfx` / `hit_vfx` style can also get those bursts on top, e.g. `"slash2_c2+sparks+embers"` |
 | `sound` | `file` (.wav/.ogg in your folder), `volume` (dB), `at` "self", `pitch` 1 (playback speed), `pitch_var` (random +- share, so repeated sounds vary) |
-| `animation` | replays one of the caster's sprite animations: `action` "attack" / "cast" / "cast_q" ... "cast_r" / "cast_r_recast", `windup` 0; or `clip`: any clip by name (e.g. "parry"), with `hold` true so walking doesn't cut it off before its committed part |
+| `animation` | replays one of the caster's sprite animations: `action` "attack" / "cast" / "cast_q" ... "cast_r" / "cast_r_recast", `windup` 0; or `clip`: any clip by name (e.g. "parry"), with `hold` true so walking doesn't cut it off before its committed part; `face` "aim" turns the caster toward the cast's aim first (a delayed swing that goes where it was aimed, Hackan's Q) |
 | `camera` | points the caster's camera at the target (`focus` "target", or "self") for `duration` 1 second |
 
 ### Pithing Needle (nothing to do for you)
@@ -1151,7 +1151,9 @@ sprites rendered by `tools/hackan_sprites/` (hackan_blender.py, pack.py)). Gener
   `missing_regen` (healed every `interval` s per missing HP; 0.01 = 1 per 100), `boost` (an expression: everything is
   multiplied by 1 + boost while it is above 0) and `visuals` {w, r} (status ids whose auras HackanFx draws). The
   lifesteal and AD come through the `item_stats` hook, so they count as bonus stats. Counters `hk_lifesteal`, `hk_hp_ad`,
-  `hk_regen`, `hk_boost` show the current values (itemtest `stats`).
+  `hk_regen`, `hk_boost` show the current values (itemtest `stats`). `w_chase` {buff, move_speed_bonus, range, angle}:
+  while the status `buff` is up and he moves within `angle` degrees toward an enemy champion his team sees within
+  `range`, he gets `move_speed_bonus` extra (counter `hk_chase`).
 - `hackan_vfx` {fx, at, aim, r, inner, dur, len, w, n}: one of his drawn particle effects: `leech` (lifesteal: blood spray
   and red motes flying into him), `regen`, `q_charge`, `q_sweep`, `x_hit`, `w`, `w_pulse`, `e_charge`, `e_slash`, `e_hit`, `r`.
   While he has W or R, auras are drawn too (W: a translucent red shell, embers, speed streaks; R: a blood pool, orbiting
@@ -1243,9 +1245,21 @@ See `characters/margulon/TEST.md`.
   (`Kits.add_look`), like ability projectiles' `look`; `p.look_state.src` is the attacker's net id.
 - **Quiet shields:** a `shield` effect with `"quiet": true` (an aura shield refreshed every tick, Wynn's W) doesn't
   put the unit in its `guard` clip and doesn't draw the engine's shield circle; the kit's VFX layer draws it. Synced
-  to guests (the shield value is sent negative when every shield on the unit is quiet).
+  to guests (the shield value is sent negative when every shield on the unit is quiet). Quiet shields also skip the
+  engine's shield-gain flash ring and the pale break particles (gated on the non-quiet shield amount, so it holds on
+  guests too).
+- **Buff `"quiet_fx": true`:** a `buff` effect (or a kit status `{"type": "buff", "quiet_fx": true}`) whose look the
+  kit's VFX layer draws: it doesn't set the unit's buff/debuff status flag, so there are no engine status particles
+  (the green-yellow specks) on the host or on guests. Limitation: the flag is all guests get, so the small `buff` icon
+  over the health bar goes too while only quiet buffs are up; the buff stays in the owner's buff row. Another normal
+  buff on the unit still shows both. Hackan's Q charge, W and R buffs.
+- **`rules.death_fx`** `"quiet"`: no engine death smoke for this champion (its death clip and VFX layer carry the
+  moment; Hackan).
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
-  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress.
+  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress. Add `"attacks": true`
+  to use the same colour/thin ring for basic-attack wind-ups (otherwise attacks keep the shared yellow ring; Hackan).
+- **`rules.hit_flash`** `1.35`: brightness of the engine hit flash (sprite modulate for ~0.1 s when hit; default 2.2,
+  1.0 = none). For dark sprites the default washes out (Hackan's dark iron + crimson cloak go pink-grey).
 - **`rules.merge_numbers`** `true`: this champion's damage and heal numbers on the same unit within one second (game
   time) grow one number instead of spawning a new one per tick.
 - **`rules.fx_events.hitstop`** `{"aa": [0.02, 1.0], "w": [0, 0]}`: per hit source [seconds, camera punch] for the

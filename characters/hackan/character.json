@@ -5,140 +5,280 @@
   "color": "#c8102e",
   "gameplay_radius": 75,
   "sprite": {
-    "directions": 8,
-    "scale": 2.32,
+    "directions": 16,
+    "scale": 0.9106,
     "offset": [
       0,
-      30
+      54.5
     ],
-    "top": 69,
+    "top": 182,
     "filter": "linear",
-    "blend": 0.12,
+    "blend": 0.04,
+    "sockets": "sockets.json",
     "animations": {
-      "idle": {
-        "sheet": "sprites/idle.webp",
-        "frame_width": 124,
-        "frame_height": 144,
-        "frames": 15,
-        "fps": 10
-      },
-      "run": {
-        "sheet": "sprites/run.webp",
-        "frame_width": 170,
-        "frame_height": 154,
-        "frames": 15,
-        "fps": 22,
-        "speed": 360
-      },
       "attack": [
         {
           "sheet": "sprites/attack.webp",
-          "frame_width": 200,
-          "frame_height": 200,
-          "frames": 15,
+          "frame_width": 470,
+          "frame_height": 505,
+          "frames": 14,
           "fps": 22,
+          "anchor": [
+            235.0,
+            351.5
+          ],
+          "strike": 4,
           "hit": 7
         },
         {
           "sheet": "sprites/attack2.webp",
-          "frame_width": 200,
-          "frame_height": 200,
-          "frames": 15,
+          "frame_width": 502,
+          "frame_height": 491,
+          "frames": 14,
           "fps": 22,
+          "anchor": [
+            251.0,
+            337.5
+          ],
+          "strike": 4,
           "hit": 7
         }
       ],
-      "cast_q": {
-        "sheet": "sprites/cast_q.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 12,
-        "fps": 14
-      },
-      "cast_q_recast": {
-        "sheet": "sprites/cast_q_sweep.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 24,
-        "hit": 2
-      },
-      "cast_w": {
-        "sheet": "sprites/cast_w.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 20
-      },
       "cast_e": {
         "sheet": "sprites/cast_e.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 22,
-        "hit": 7
+        "frame_width": 449,
+        "frame_height": 508,
+        "frames": 14,
+        "fps": 24,
+        "anchor": [
+          225.0,
+          346.5
+        ],
+        "hit": 10
+      },
+      "cast_q": {
+        "sheet": "sprites/cast_q.webp",
+        "frame_width": 432,
+        "frame_height": 349,
+        "frames": 8,
+        "fps": 20,
+        "anchor": [
+          216.0,
+          181.5
+        ],
+        "hit": 0
+      },
+      "cast_q_recast": {
+        "sheet": "sprites/cast_q_recast.webp",
+        "frame_width": 500,
+        "frame_height": 384,
+        "frames": 14,
+        "fps": 24,
+        "anchor": [
+          250.0,
+          225.5
+        ],
+        "hit": 3
       },
       "cast_r": {
         "sheet": "sprites/cast_r.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 16
+        "frame_width": 428,
+        "frame_height": 355,
+        "frames": 18,
+        "fps": 16,
+        "anchor": [
+          214.0,
+          201.5
+        ],
+        "hit": 8
       },
-      "hurt": {
-        "sheet": "sprites/hurt.webp",
-        "frame_width": 200,
-        "frame_height": 188,
-        "frames": 12,
-        "fps": 24
-      },
-      "stun": {
-        "sheet": "sprites/stun.webp",
-        "frame_width": 132,
-        "frame_height": 150,
-        "frames": 12,
-        "fps": 18,
-        "loop_from": 5,
-        "loop_fps": 9
-      },
-      "recall": {
-        "sheet": "sprites/recall.webp",
-        "frame_width": 124,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 14,
-        "loop_from": 5,
-        "loop_fps": 7
+      "cast_w": {
+        "sheet": "sprites/cast_w.webp",
+        "frame_width": 433,
+        "frame_height": 445,
+        "frames": 14,
+        "fps": 20,
+        "anchor": [
+          216.0,
+          291.5
+        ],
+        "hit": 6
       },
       "death": {
         "sheet": "sprites/death.webp",
-        "frame_width": 200,
-        "frame_height": 190,
-        "frames": 15,
-        "fps": 14
+        "frame_width": 410,
+        "frame_height": 331,
+        "frames": 16,
+        "fps": 12,
+        "anchor": [
+          205.0,
+          177.5
+        ]
+      },
+      "fidget": {
+        "sheet": "sprites/fidget.webp",
+        "frame_width": 432,
+        "frame_height": 400,
+        "frames": 14,
+        "fps": 12,
+        "anchor": [
+          216.0,
+          246.5
+        ]
+      },
+      "hurt": {
+        "sheet": "sprites/hurt.webp",
+        "frame_width": 410,
+        "frame_height": 331,
+        "frames": 6,
+        "fps": 20,
+        "anchor": [
+          205.0,
+          177.5
+        ]
+      },
+      "idle": {
+        "sheet": "sprites/idle.webp",
+        "frame_width": 410,
+        "frame_height": 333,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          205.0,
+          179.5
+        ],
+        "loop": true
+      },
+      "recall": {
+        "sheet": "sprites/recall.webp",
+        "frame_width": 182,
+        "frame_height": 218,
+        "frames": 10,
+        "fps": 8,
+        "anchor": [
+          91.0,
+          150.5
+        ],
+        "loop": true
+      },
+      "run": {
+        "sheet": "sprites/run.webp",
+        "frame_width": 398,
+        "frame_height": 331,
+        "frames": 16,
+        "fps": 22,
+        "anchor": [
+          199.0,
+          187.5
+        ],
+        "loop": true,
+        "speed": 340
+      },
+      "stun": {
+        "sheet": "sprites/stun.webp",
+        "frame_width": 196,
+        "frame_height": 256,
+        "frames": 8,
+        "fps": 10,
+        "anchor": [
+          98.0,
+          180.5
+        ],
+        "loop": true
+      },
+      "taunt": {
+        "sheet": "sprites/taunt.webp",
+        "frame_width": 466,
+        "frame_height": 443,
+        "frames": 12,
+        "fps": 10,
+        "anchor": [
+          233.0,
+          289.5
+        ]
+      },
+      "idle@charge": {
+        "sheet": "sprites/q_hold.webp",
+        "frame_width": 428,
+        "frame_height": 332,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          214.0,
+          174.5
+        ],
+        "loop": true
+      },
+      "run@charge": {
+        "sheet": "sprites/q_run.webp",
+        "frame_width": 400,
+        "frame_height": 339,
+        "frames": 12,
+        "fps": 22,
+        "anchor": [
+          200.0,
+          187.5
+        ],
+        "loop": true,
+        "speed": 340
+      },
+      "fidget@charge": {
+        "sheet": "sprites/q_hold.webp",
+        "frame_width": 428,
+        "frame_height": 332,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          214.0,
+          174.5
+        ]
+      },
+      "hurt@charge": {
+        "sheet": "sprites/q_hold.webp",
+        "frame_width": 428,
+        "frame_height": 332,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          214.0,
+          174.5
+        ]
       },
       "idle@rage": {
         "sheet": "sprites/idle_rage.webp",
-        "frame_width": 124,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 12
+        "frame_width": 429,
+        "frame_height": 330,
+        "frames": 16,
+        "fps": 12,
+        "anchor": [
+          215.0,
+          181.5
+        ],
+        "loop": true
       },
       "run@rage": {
         "sheet": "sprites/run_rage.webp",
-        "frame_width": 178,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 24,
+        "frame_width": 476,
+        "frame_height": 370,
+        "frames": 16,
+        "fps": 20,
+        "anchor": [
+          238.0,
+          226.5
+        ],
+        "loop": true,
         "speed": 420
       },
-      "attack@rage": {
-        "sheet": "sprites/attack_rage.webp",
-        "frame_width": 200,
-        "frame_height": 200,
-        "frames": 15,
-        "fps": 24,
-        "hit": 7
+      "fidget@rage": {
+        "sheet": "sprites/idle_rage.webp",
+        "frame_width": 429,
+        "frame_height": 330,
+        "frames": 16,
+        "fps": 12,
+        "anchor": [
+          215.0,
+          181.5
+        ]
       }
     }
   },
@@ -152,17 +292,40 @@
       ],
       "hp_to_ad": [
         0.05,
-        0.15
+        0.1
       ],
       "hp_base": 660,
       "missing_regen": 0.01,
       "interval": 1.0,
-      "boost": "[0.5, 1.0, 2.0][int(rank_of('r')) - 1] if has('hackan_r') else 0",
+      "boost": "[0.5, 0.75, 1.0][int(rank_of('r')) - 1] if has('hackan_r') else 0",
       "visuals": {
         "w": "hackan_w",
         "r": "hackan_r"
+      },
+      "w_chase": {
+        "buff": "hackan_w",
+        "move_speed_bonus": 0.15,
+        "range": 1500,
+        "angle": 60
       }
-    }
+    },
+    "windup_style": {
+      "color": "#e8303c",
+      "thin": true,
+      "attacks": true
+    },
+    "hit_flash": 1.35,
+    "builds": {
+      "Blood-oath Juggernaut": [
+        "titanic_hydra",
+        "plated_steelcaps",
+        "steraks_gage",
+        "warmogs_armor",
+        "deaths_dance",
+        "spirit_visage"
+      ]
+    },
+    "death_fx": "quiet"
   },
   "stats": {
     "max_hp": 660,
@@ -189,13 +352,16 @@
   },
   "attack": {
     "ranged": false,
-    "hit_vfx": "slash",
-    "color": "#c8102e"
+    "hit_vfx": "none",
+    "color": "#c8102e",
+    "hitstop": 0.045,
+    "punch": 2
   },
   "passive": {
     "name": "Bloodshed",
-    "short_description": "Hackan's attacks heal him for {(5 + 10 * clamp((level - 1) / 17.0, 0, 1)) * (1 + ([0.5, 1.0, 2.0][int(rank_of('r')) - 1] if has('hackan_r') else 0))}% of their damage. He gains {(0.05 + 0.1 * clamp((level - 1) / 17.0, 0, 1)) * (1 + ([0.5, 1.0, 2.0][int(rank_of('r')) - 1] if has('hackan_r') else 0)) * max(max_hp - 660, 0)} AD from his bonus HP, and he heals faster the more health he is missing.",
-    "description": "Hackan's basic attacks have 5 - 15% (by level) lifesteal.\nHe gains AD equal to 5 - 15% (by level) of his bonus HP, including the HP from his levels.\nEvery second he heals 1 HP for every 100 HP he is missing.",
+    "icon": "icons/passive.png",
+    "short_description": "Hackan's attacks heal him for {(5 + 10 * clamp((level - 1) / 17.0, 0, 1)) * (1 + ([0.5, 0.75, 1.0][int(rank_of('r')) - 1] if has('hackan_r') else 0))}% of their damage. He gains {(0.05 + 0.05 * clamp((level - 1) / 17.0, 0, 1)) * (1 + ([0.5, 0.75, 1.0][int(rank_of('r')) - 1] if has('hackan_r') else 0)) * max(max_hp - 660, 0)} AD from his bonus HP, and he heals faster the more health he is missing.",
+    "description": "Hackan's basic attacks have 5 - 15% (by level) lifesteal.\nHe gains AD equal to 5 - 10% (by level) of his bonus HP, including the HP from his levels.\nEvery second he heals 1 HP for every 100 HP he is missing.",
     "triggers": [
       {
         "on": "attack",
@@ -215,7 +381,7 @@
             "type": "hackan_vfx",
             "fx": "leech",
             "at": "target",
-            "n": "6 + 4 * (1 + ([0.5, 1.0, 2.0][int(rank_of('r')) - 1] if has('hackan_r') else 0))"
+            "n": "6 + 4 * (1 + ([0.5, 0.75, 1.0][int(rank_of('r')) - 1] if has('hackan_r') else 0))"
           }
         ]
       }
@@ -224,8 +390,9 @@
   "abilities": {
     "q": {
       "name": "Slashing",
-      "short_description": "Costs 5% current health. Hackan winds up and sweeps a half circle for {[20, 30, 40, 50, 60][rank - 1]} physical damage. Enemies at the outer edge are also hit by {[1, 1, 2, 2, 3][rank - 1]} full basic attacks.",
-      "description": "Cost: 5% current health. Cooldown: 12 / 10.5 / 9 / 7.5 / 6s.\nAfter 1s, during which he can move, Hackan sweeps a half circle toward the clicked point, not his current facing, 560 units deep, for 20 / 30 / 40 / 50 / 60 physical damage. Enemies in the outer half (280-560) are also hit by 1 / 1 / 2 / 2 / 3 full basic attacks, with everything an attack does.",
+      "icon": "icons/q.png",
+      "short_description": "Costs 5% current health. Hackan winds up and sweeps a half circle for {[20, 30, 40, 50, 60][rank - 1]} physical damage. Enemies at the outer edge are also hit by {[1, 1, 2, 2, 3][rank - 1]} full basic attacks and slowed by {[10, 15, 20, 25, 30][rank - 1]}%, fading over 2 seconds.",
+      "description": "Cost: 5% current health. Cooldown: 12 / 10.5 / 9 / 7.5 / 6s.\nAfter 1s, during which he can move, Hackan sweeps a half circle toward the clicked point, not his current facing, 560 units deep, for 20 / 30 / 40 / 50 / 60 physical damage. Enemies in the outer half (280-560) are also hit by 1 / 1 / 2 / 2 / 3 full basic attacks, with everything an attack does, and are slowed by 10 / 15 / 20 / 25 / 30%, fading over 2s.",
       "cost": "0 if has('hackan_r') else 0.05 * hp",
       "cost_type": "health",
       "cooldown": [
@@ -240,6 +407,14 @@
       "cast_time": 0,
       "effects": [
         {
+          "type": "buff",
+          "target": "self",
+          "id": "hackan_q_charge",
+          "duration": 0.875,
+          "quiet_fx": true,
+          "anim_set": "charge"
+        },
+        {
           "type": "hackan_vfx",
           "fx": "q_charge",
           "at": "self",
@@ -249,14 +424,20 @@
         },
         {
           "type": "delay",
-          "time": 1.0,
+          "time": 0.875,
           "effects": [
             {
               "type": "animation",
               "if": "hp > 0",
-              "action": "cast_q_recast",
-              "windup": 0.08
-            },
+              "clip": "cast_q_recast",
+              "face": "aim"
+            }
+          ]
+        },
+        {
+          "type": "delay",
+          "time": 1.0,
+          "effects": [
             {
               "type": "hackan_vfx",
               "if": "hp > 0",
@@ -277,8 +458,7 @@
                   "type": "damage",
                   "damage_type": "physical",
                   "amount": "[20, 30, 40, 50, 60][rank - 1]",
-                  "vfx": "slash",
-                  "color": "#c8102e"
+                  "vfx": "none"
                 }
               ]
             },
@@ -291,6 +471,18 @@
               "inner_radius": 280,
               "show": false,
               "effects": [
+                {
+                  "type": "slow",
+                  "amount": [
+                    0.1,
+                    0.15,
+                    0.2,
+                    0.25,
+                    0.3
+                  ],
+                  "duration": 2,
+                  "decay": true
+                },
                 {
                   "type": "basic_attack",
                   "count": [
@@ -312,11 +504,12 @@
     },
     "w": {
       "name": "Massacre",
-      "short_description": "Costs 5% current health. Hackan gains a {[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp} shield, {[30, 45, 60, 75, 90][rank - 1]}% attack speed and {[15, 17.5, 20, 22.5, 25][rank - 1]}% move speed for 5 seconds. His attacks shorten this cooldown.",
-      "description": "Cost: 5% current health. Cooldown: 20s.\nFor 5s, Hackan gains a shield of 30 / 45 / 60 / 75 / 90 (+4% max HP), 30 / 45 / 60 / 75 / 90% attack speed and 15 / 17.5 / 20 / 22.5 / 25% move speed.\nEach basic attack reduces this cooldown by 1s.",
+      "icon": "icons/w.png",
+      "short_description": "Costs 5% current health. Hackan gains a {[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp} shield, {[40, 55, 70, 85, 100][rank - 1]}% attack speed and {[10, 12.5, 15, 17.5, 20][rank - 1]}% move speed (15% more while moving toward a visible enemy champion) for 5 seconds. His attacks shorten this cooldown.",
+      "description": "Cost: 5% current health. Cooldown: 22s.\nFor 5s, Hackan gains a shield of 30 / 45 / 60 / 75 / 90 (+4% max HP), 40 / 55 / 70 / 85 / 100% attack speed and 10 / 12.5 / 15 / 17.5 / 20% move speed. While he moves toward an enemy champion in vision within 1500 units, he gains 15% more move speed (25 / 27.5 / 30 / 32.5 / 35% in total).\nEach basic attack reduces this cooldown by 1s.",
       "cost": "0 if has('hackan_r') else 0.05 * hp",
       "cost_type": "health",
-      "cooldown": 20,
+      "cooldown": 22,
       "targeting": "self",
       "cast_time": 0,
       "effects": [
@@ -325,27 +518,29 @@
           "target": "self",
           "id": "hackan_w_shield",
           "amount": "[30, 45, 60, 75, 90][rank - 1] + 0.04 * max_hp",
-          "duration": 5
+          "duration": 5,
+          "quiet": true
         },
         {
           "type": "buff",
           "target": "self",
           "id": "hackan_w",
           "duration": 5,
+          "quiet_fx": true,
           "add": {
             "bonus_attack_speed": [
-              0.3,
-              0.45,
-              0.6,
-              0.75,
-              0.9
+              0.4,
+              0.55,
+              0.7,
+              0.85,
+              1.0
             ],
             "move_speed_bonus": [
+              0.1,
+              0.125,
               0.15,
               0.175,
-              0.2,
-              0.225,
-              0.25
+              0.2
             ]
           }
         },
@@ -358,8 +553,9 @@
     },
     "e": {
       "name": "Bleed with me",
+      "icon": "icons/e.png",
       "short_description": "Costs 5% current health. Hackan slashes a long, thin line for {[20, 30, 40, 50, 60][rank - 1] + 0.2 * ad} physical damage and slows enemies by {[50, 62, 74, 87, 99][rank - 1]}%, fading over 3 seconds.",
-      "description": "Cost: 5% current health. Cooldown: 13 / 11.75 / 10.5 / 9.25 / 8s. Range: 700.\nAfter a 0.4s channel in which he cannot move, Hackan slashes a long, thin line. Enemies hit take 20 / 30 / 40 / 50 / 60 (+20% AD) physical damage and are slowed by 50 / 62 / 74 / 87 / 99%, fading over 3s.",
+      "description": "Cost: 5% current health. Cooldown: 13 / 11.75 / 10.5 / 9.25 / 8s. Range: 700. Width: 70.\nAfter a 0.4s channel in which he cannot move, Hackan slashes a long, thin line. Enemies hit take 20 / 30 / 40 / 50 / 60 (+20% AD) physical damage and are slowed by 50 / 62 / 74 / 87 / 99%, fading over 3s.",
       "cost": "0 if has('hackan_r') else 0.05 * hp",
       "cost_type": "health",
       "cooldown": [
@@ -377,7 +573,7 @@
           "type": "vfx",
           "kind": "line_warn",
           "length": 700,
-          "width": 100,
+          "width": 70,
           "dur": 0.4,
           "color": "#c8102e"
         },
@@ -394,21 +590,20 @@
           "fx": "e_slash",
           "at": "self",
           "len": 700,
-          "w": 100
+          "w": 70
         },
         {
           "type": "beam",
           "from": "caster",
           "length": 700,
-          "width": 100,
+          "width": 70,
           "show": false,
           "effects": [
             {
               "type": "damage",
               "damage_type": "physical",
               "amount": "[20, 30, 40, 50, 60][rank - 1] + 0.2 * ad",
-              "vfx": "slash",
-              "color": "#c8102e"
+              "vfx": "none"
             },
             {
               "type": "slow",
@@ -433,8 +628,9 @@
     },
     "r": {
       "name": "Hackan will Hacken",
-      "short_description": "For 10 seconds, Hackan's abilities cost no health and his passive is {[50, 100, 200][rank - 1]}% stronger. He moves {[25, 50, 100][rank - 1]}% faster, and stuns on him are shorter.",
-      "description": "Cooldown: 120s.\nFor 10s, Hackan's abilities cost no health and his passive is 50 / 100 / 200% stronger. He gains 25 / 50 / 100% move speed, and stuns on him are 25 / 38 / 50% shorter.",
+      "icon": "icons/r.png",
+      "short_description": "For 10 seconds, Hackan's abilities cost no health and his passive is {[50, 75, 100][rank - 1]}% stronger. He moves {[25, 50, 100][rank - 1]}% faster, slows on him are half as strong, and stuns on him are shorter.",
+      "description": "Cooldown: 120s.\nFor 10s, Hackan's abilities cost no health and his passive is 50 / 75 / 100% stronger. He gains 25 / 50 / 100% move speed, stuns on him are 25 / 38 / 50% shorter, and every slow on him is half as strong (50% slow resist).",
       "cost": 0,
       "cooldown": 120,
       "targeting": "self",
@@ -445,6 +641,7 @@
           "target": "self",
           "id": "hackan_r",
           "duration": 10,
+          "quiet_fx": true,
           "add": {
             "move_speed_bonus": [
               0.25,
@@ -455,7 +652,8 @@
               0.25,
               0.38,
               0.5
-            ]
+            ],
+            "slow_resist": 0.5
           },
           "anim_set": "rage"
         },

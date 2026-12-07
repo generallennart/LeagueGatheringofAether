@@ -897,6 +897,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					s.attack.rank = int(ctx.get("rank", 1))
 				if e.has("anim_set"):
 					s.anim_set = str(e.anim_set)
+				if bool(e.get("quiet_fx", false)):
+					s.quiet_fx = true
 				_add(u, s, e, ctx)
 				var c := _caster(ctx)
 				if c and u != c and u.is_champion and u.team == c.team:
@@ -971,6 +973,12 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 		"animation":
 			var c := _caster(ctx)
 			if c and not c.dead:
+				# "face": "aim" turns the caster toward the cast's aim first (a delayed swing that goes where it was aimed).
+				if str(e.get("face", "")) == "aim":
+					if ctx.get("dir") is Vector2 and (ctx.dir as Vector2).length_squared() > 0.01:
+						c.face(c.global_position + (ctx.dir as Vector2) * 100.0)
+					elif ctx.get("pos") is Vector2 and (ctx.pos as Vector2).distance_to(c.global_position) > 5.0:
+						c.face(ctx.pos)
 				if e.has("clip"):
 					c.play_clip(str(e.clip), num(e.get("windup"), ctx, 0.0), bool(e.get("hold", false)))
 				else:

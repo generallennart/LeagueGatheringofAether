@@ -2965,7 +2965,11 @@ func die(killer = null) -> void:
 		damagers.clear()
 		last_champion_hit = null
 		sion.form = SionKit.ALIVE
-		world.fx("death", {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id})
+		# rules "death_fx": "quiet" leaves out the engine's death smoke (the champion's own death clip + VFX layer show it).
+		var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
+		if str(_rules().get("death_fx", "")) == "quiet":
+			dfx.q = true
+		world.fx("death", dfx)
 		return
 	super.die(killer)
 

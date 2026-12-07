@@ -1192,7 +1192,11 @@ func die(killer = null) -> void:
 	flags = F_DEAD
 	if is_structure:
 		collision_layer = 0
-	world.fx("death", {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id})
+	# rules "death_fx": "quiet": no engine death smoke (the champion's death clip and VFX layer carry it).
+	var dfx := {"p": global_position, "r": radius, "c": color, "k": kind, "v": net_id}
+	if str(_rules().get("death_fx", "")) == "quiet":
+		dfx.q = true
+	world.fx("death", dfx)
 	# Kill/takedown triggers may still look at the victim's marks; clear them afterwards.
 	world.on_unit_died(self, killer if is_instance_valid(killer) else null)
 	statuses = statuses.filter(func(s): return s.get("persist", false))
@@ -1480,7 +1484,8 @@ func _compute_flags() -> int:
 			"silence": f |= F_SILENCE
 			"invulnerable": f |= F_INVULN
 			"buff":
-				if not s.get("hidden", false):
+				# "quiet_fx" buffs (the kit's VFX layer shows them) set no flag: no status particles, here and on guests.
+				if not s.get("hidden", false) and not s.get("quiet_fx", false):
 					f |= F_DEBUFF if is_instance_valid(s.source) and s.source.team != team else F_BUFF
 			"dot": f |= F_DOT
 			"hot": f |= F_HOT
@@ -1963,7 +1968,8 @@ func _update_ghost_hp(delta: float) -> void:
 	_ghost_hold -= delta
 	if _ghost_hold <= 0.0:
 		hp_ghost = move_toward(hp_ghost, hp, stats.max_hp * 0.9 * delta)
-	var shielded := shield > 0.0 and not dead
+	# Only shields that show (shield_guard; also right on guests): "quiet" shields are drawn by the kit's VFX layer.
+	var shielded := shield_guard > 0.0 and not dead
 	var seen := visible and modulate.a > 0.5
 	if not seen:
 		pass
@@ -2435,7 +2441,11 @@ func _present(c: Dictionary, frame: int, delta: float) -> void:
 	if _stop > 0.0:
 		sprite.position += Vector2(randf_range(-2.0, 2.0), randf_range(-1.0, 1.0))
 	sprite.scale = Vector2.ONE * info.scale * stats.size * _squash_scale()
-	sprite.modulate = Color(2.2, 2.2, 2.2) if flash > 0.0 else _tint()
+	if flash > 0.0:
+		var hf := _hit_flash()
+		sprite.modulate = Color(hf, hf, hf)
+	else:
+		sprite.modulate = _tint()
 	sprite.visible = not dead or info.clips.has("death")
 	_presented = true
 	if _fade != null and _fade.visible:
@@ -2540,7 +2550,7 @@ func body_color() -> Color:
 			c = c * it
 	if flags & F_SLOW:
 		c = c.lerp(Color(0.5, 0.7, 1.0), 0.3)
-	return c.lerp(Color.WHITE, 0.7) if flash > 0.0 else c
+	return c.lerp(Color.WHITE, clampf(0.7 * (_hit_flash() - 1.0) / 1.2, 0.0, 1.0)) if flash > 0.0 else c
 
 
 func _draw() -> void:
@@ -2560,6 +2570,19 @@ func _draw() -> void:
 	_draw_extra()
 
 
+## The character's rules (empty for units without a definition, e.g. minions).
+func _rules() -> Dictionary:
+	var dd = get("def")
+	return dd.rules if dd is Dictionary and dd.get("rules") is Dictionary else {}
+
+
+## Brightness of the hit flash (sprite modulate while `flash` runs): 2.2, or the character's rules "hit_flash"
+## (1.0 = no flash; dark sprites that the default washes out use ~1.3-1.5). Only read while a flash runs.
+func _hit_flash() -> float:
+	var v = _rules().get("hit_flash")
+	return maxf(float(v), 1.0) if v is float or v is int else 2.2
+
+
 func _draw_windup() -> void:
 	if dead or windup_left <= 0.0:
 		return
@@ -2567,11 +2590,11 @@ func _draw_windup() -> void:
 	var col := Color(1.0, 0.42, 0.20, 0.9) if anim == ANIM_CAST else Color(1.0, 0.81, 0.35, 0.9)
 	var r := (maxf(radius, Content.CHAMPION_ART_HEIGHT * 0.5 * stats.size) if is_champion else radius) + 9.0
 	# A character's rules "windup_style": {"color": "#8fe3c8", "thin": true} draws its cast ring in its own colour, as a thin
-	# progress ring without the filled disc (Wynn's 5 s E). The progress stays readable for everyone.
-	var dd = get("def")
-	var ws = dd.get("rules", {}).get("windup_style") if dd is Dictionary and dd.get("rules") is Dictionary else null
+	# progress ring without the filled disc (Wynn's 5 s E). The progress stays readable for everyone. With "attacks": true
+	# the basic-attack wind-up ring uses it too (otherwise attacks keep the shared yellow ring).
+	var ws = _rules().get("windup_style")
 	var thin := false
-	if ws is Dictionary and anim == ANIM_CAST:
+	if ws is Dictionary and (anim == ANIM_CAST or bool(ws.get("attacks", false))):
 		col = Color.from_string(str(ws.get("color", "#ff6b33")), col)
 		col.a = 0.9
 		thin = bool(ws.get("thin", false))
