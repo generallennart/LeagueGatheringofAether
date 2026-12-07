@@ -529,26 +529,32 @@ STANCE = dict(spine=(14.0, 0, 0), chest=(0, 0, -18.0), hips=(0, 0, -10.0), thigh
               thigh_R=(14.0, 10.0, 0), knee_R=(26.0, 0, 0), hips_z=-0.08, shoulder_L=(-40.0, -30.0, 0), elbow_L=(-50.0, 0, 0))
 
 
+WR_WIND = (0.0, 0.0, -30.0)
+WR_CUT = (-90.0, 0.0, 0.0)
+
+
 def a_attack(t):
-    # Reverse-grip horizontal slash: wind the blade back, rip it across in front of him.
+    # Reverse-grip ripping slash: the fist crosses to his left shoulder, then he steps in and rips the arm out
+    # straight across the front, wrist rolled so the blade stands out past the fist and cuts a wide arc.
     wind = P(**STANCE)
-    wind.update(shoulder_R=(-60.0, 70.0, 20.0), elbow_R=(-110.0, 0, 0), wrist_R=(0, 0, -30.0), chest=(0, 0, 30.0))
+    wind.update(shoulder_R=(-80.0, 0, 70.0), elbow_R=(-75.0, 0, 0), wrist_R=WR_WIND, chest=(0, 0, 34.0), hips=(0, 0, 8.0))
     cut = P(**STANCE)
-    cut.update(shoulder_R=(-85.0, -40.0, -20.0), elbow_R=(-20.0, 0, 0), wrist_R=(0, 0, 40.0), chest=(0, 0, -40.0), hips_y=-0.06,
-               glow=0.4)
-    after = dict(cut, shoulder_R=(-70.0, -55.0, -10.0), elbow_R=(-40.0, 0, 0))
-    p = keyed(t, [(0.0, P(**STANCE)), (0.35, wind), (0.5, cut), (0.66, after), (1.0, P(**STANCE))])
+    cut.update(shoulder_R=(-90.0, 0, 6.0), elbow_R=(-3.0, 0, 0), wrist_R=WR_CUT, chest=(0, 0, -14.0), hips_y=-0.06,
+               root_fy=0.28, spine=(20.0, 0, 0), glow=0.5)
+    after = dict(cut, shoulder_R=(-84.0, 0, -80.0), elbow_R=(-8.0, 0, 0), chest=(0, 0, -42.0), root_fy=0.22)
+    p = keyed(t, [(0.0, P(**STANCE)), (0.36, wind), (0.538, cut), (0.68, after), (1.0, P(**STANCE))])
     return coat_follow_legs(flutter(p, t, 1.0, 0.3))
 
 
 def a_attack2(t):
-    # Backhand rising slash, a half spin.
+    # Backhand rising slash with a half spin: low on his right, up and across to his upper left at full stretch.
     wind = P(**STANCE)
-    wind.update(shoulder_R=(10.0, -30.0, 0), elbow_R=(-120.0, 0, 0), chest=(0, 0, -36.0), spin=-20.0)
+    wind.update(shoulder_R=(-30.0, 0, -80.0), elbow_R=(-40.0, 0, 0), wrist_R=WR_WIND, chest=(0, 0, -40.0), spin=-20.0)
     cut = P(**STANCE)
-    cut.update(shoulder_R=(-150.0, 50.0, 0), elbow_R=(-10.0, 0, 0), chest=(-4.0, 0, 26.0), spin=10.0, hips_y=-0.05, glow=0.4,
-               spine=(4.0, 0, 0))
-    p = keyed(t, [(0.0, P(**STANCE)), (0.33, wind), (0.5, cut), (0.66, dict(cut, elbow_R=(-40.0, 0, 0))), (1.0, P(**STANCE))])
+    cut.update(shoulder_R=(-118.0, 0, 12.0), elbow_R=(-3.0, 0, 0), wrist_R=WR_CUT, chest=(-4.0, 0, 18.0), spin=6.0,
+               hips_y=-0.05, glow=0.5, spine=(10.0, 0, 0), root_fy=0.26)
+    after = dict(cut, shoulder_R=(-150.0, 0, 60.0), elbow_R=(-14.0, 0, 0), chest=(-4.0, 0, 34.0), root_fy=0.2)
+    p = keyed(t, [(0.0, P(**STANCE)), (0.36, wind), (0.538, cut), (0.68, after), (1.0, P(**STANCE))])
     return coat_follow_legs(flutter(p, t, 1.0, 0.3))
 
 

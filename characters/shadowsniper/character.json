@@ -11,12 +11,13 @@
     "top": 73.5,
     "filter": "linear",
     "blend": 0.12,
+    "sockets": "sockets.json",
     "animations": {
       "idle": {"sheet": "sprites/idle.webp", "frame_width": 159, "frame_height": 160, "frames": 16, "fps": 10},
       "fidget": {"sheet": "sprites/fidget.webp", "frame_width": 159, "frame_height": 160, "frames": 18, "fps": 10},
       "walk": {"sheet": "sprites/walk.webp", "frame_width": 159, "frame_height": 160, "frames": 16, "fps": 14, "speed": 200},
       "run": {"sheet": "sprites/run.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 20, "speed": 380},
-      "attack": [{"sheet": "sprites/attack.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7}, {"sheet": "sprites/attack2.webp", "frame_width": 159, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7}],
+      "attack": [{"sheet": "sprites/attack.webp", "frame_width": 160, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7, "trail": {"from": 5, "to": 9, "fade": 0.2, "width": 0.7, "style": "smear", "color": "#b8bcc8b8", "rim": "#ff1e30e6", "core": "#fff0f0", "glow": 10}}, {"sheet": "sprites/attack2.webp", "frame_width": 160, "frame_height": 160, "frames": 14, "fps": 22, "hit": 7, "trail": {"from": 5, "to": 9, "fade": 0.2, "width": 0.7, "style": "smear", "color": "#b8bcc8b8", "rim": "#ff1e30e6", "core": "#fff0f0", "glow": 10}}],
       "attack_finisher": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "frames": 24, "fps": 24, "hit": 12},
       "strike_draw": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 0, "frames": 6, "fps": 24, "hit": 5, "ignore_cc": true},
       "strike_flight": {"sheet": "sprites/attack_finisher.webp", "frame_width": 192, "frame_height": 224, "start": 6, "frames": 2, "fps": 24, "hit": 0, "land": 2, "ignore_cc": true},
@@ -156,7 +157,9 @@
   },
   "attack": {
     "ranged": false,
-    "hit_vfx": "slash2_c2"
+    "hit_vfx": "slash2_c2",
+    "lunge": {"max": 28, "max_vertical": 40, "bite": 10},
+    "impact": "contact"
   },
   "passive": {
     "name": "Blood Tanto",
