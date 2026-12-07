@@ -67,6 +67,7 @@ func setup(d: Dictionary) -> void:
 	look = str(d.get("look", ""))
 	if d.get("look_state") is Dictionary:   # starting data for a kit look (sent to every peer with the spawn)
 		look_state = d.look_state.duplicate()
+	look_state["src"] = int(d.get("src", 0))   # net id of the caster (host and clients), for kit looks
 	net_from = global_position
 	net_to = global_position
 	rotation = dir.angle()

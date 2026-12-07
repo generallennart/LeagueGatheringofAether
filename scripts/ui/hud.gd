@@ -1546,6 +1546,8 @@ func _draw_slot(c: Control, slot: String) -> void:
 		var ab = ch.active_ability(slot)
 		if ab != null:
 			icon = ab.icon
+			if ch.slot_marks.has(slot) and ab.get("icon_marked") != null:
+				icon = ab.icon_marked
 			nm = ab.name
 	var cd: float = ch.cooldowns.get(slot, 0.0) if slot != "p" else 0.0
 	# A recast that ignores the cooldown (Ava's "WEAPON") is usable now: don't grey the slot out.
