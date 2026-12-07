@@ -23,7 +23,7 @@ const SUGGESTION_INTERVAL_MS := 3000
 const TEAM_NAMES := ["Blue", "Red", "Neutral"]
 const TEAM_COLORS := [Color("4d8dff"), Color("ff5a4d"), Color("bbbbbb")]
 const SETTINGS_PATH := "user://settings.cfg"
-const TEST_HARNESSES := ["selftest", "itemtest", "inputtest", "actiontest", "aitest"]   # scripts/<name>.gd, run with --<name>
+const TEST_HARNESSES := ["selftest", "itemtest", "inputtest", "actiontest", "aitest", "sizetest"]   # scripts/<name>.gd, run with --<name>
 
 var player_name := "Player"
 var last_ip := "127.0.0.1"

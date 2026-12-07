@@ -7,7 +7,16 @@ const TURRET_ART := preload("res://assets/structures/turret.svg")
 const NEXUS_ART := preload("res://assets/structures/nexus.svg")
 const CRYSTAL_ART := preload("res://assets/structures/crystal.svg")
 const TURRET_ART_SIZE := Vector2(120, 140)
-const TURRET_ART_SCALE := 1.4
+## League-like proportions: a turret stands about 2.3x as tall as a champion (372 world units for the art's
+## 124 unit tall body at radius 88, League's turret gameplay radius), the Nexus is a big building and the
+## Inhibitor a wide crystal. These only change drawing; reach and footprints are set below.
+const TURRET_ART_SCALE := 3.0
+const TURRET_RADIUS := 88.0
+const NEXUS_ART_SCALE := 1.9
+const INHIBITOR_ART_SCALE := 1.7
+## Stone base that blocks movement like terrain, while the structure stands and after it falls (its rubble).
+## Map.build adds these to the path grid, the static bodies and is_wall (see footprint_of).
+const FOOTPRINTS := {"tower": 100.0, "nexus_turret": 100.0, "inhibitor": 60.0, "nexus": 120.0}
 const NEXUS_ART_SIZE := Vector2(208, 146)
 const NEXUS_CORE_Y := -77.0
 
@@ -58,8 +67,9 @@ func setup(d: Dictionary) -> void:
 		base_stats.magic_resist = base_stats.armor
 		base_stats.attack_damage = 182.0 if order == 0 and not is_nexus_turret else 195.0
 		base_stats.attack_speed = 0.833
-		base_stats.attack_range = 750.0
-		base_radius = 38.0
+		# League's 750 range, measured from the turret's edge as before: 750 + the old radius 38 = 700 + 88.
+		base_stats.attack_range = 700.0
+		base_radius = TURRET_RADIUS
 		display_name = "Nexus Turret" if is_nexus_turret else "Turret"
 	var stat_key := "nexus_stats" if is_nexus else ("inhibitor_stats" if is_inhibitor else "tower_stats")
 	var ov = world.map.data.get(stat_key, {})
@@ -165,16 +175,38 @@ func bar_height() -> float:
 
 func bar_top() -> float:
 	if is_inhibitor:
-		return -radius * 2.35 - 10.0
+		return -radius * 2.35 * INHIBITOR_ART_SCALE - 10.0
 	return -(142.0 if is_nexus else 114.0) * _art_scale() - 10.0
 
 
+## How tall the turret is drawn, in world units (the art spans y 9..133 of its 140 unit view box).
+func art_height() -> float:
+	return 124.0 * _art_scale()
+
+
+## Radius of the stone base that blocks movement, alive or destroyed (Map adds it to the terrain).
+func footprint_radius() -> float:
+	return footprint_of(str(kind_name()))
+
+
+func kind_name() -> String:
+	return "nexus" if is_nexus else ("inhibitor" if is_inhibitor else ("nexus_turret" if is_nexus_turret else "tower"))
+
+
+static func footprint_of(structure_kind: String) -> float:
+	return float(FOOTPRINTS.get(structure_kind, FOOTPRINTS.tower))
+
+
 func _art_scale() -> float:
-	return radius / 62.0 if is_nexus else TURRET_ART_SCALE * radius / 38.0
+	if is_nexus:
+		return NEXUS_ART_SCALE * radius / 62.0
+	if is_inhibitor:
+		return INHIBITOR_ART_SCALE * radius / 38.0
+	return TURRET_ART_SCALE * radius / TURRET_RADIUS
 
 
 func _turret_core() -> Vector2:
-	return Vector2(0, -radius * 1.75 * TURRET_ART_SCALE)
+	return Vector2(0, -66.5 * _art_scale())   # the crystal socket of the art (y 47 of its view box)
 
 
 func _ready() -> void:
@@ -188,7 +220,7 @@ func _ready() -> void:
 	if is_nexus:
 		glow.position = _nexus_core()
 	elif is_inhibitor:
-		glow.position = Vector2(0, -radius * 1.75)
+		glow.position = Vector2(0, -radius * 1.75 * _art_scale())
 	else:
 		glow.position = _turret_core()
 	add_child(glow)
@@ -199,19 +231,18 @@ func _process(delta: float) -> void:
 	glow.visible = not dead
 	var pulse := 0.5 + 0.5 * sin(life * (2.0 if is_nexus else 3.0))
 	glow.modulate = Color(team_color().lightened(0.2), 0.45 + 0.25 * pulse)
-	var glow_size := 3.2 if is_nexus else (1.9 if is_inhibitor else 1.9 * TURRET_ART_SCALE)
-	glow.scale = Vector2.ONE * radius * glow_size / 64.0 * (0.9 + 0.15 * pulse)
+	# Glow diameter in art units: Nexus 198, Inhibitor 72 per 38 radius, turret 72 (the art's crystal socket).
+	var glow_px := 198.0 if is_nexus else (72.0 * radius / 38.0 if is_inhibitor else 72.0)
+	glow.scale = Vector2.ONE * glow_px * _art_scale() / 64.0 * (0.9 + 0.15 * pulse)
 	if is_nexus:
 		glow.position.y = _nexus_core().y
 
 
 func _draw_body() -> void:
 	var tc := team_color()
-	var r := radius
+	var r := radius * (INHIBITOR_ART_SCALE if is_inhibitor else 1.0)
 	if dead:
-		for st in [[Vector2(-0.4, 0.2), 0.45], [Vector2(0.35, 0.3), 0.4], [Vector2(0, -0.1), 0.5], [Vector2(0.5, -0.25), 0.3]]:
-			draw_circle(st[0] * r, st[1] * r, Color(0.32, 0.32, 0.35))
-			draw_circle(st[0] * r + Vector2(-2, -3), st[1] * r * 0.6, Color(0.42, 0.42, 0.45))
+		_draw_rubble()
 		return
 	var c := tc.lerp(Color.WHITE, 0.55) if flash > 0.0 else tc
 	var stone := Color(0.42, 0.42, 0.47) if flash <= 0.0 else Color(0.8, 0.8, 0.85)
@@ -230,6 +261,50 @@ func _draw_body() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(0, -h), Vector2(r * 0.42, -r * 0.2), Vector2(0, -r * 0.05)]), c.lightened(0.35))
 	else:
 		_draw_turret_art(c)
+
+
+## A fallen structure leaves its stone base and broken stumps behind (they keep blocking movement, see FOOTPRINTS).
+func _draw_rubble() -> void:
+	var dark := Color(0.5, 0.5, 0.56)
+	if is_nexus or is_inhibitor:
+		var r := footprint_radius()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.55))
+		draw_circle(Vector2(0, 6), r * 1.15, Color(0.04, 0.05, 0.08, 0.45))
+		draw_circle(Vector2.ZERO, r, Color(0.3, 0.31, 0.36))
+		draw_circle(Vector2(0, -4), r * 0.82, Color(0.4, 0.41, 0.47))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_stones(r * 0.8, Color(team_color().darkened(0.55), 1.0))
+		return
+	# The art's stone plinth (view box rows 84..140) stays as it was, darkened; the tower above it is gone.
+	var s := _art_scale()
+	var core := _turret_core()
+	var top := core + Vector2(-60, -47 + 84) * s
+	var tex_size := TURRET_ART.get_size()
+	draw_texture_rect_region(TURRET_ART, Rect2(top, Vector2(120, 56) * s), Rect2(0, tex_size.y * 84.0 / 140.0, tex_size.x, tex_size.y * 56.0 / 140.0), dark)
+	_draw_stones(30.0 * s, Color(team_color().darkened(0.6), 1.0))
+
+
+## Broken pillar stumps and loose blocks scattered over the base (fixed layout, so every peer draws the same).
+func _draw_stones(spread: float, accent: Color) -> void:
+	var stone := Color(0.36, 0.37, 0.43)
+	var lit := Color(0.55, 0.56, 0.62)
+	var stumps := [[Vector2(-0.45, -0.25), 0.34, 0.9], [Vector2(0.5, -0.2), 0.3, 0.7], [Vector2(-0.05, -0.45), 0.4, 1.2]]
+	for st in stumps:
+		var p: Vector2 = st[0] * spread
+		var w: float = st[1] * spread
+		var h: float = st[2] * spread
+		draw_rect(Rect2(p + Vector2(-w * 0.5, -h), Vector2(w, h)), stone)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-w * 0.5, -h), p + Vector2(w * 0.5, -h * 0.82),
+			p + Vector2(w * 0.1, -h - w * 0.35)]), lit)
+		draw_line(p + Vector2(-w * 0.5, -h * 0.4), p + Vector2(w * 0.5, -h * 0.4), accent, maxf(w * 0.12, 1.5))
+	var blocks := [[Vector2(-0.8, 0.15), 0.16], [Vector2(0.75, 0.2), 0.2], [Vector2(0.2, 0.35), 0.14], [Vector2(-0.3, 0.4), 0.12],
+		[Vector2(0.95, -0.05), 0.1], [Vector2(-1.0, -0.1), 0.12], [Vector2(0.35, -0.05), 0.11]]
+	for b in blocks:
+		var c: Vector2 = b[0] * spread
+		var h: float = b[1] * spread
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-h, 0), c + Vector2(-h * 0.6, -h), c + Vector2(h * 0.7, -h * 0.8),
+			c + Vector2(h, 0), c + Vector2(0, h * 0.4)]), stone)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.6, -h), c + Vector2(h * 0.7, -h * 0.8), c + Vector2(0, -h * 0.4)]), lit)
 
 
 func _draw_turret_art(c: Color) -> void:

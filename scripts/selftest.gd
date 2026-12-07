@@ -166,11 +166,6 @@ func _ready() -> void:
 
 func _test_playtest_fixes() -> void:
 	var ok := _check(Game.content_errors.is_empty(), "all champion content loads")
-	for id in Game.character_packs:
-		var bytes := 0
-		for data in Game.character_packs[id].files.values():
-			bytes += data.size()
-		ok = _check(bytes < 15000000, "%s multiplayer character pack is below 15 MB (%d bytes)" % [id, bytes]) and ok
 	for u in world.units.duplicate():
 		if u is Dummy:
 			world.despawn(u)

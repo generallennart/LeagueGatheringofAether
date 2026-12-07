@@ -29,6 +29,9 @@ var lane_order: Array = []     # lane per player slot of a team (-1 = jungle), c
 var lane_names: Array = []
 var lane_width := 75.0         # visual half width of the lane paths
 var structures: Array = []
+## Stone bases of the structures, [center, radius]: solid like walls for movement and pathing (not for sight),
+## standing or destroyed, like League's turret rubble (Tower.FOOTPRINTS).
+var footprints: Array = []
 var dummies: Array = []
 var wave_interval := 30.0
 var first_wave := 65.0
@@ -156,6 +159,8 @@ func build(d: Dictionary) -> void:
 		wave_ranged = int(wv.get("ranged", wave_ranged))
 		rift_waves = bool(wv.get("rift", false))
 	fountain_radius = float(d.get("fountain_radius", fountain_radius))
+	for st in structures:
+		footprints.append([st.pos, Tower.footprint_of(str(st.kind))])
 	var pt := Time.get_ticks_usec()
 	_build_bodies()
 	if Perf.on:
@@ -299,6 +304,13 @@ func _build_bodies() -> void:
 		var cp := CollisionPolygon2D.new()
 		cp.polygon = p
 		body.add_child(cp)
+	for fp in footprints:
+		var cs := CollisionShape2D.new()
+		var sh := CircleShape2D.new()
+		sh.radius = fp[1]
+		cs.shape = sh
+		cs.position = fp[0]
+		body.add_child(cs)
 
 
 func _build_grid() -> void:
@@ -321,9 +333,15 @@ func _build_grid() -> void:
 			astar.fill_solid_region(Rect2i(span.x, span.z, span.y - span.x + 1, 1), true)
 			for i in range(span.z * cols + span.x, span.z * cols + span.y + 1):
 				_solid[i] = 1
-	for s in structures:
-		var rad: float = (62.0 if s.kind == "nexus" else 38.0) * 0.8
-		_fill(Rect2(s.pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0))
+	for fp in footprints:
+		# Cells whose centre a champion's centre can't reach: the base grown by MARGIN, like walls.
+		var rad: float = fp[1] + MARGIN
+		var c0 := cell_of(fp[0] - Vector2(rad, rad))
+		var c1 := cell_of(fp[0] + Vector2(rad, rad))
+		for x in range(c0.x, c1.x + 1):
+			for y in range(c0.y, c1.y + 1):
+				if ((Vector2(x, y) + Vector2(0.5, 0.5)) * CELL).distance_to(fp[0]) <= rad:
+					_block(Vector2i(x, y), true)
 	for x in cols:
 		_block(Vector2i(x, 0), true)
 		_block(Vector2i(x, rows - 1), true)
@@ -460,6 +478,9 @@ func is_wall(p: Vector2) -> bool:
 		return true
 	for r in walls:
 		if r.has_point(p):
+			return true
+	for fp in footprints:
+		if p.distance_to(fp[0]) < fp[1]:
 			return true
 	for i in polys.size():
 		if poly_boxes[i].has_point(p) and Geometry2D.is_point_in_polygon(p, polys[i]):

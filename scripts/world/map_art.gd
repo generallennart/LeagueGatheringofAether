@@ -72,12 +72,12 @@ func build(m: GameMap) -> void:
 		add_child(sparks)
 
 
-## What the layout depends on, as one hash: this script, the map script, the engine version and the map itself.
+## What the layout depends on, as one hash: this script, the map and tower scripts (structure footprints), the engine version and the map itself.
 ## Empty when the scripts can't be read (then nothing is kept on disk).
 func _layout_stamp() -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
-	for file in ["res://scripts/world/map_art.gd", "res://scripts/world/map.gd"]:
+	for file in ["res://scripts/world/map_art.gd", "res://scripts/world/map.gd", "res://scripts/units/tower.gd"]:
 		var source := FileAccess.get_file_as_bytes(file)
 		if source.is_empty():
 			return ""
@@ -190,7 +190,7 @@ func _make_shapes() -> void:
 				paths.append([PackedVector2Array([hub, e]), 62.0])
 		var parts: Array = [_circle(sp, clampf(map.fountain_radius * 0.56, 90.0, 160.0), 48)]
 		if nexus[t] != null:
-			parts.append(_circle(hub, 108.0, 40))
+			parts.append(_circle(hub, 108.0 * Tower.NEXUS_ART_SCALE, 40))
 			parts.append_array(_offset_line(PackedVector2Array([sp, hub]), 74.0))
 		for p in _union(parts):
 			plazas.append([t, _grow(p, 9.0), p])
@@ -572,7 +572,7 @@ func _free(p: Vector2, m: float, walls := true) -> bool:
 		if p.distance_to(map.spawns[t]) < map.fountain_radius + m or p.distance_to(map.shops[t]) < 110.0 + m:
 			return false
 	for st in map.structures:
-		if p.distance_to(st.pos) < (120.0 if st.kind == "nexus" else 60.0) + m:
+		if p.distance_to(st.pos) < Tower.footprint_of(str(st.kind)) * 1.7 + m:
 			return false
 	for d in map.dummies:
 		if p.distance_to(d) < 44.0 + m:
@@ -671,13 +671,15 @@ func _draw_paths(c: CanvasItem) -> void:
 	for st in map.structures:
 		var tc: Color = Game.TEAM_COLORS[st.team]
 		if st.kind == "nexus":
-			c.draw_arc(st.pos, 96.0, 0.0, TAU, 64, Color(tc, 0.5), 4.0)
+			c.draw_arc(st.pos, 96.0 * Tower.NEXUS_ART_SCALE, 0.0, TAU, 64, Color(tc, 0.5), 4.0)
 			for i in 6:
-				var q: Vector2 = st.pos + Vector2.from_angle(TAU * i / 6.0) * 96.0
+				var q: Vector2 = st.pos + Vector2.from_angle(TAU * i / 6.0) * 96.0 * Tower.NEXUS_ART_SCALE
 				c.draw_colored_polygon(_circle(q, 8.0, 4), Color(tc.lightened(0.35), 0.8))
 		else:
-			c.draw_colored_polygon(_circle(st.pos, 57.0, 8, PI / 8.0), edge)
-			_tiled(c, _circle(st.pos, 53.0, 8, PI / 8.0), tex.stone, Color(0.92, 0.92, 0.92).lerp(tc, 0.12))
+			# Paved ground around the structure's stone base (Tower.FOOTPRINTS), wider than the part that blocks.
+			var pad: float = Tower.footprint_of(str(st.kind)) * 1.6
+			c.draw_colored_polygon(_circle(st.pos, pad + 4.0, 8, PI / 8.0), edge)
+			_tiled(c, _circle(st.pos, pad, 8, PI / 8.0), tex.stone, Color(0.92, 0.92, 0.92).lerp(tc, 0.12))
 	for t in 2:
 		var tc: Color = Game.TEAM_COLORS[t]
 		var sp: Vector2 = map.spawns[t]

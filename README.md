@@ -560,6 +560,11 @@ Looks: `--models` draws characters that have a 3D model from it (see MODDING.md,
 turns the compact character textures off or on, `--compact_now` makes all of them and quits.
 AI tests: `--aitest=dodge --difficulty=scripting --char=sir_bonk --shooter=gizmo --slot=q` (how many perfectly
 led skillshots hit the bot) and `--aitest=watch` (bot stats and AI time per frame during a match).
+Sizes: `--auto=practice --map=rift --sizetest [--only=hackan,g] [--dead_tower]` lines up the champions, the four
+lane minions and a turret and prints their drawn heights against the median champion (League-like: minions about
+0.6x, super minions about 1x, turrets about 2.3x); with a window and `--cam=6750,8650 --zoom=0.6 --shots=3` it takes
+a picture. Turrets, inhibitors and the Nexus stand on stone bases that block movement like walls, also after they
+fall (`Tower.FOOTPRINTS`).
 Settings and key bindings are saved in Godot's user folder (`settings.cfg`; on Windows
 `%APPDATA%\Godot\app_userdata\CusOba`).
 

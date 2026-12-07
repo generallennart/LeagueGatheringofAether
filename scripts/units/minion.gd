@@ -30,7 +30,12 @@ const BODY_ART := [
 	},
 ]
 const ART_ANCHOR := Vector2(0.5, 0.625)
-const ART_SCALE := 3.3            # drawn sprite side per unit of gameplay radius (champion-like proportions)
+## Share of each sheet's height that has the body in it (sizetest reports drawn heights from it).
+const ART_VISIBLE := {"melee": 68.0 / 144.0, "ranged": 79.0 / 144.0, "siege": 75.0 / 144.0, "super": 80.0 / 144.0}
+const ART_SCALE := 3.3            # drawn sprite side per unit of gameplay radius
+## Drawing only (gameplay radii stay League's): League-like heights next to a champion (~165 units of body):
+## melee/caster ~0.6x, siege ~0.85x, super about as tall as a champion. Check with --sizetest.
+const ART_SIZE := {"melee": 1.25, "ranged": 1.25, "siege": 1.25, "super": 1.45}
 
 ## League's lane minions (patch 14+). Radii are League's gameplay radii; XP is the full award
 ## (World applies League's solo / shared multipliers).
@@ -300,7 +305,7 @@ func attack_damage_against(t) -> float:
 
 func _draw_body() -> void:
 	if body_texture != null:
-		var size := Vector2.ONE * radius * ART_SCALE
+		var size := Vector2.ONE * _art_side()
 		var tint := Color(0.8, 0.9, 1.0) if flags & F_SLOW else Color.WHITE
 		if flash > 0.0:
 			tint *= Color(1.6, 1.6, 1.6)
@@ -342,6 +347,15 @@ func _draw_body() -> void:
 	draw_circle(Vector2(f * r * 0.02, -r * 0.3), 1.8, Color(0.05, 0.05, 0.08))
 
 
+## How tall the body art is drawn, in world units (the visible part of the 144 px sheet).
+func art_height() -> float:
+	return _art_side() * float(ART_VISIBLE.get(minion_type, 0.5))
+
+
+func _art_side() -> float:
+	return radius * ART_SCALE * float(ART_SIZE.get(minion_type, 1.0))
+
+
 func bar_width() -> float:
 	return 54.0 if radius < 60.0 else 72.0
 
@@ -351,4 +365,4 @@ func bar_height() -> float:
 
 
 func bar_top() -> float:
-	return -radius * 1.35 - 18.0 if body_texture != null else super.bar_top()
+	return -_art_side() * 0.41 - 18.0 if body_texture != null else super.bar_top()
