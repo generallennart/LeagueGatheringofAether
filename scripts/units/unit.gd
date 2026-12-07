@@ -1398,6 +1398,8 @@ func recompute_stats() -> void:
 		st.size = float(st.get("size", 1.0)) + float(st.get(k, 0.0)) * float(size_from_stats[k])
 	_finish_attack_speed(st)
 	slow = minf(slow + slow_add, 0.99)
+	# Stat "slow_reduction": every slow on the unit is that many points weaker (0.5 = a 100% slow acts as 50%; Hackan's R).
+	slow = maxf(slow - float(st.get("slow_reduction", 0.0)), 0.0)
 	slow *= 1.0 - clampf(st.slow_resist, 0.0, 1.0)
 	var ms: float = st.move_speed * maxf(1.0 + st.move_speed_bonus, 0.0) * (1.0 - slow)
 	if self is Champion and self.rune_state != null and self.rune_state.has(8234):

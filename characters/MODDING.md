@@ -1242,6 +1242,8 @@ See `characters/margulon/TEST.md`.
   (the green-yellow specks) on the host or on guests. Limitation: the flag is all guests get, so the small `buff` icon
   over the health bar goes too while only quiet buffs are up; the buff stays in the owner's buff row. Another normal
   buff on the unit still shows both. Hackan's Q charge, W and R buffs.
+- **Stat `slow_reduction`** (in a buff's `add`): every slow on the unit is that many points weaker, never below 0
+  (0.5 turns a 100% slow into 50% and removes a 40% slow; Hackan's R).
 - **`rules.death_fx`** `"quiet"`: no engine death smoke for this champion (its death clip and VFX layer carry the
   moment; Hackan).
 - **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
