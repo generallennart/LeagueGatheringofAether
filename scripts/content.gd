@@ -74,7 +74,7 @@ const EFFECT_TYPES := [
 ]
 const NESTED_KEYS := ["effects", "on_hit", "on_end", "on_expire", "on_death", "options", "on_complete", "on_break", "on_wall"]
 ## Optional basic-attack keys evaluated when the attack happens (numbers or expressions).
-const ATTACK_EXTRA_KEYS := ["damage", "damage_type", "pierce", "pierce_range", "pierce_width", "leap", "leap_speed"]
+const ATTACK_EXTRA_KEYS := ["damage", "damage_type", "pierce", "pierce_range", "pierce_width", "leap", "leap_speed", "look"]
 ## Optional basic-attack keys for how an attack feels (plain values, see MODDING.md "How a basic attack feels").
 const ATTACK_FEEL_KEYS := ["windup_ratio", "lunge", "hitstop", "knock", "impact", "punch"]
 const ITEM_RARITIES := ["basic", "epic", "legendary", "mythic", "boots", "starter", "consumable", "jungle", "transform"]

@@ -1237,3 +1237,26 @@ See `characters/margulon/TEST.md`.
 - **rules `"fx_events": {"fx": "gfx", "hits": true}`** (GKit): kill stacks, empower, knock-up and cooldown resets
   are sent as fx events instead of floating text, every landed hit becomes a `hit` event, and big hits get a
   cosmetic hit-stop + camera punch. Payloads: `scripts/vfx/g_fx.gd` header.
+
+## Wynn polish additions (generic, any character can use them)
+- **Basic-attack projectile look:** `"attack": {"look": "my_look"}` - the attack projectile is drawn by a kit look
+  (`Kits.add_look`), like ability projectiles' `look`; `p.look_state.src` is the attacker's net id.
+- **Quiet shields:** a `shield` effect with `"quiet": true` (an aura shield refreshed every tick, Wynn's W) doesn't
+  put the unit in its `guard` clip and doesn't draw the engine's shield circle; the kit's VFX layer draws it. Synced
+  to guests (the shield value is sent negative when every shield on the unit is quiet).
+- **`rules.windup_style`** `{"color": "#bff5e2", "thin": true}`: the champion's cast-time ring in its own colour, as a
+  thin progress ring without the filled disc (Wynn's 5 s E). Everyone still sees the progress.
+- **`rules.merge_numbers`** `true`: this champion's damage and heal numbers on the same unit within one second (game
+  time) grow one number instead of spawning a new one per tick.
+- **`rules.fx_events.hitstop`** `{"aa": [0.02, 1.0], "w": [0, 0]}`: per hit source [seconds, camera punch] for the
+  GKit hit feedback (defaults are G.'s).
+- **`kit_fx` key `"no_aim": true`:** the event leaves out the cast point and direction (every client gets kit fx
+  events; Wynn's hidden Q line).
+- **`rules.bot_gate`** `{"w": "<expression>"}` (WynnKit): the generic bot logic may only cast that slot while the
+  expression is true; character routines cast it anyway with `CharBot.cast_gated`. A bot's own timed channel (Wynn's
+  R) isn't ended by its routine move/attack/stop orders unless it is below 25% health.
+- **Expression `hurt_allies(r, frac)`:** allied champions within `r` of the caster (not the caster) below `frac` of
+  their max health.
+- **Ability `hide_aim`** now also keeps the caster from turning toward the target spot when a cast-time cast starts.
+- **Animation sets for channels:** Wynn's W/E/R give themselves a hidden buff with `anim_set` (`calm`, `omni`,
+  `pacify`) so `idle@calm` etc. loop while channelling; `exit@calm` plays when W ends.

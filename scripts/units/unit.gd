@@ -109,6 +109,7 @@ var pre_mult := {}          # stats before multipliers (only filled when some mu
 var hp := 100.0
 var mana := 0.0
 var shield := 0.0
+var shield_guard := 0.0   # shields that show the "guard" clip and the shield circle (all but "quiet" ones; synced)
 var bond := 0.0             # Bond of Life: healing pays this off first instead of restoring HP
 var flags := 0
 var dead := false
@@ -357,6 +358,8 @@ func _act(delta: float) -> void:
 					var ov = hooks.attack_override.call(self, attack_target)
 					if ov is Dictionary and bool(ov.get("finisher_anim", false)):
 						variant = ACT_FINISHER
+				# Restored: G's main merge 078bf2f lost this line (both parents had it), so attacks fired on frame 0.
+				begin_windup(ANIM_ATTACK, duration, global_position.direction_to(attack_target.global_position))
 				start_action(ANIM_ATTACK, variant, duration, minf(0.3, (period - duration) * 0.8))
 				if attack_def.get("lunge") is Dictionary and not attack_def.ranged:
 					_send_attack_lunge(attack_target, duration, variant)
@@ -795,6 +798,7 @@ func perform_attack(t: Unit, _elapsed_windup: float) -> void:
 		var p = world.spawn("projectile", {
 			"pos": muzzle(), "dir": (t.global_position - global_position).normalized(), "team": team,
 			"radius": a.size * (1.4 if crit else 1.0) * (1.3 if pierce else 1.0), "color": a.color, "sprite": a.sprite, "char": a.char,
+			"look": str(a.get("look", "")), "src": net_id,
 		})
 		p.init_attack(self, t, dmg, a.speed, crit)
 		p.attack = a
@@ -1136,7 +1140,8 @@ func heal(amount: float, _source = null, show := true, convert := true) -> float
 	if Game.debug_log and hp - before >= 0.5:
 		print("[heal] t=%.2f %s +%.1f (raw %.1f)" % [world.time, display_name, hp - before, amount])
 	if show and hp - before >= 1.0 and (is_champion or self is Summon):
-		world.fx("heal", {"p": global_position, "a": hp - before, "v": net_id, "r": radius})
+		world.fx("heal", {"p": global_position, "a": hp - before, "v": net_id, "r": radius,
+			"s": _source.net_id if is_instance_valid(_source) and _source is Unit else 0})
 	return hp - before
 
 
@@ -1301,6 +1306,7 @@ func cleanse(cc_only := false) -> void:
 func _update_statuses(delta: float) -> void:
 	if statuses.is_empty():
 		shield = 0.0
+		shield_guard = 0.0
 		return
 	for s in statuses.duplicate():
 		s.time -= delta
@@ -1337,9 +1343,12 @@ func _update_statuses(delta: float) -> void:
 	if statuses.size() != before:
 		stats_dirty = true
 	shield = 0.0
+	shield_guard = 0.0
 	for s in statuses:
 		if s.type == "shield":
 			shield += s.amount
+			if not s.get("quiet", false):
+				shield_guard += s.amount
 
 
 ## Optional hook for subclasses to add flat stats (into st) and multipliers (into mult).
@@ -1636,7 +1645,9 @@ func net_state() -> PackedFloat32Array:
 			set_idx = sprite_info.get("sets", []).find(anim_set) + 1
 		if anim_clip != "":
 			clip_idx = sprite_info.get("names", []).find(anim_clip) + 1
-	return PackedFloat32Array([global_position.x, global_position.y, hp, stats.max_hp, shield, flags, facing, anim + 8 * set_idx, stats.size, bond,
+	# A shield made only of "quiet" shields goes out negative, so guests know not to draw the guard pose/circle.
+	var net_shield := -shield if shield > 0.0 and shield_guard <= 0.0 else shield
+	return PackedFloat32Array([global_position.x, global_position.y, hp, stats.max_hp, net_shield, flags, facing, anim + 8 * set_idx, stats.size, bond,
 		windup_left, windup_duration, windup_dir.x, windup_dir.y, windup_marker.x, windup_marker.y,
 		stats.attack_damage, stats.armor, stats.magic_resist, stats.move_speed, stats.attack_range,
 		face_angle, anim_act + 4 * anim_variant + 256 * anim_seq, anim_windup, anim_span, clip_idx])
@@ -1653,7 +1664,8 @@ func apply_net_state(s: PackedFloat32Array) -> void:
 		flash = 0.12
 	hp = s[2]
 	stats.max_hp = s[3]
-	shield = s[4]
+	shield = absf(s[4])
+	shield_guard = shield if s[4] >= 0.0 else 0.0
 	flags = int(s[5])
 	facing = s[6]
 	anim = int(s[7]) % 8
@@ -2223,7 +2235,7 @@ func _sprite_state() -> Array:
 		var list: Array = _clips(_oneshot)
 		return [_oneshot, list[_fidget_i % list.size()] if _oneshot == "fidget" else list[0]]
 	_oneshot = ""
-	if shield > 0.0 and _clips("guard") != null:
+	if shield_guard > 0.0 and _clips("guard") != null:
 		return ["guard", _clips("guard")[0]]
 	return ["idle", _clips("idle")[0]]
 
@@ -2554,11 +2566,20 @@ func _draw_windup() -> void:
 	var progress := clampf(1.0 - windup_left / windup_duration, 0.0, 1.0)
 	var col := Color(1.0, 0.42, 0.20, 0.9) if anim == ANIM_CAST else Color(1.0, 0.81, 0.35, 0.9)
 	var r := (maxf(radius, Content.CHAMPION_ART_HEIGHT * 0.5 * stats.size) if is_champion else radius) + 9.0
-	if anim == ANIM_CAST:
+	# A character's rules "windup_style": {"color": "#8fe3c8", "thin": true} draws its cast ring in its own colour, as a thin
+	# progress ring without the filled disc (Wynn's 5 s E). The progress stays readable for everyone.
+	var dd = get("def")
+	var ws = dd.get("rules", {}).get("windup_style") if dd is Dictionary and dd.get("rules") is Dictionary else null
+	var thin := false
+	if ws is Dictionary and anim == ANIM_CAST:
+		col = Color.from_string(str(ws.get("color", "#ff6b33")), col)
+		col.a = 0.9
+		thin = bool(ws.get("thin", false))
+	if anim == ANIM_CAST and not thin:
 		draw_circle(Vector2.ZERO, r, Color(col, 0.22))
 		draw_arc(Vector2.ZERO, r + 8.0, 0.0, TAU, 40, Color(col, 0.75), 5.0, true)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col, 0.35), 3.0, true)
-	draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, col, 7.0 if anim == ANIM_CAST else 4.0, true)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(col, 0.2 if thin else 0.35), 2.0 if thin else 3.0, true)
+	draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 40, col, 3.0 if thin else (7.0 if anim == ANIM_CAST else 4.0), true)
 	if anim == ANIM_CAST and windup_dir != Vector2.ZERO:
 		var tip := windup_marker
 		if tip.length() < r + 20.0:
@@ -2605,7 +2626,8 @@ func _draw_extra() -> void:
 
 func _draw_statuses() -> void:
 	var t := life
-	if shield > 0.0:
+	# Only "quiet" shields (shield_guard 0, e.g. Wynn's W aura): the kit's VFX layer draws them instead of this circle.
+	if shield > 0.0 and shield_guard > 0.0:
 		draw_circle(Vector2.ZERO, radius + 8.0, Color(0.7, 0.85, 1.0, 0.13))
 		draw_arc(Vector2.ZERO, radius + 8.0, 0, TAU, 40, Color(0.85, 0.93, 1.0, 0.85), 2.5, true)
 		draw_arc(Vector2.ZERO, radius + 4.0, -2.4 + sin(t * 2.0) * 0.2, -1.6 + sin(t * 2.0) * 0.2, 10, Color(1, 1, 1, 0.8), 2.0)

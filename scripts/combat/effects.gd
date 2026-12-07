@@ -28,7 +28,7 @@ const FORMULA_WORDS := [
 	"fmod", "fposmod", "posmod", "snapped", "smoothstep", "PI", "TAU", "randf", "randf_range", "randi_range",
 	"has", "t_has", "t_has_any", "stacks", "t_stacks", "counter", "stat", "t_stat", "base", "bonus",
 	"near_allies", "near_enemies", "near_units", "iff", "cd", "cd_total", "pre", "h_stat", "h_hp",
-	"h_dist", "has_item", "item_count", "empowered", "rank_of",
+	"h_dist", "has_item", "item_count", "empowered", "rank_of", "hurt_allies",
 	"t_facing_away",
 ]
 
@@ -98,6 +98,19 @@ class Env extends RefCounted:
 	## Enemy champions near the caster (optionally not counting ones carrying your mark `without`).
 	func near_enemies(r: float, without := "") -> int:
 		return _count(r, false, true, without)
+
+	## Allied champions near the caster (not the caster) below `frac` of their max health.
+	func hurt_allies(r: float, frac: float) -> int:
+		var c := _u("caster")
+		if c == null or Game.world == null:
+			return 0
+		var n := 0
+		for u in Game.world.units:
+			if u == c or u.dead or not u.is_champion or u.team != c.team:
+				continue
+			if u.global_position.distance_to(c.global_position) <= r and u.hp < u.stats.max_hp * frac:
+				n += 1
+		return n
 
 	## Enemy units (champions, minions, summons) near the caster. Jungle monsters don't count.
 	func near_units(r: float) -> int:
@@ -775,6 +788,8 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				var sh := {"type": "shield", "amount": amt, "time": dur, "dtype": str(e.get("damage_type", "all"))}
 				if bool(e.get("decay", false)):
 					sh.decay = amt / maxf(dur, 0.1)
+				if bool(e.get("quiet", false)):
+					sh.quiet = true   # doesn't put the unit in its "guard" pose (a constantly refreshed aura shield)
 				_add(u, sh, e, ctx)
 				if c and u != c and u.is_champion:
 					c.trigger("shield_ally", u, null, {"amount": amt, "is_proc": bool(ctx.get("proc", false))})

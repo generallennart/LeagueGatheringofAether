@@ -17,7 +17,7 @@ Values at rank 5 / 3 with 18 AP: Q 217, W heal 18.7, shield 31.1, damage 24.9, R
 | # | steps | expected |
 |---|---|---|
 | 1 | `--level=18`, `stats` | HP **2155** (560 + 17 x 90 = 2090, +65 runes), mana **1055**, AD **101**, AS **0.84**, armor **102.5**, MR **52.1**, ms **335**, range **475** |
-| 2 | `pos,cast:q,pos,estat,wait:1,estat` | first point on B (x 1050), no second point, so the line runs away from A. 0.52 s later: Q **156.5** magic (217 x 0.72); B carried to x **~1352** (300, plus up to one frame); `stun 0.75s` starts **0.15 s** after the hit |
+| 2 | `pos,cast:q,pos,estat,wait:1,estat` | first point on B (x 1050), no second point, so the line runs away from A. 0.52 s later the river hits and carries B to x **~1352** (300, plus up to one frame); **0.15 s** after the hit (once the carry ends) Q deals **156.5** magic (217 x 0.72) and `stun 0.75s` starts, both at t **~1.27** |
 | 3 | `far:400,vcast:q/270,pos` | first point on B (1300, 750), direction straight up: **156.5**, `stun 0.75s`, B ends at **(1300, ~448)** |
 | 4 | `minion,cast:q` | both hit by the same projectile: Sir Bonk **156.5**, Melee Minion **130.3** (217 x 0.6, the 60% rule), both stunned |
 | 5 | `ally,hurt:400,cast_now:w,wait:1.6,astat,estat,stats,cmd:stop,wait:0.1,astat` | `busy:wynn_calm`, `[kit] starts channel wynn_calm`. Ticks at +0, 0.5, 1.0, 1.5 s: Wynn and the ally (Mender) healed **18.7** each, B takes **17.9** magic each tick (24.9 x 0.72); A has `shield` **31** (1 s) and `buff:wynn_calm_speed`; B has `slow:wynn_calm_slow`, ms **272** (340 x 0.8). Mana 767 -> **650** (3 ticks x 40 after the cast; the cast's own 40 was refunded by a rune). `cmd:stop` ends it (`after 4 ticks (order)`), W cooldown **2.64** (3 s / 1.1 haste, 0.1 s later) |
