@@ -12,7 +12,9 @@ Common start of every command (test 10 uses `--map=bridge`, which has fog of war
 ```
 godot --headless --path . -- --auto=practice --map=arena --char=wynn --itemtest= --level=11 --steps=...
 ```
-Values at rank 5 / 3 with 18 AP: Q 217, W heal 18.7, shield 31.1, damage 24.9, R 257 in total.
+Values at rank 5 / 3 with 18 AP: Q 217, W heal 18.7 (up to 37.4 on allies at 33% health or less), shield 31.1, damage 49.8 (x0.9 on minions and monsters), R 257 in total.
+
+**W update (G, 2026-12-07)**: W damage doubled (16-48 +10% AP), 90% of that against minions and monsters (was 60%), and heals are raised by up to 100% on low-health allies (linear from full health to 33%). Check: `ally,hurt:400,ahp:0.2,cast_now:w,wait:1.1,minion,wait:0.6,cmd:stop` -> Mender at 20% healed **37.4** per tick, Wynn at 83% **23.5**, Sir Bonk takes **35.9** per tick (49.8 x 0.72), the Melee Minion **44.8**. Test 5's per-tick damage is now **35.9** (the numbers in that row predate this change).
 
 | # | steps | expected |
 |---|---|---|

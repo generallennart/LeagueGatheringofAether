@@ -355,6 +355,7 @@
       "targeting": "vector", "range": 900, "vector_length": 800, "vector_width": 160,
       "effects": [
         {"type": "kit_fx", "fx": "wfx", "k": "q_cast", "at": "self", "delay": 0.5, "no_aim": true},
+        {"type": "kit_fx", "fx": "wfx", "k": "q_mark", "at": "pos", "range": 800, "width": 160, "dur": 0.5},
         {"type": "delay", "time": 0.5, "effects": [
           {"type": "kit_fx", "fx": "wfx", "k": "q_launch", "at": "pos", "range": 800, "speed": 2000, "width": 160},
           {"type": "projectile", "from": "pos", "speed": 2000, "range": 800, "radius": 80, "pierce": true, "color": "#8fe3ff", "look": "wynn_flow",
@@ -369,8 +370,8 @@
     "w": {
       "name": "Calm",
       "icon": "icons/w.png",
-      "short_description": "Wynn channels as long as she wants, at a high mana cost. She and nearby allies are healed for {[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap}, shielded for {[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap} and move faster. Nearby enemies take {[8, 12, 16, 20, 24][rank - 1] + 0.05 * ap} magic damage and are slowed.",
-      "description": "Wynn channels for as long as she likes and cannot move. Crowd control interrupts it. Every 0.5s, she and allied champions within 500 range are healed for 6 / 9 / 12 / 15 / 18 (+4% AP) and gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) for 1s. They also gain 10 / 12.5 / 15 / 17.5 / 20% move speed inside the area.\nEnemies inside take 8 / 12 / 16 / 20 / 24 (+5% AP) magic damage every 0.5s and are slowed by 10 / 12.5 / 15 / 17.5 / 20%.\nCosts 20 / 25 / 30 / 35 / 40 mana every 0.5s (the first time on cast). The cooldown starts when she stops. Press W again or give any order to stop.",
+      "short_description": "Wynn channels as long as she wants, at a high mana cost. She and nearby allies are healed for {[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap} (up to double on low-health allies), shielded for {[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap} and move faster. Nearby enemies take {[16, 24, 32, 40, 48][rank - 1] + 0.1 * ap} magic damage and are slowed.",
+      "description": "Wynn channels for as long as she likes and cannot move. Crowd control interrupts it. Every 0.5s, she and allied champions within 500 range are healed for 6 / 9 / 12 / 15 / 18 (+4% AP), increased by up to 100% based on their missing health (full bonus at 33% health or below), and gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) for 1s. They also gain 10 / 12.5 / 15 / 17.5 / 20% move speed inside the area.\nEnemies inside take 16 / 24 / 32 / 40 / 48 (+10% AP) magic damage every 0.5s (90% against minions and monsters) and are slowed by 10 / 12.5 / 15 / 17.5 / 20%.\nCosts 20 / 25 / 30 / 35 / 40 mana every 0.5s (the first time on cast). The cooldown starts when she stops. Press W again or give any order to stop.",
       "cost": [20, 25, 30, 35, 40], "cooldown": 3,
       "targeting": "self", "range": 500,
       "effects": [
@@ -382,13 +383,13 @@
          "effects": [
            {"type": "kit_fx", "fx": "wfx", "k": "w_tick", "at": "self", "r": 500},
            {"type": "area", "at": "self", "radius": 500, "affects": "allies", "filter": "champions", "show": false, "effects": [
-             {"type": "heal", "amount": "[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap"},
+             {"type": "heal", "amount": "([6, 9, 12, 15, 18][rank - 1] + 0.04 * ap) * (1.0 + clamp((1.0 - t_hp / max(t_max_hp, 1.0)) / 0.67, 0.0, 1.0))"},
              {"type": "shield", "amount": "[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap", "duration": 1, "quiet": true},
              {"type": "buff", "id": "wynn_calm_speed", "duration": 0.6, "add": {"move_speed_bonus": "[0.10, 0.125, 0.15, 0.175, 0.20][rank - 1]"}}
            ]},
            {"type": "area", "at": "self", "radius": 500, "affects": "enemies", "show": false, "effects": [
              {"type": "damage", "damage_type": "magic", "color": "#9fe8c8", "vfx": "none",
-              "amount": "([8, 12, 16, 20, 24][rank - 1] + 0.05 * ap) * (0.6 if t_minion or t_monster else 1.0)"},
+              "amount": "([16, 24, 32, 40, 48][rank - 1] + 0.1 * ap) * (0.9 if t_minion or t_monster else 1.0)"},
              {"type": "slow", "id": "wynn_calm_slow", "amount": [0.10, 0.125, 0.15, 0.175, 0.20], "duration": 0.6}
            ]}
          ]}
