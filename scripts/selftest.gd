@@ -223,7 +223,7 @@ func _test_playtest_fixes() -> void:
 	ok = _check(warning, "Lilly X is visible before damage") and ok
 	await _frames(30)
 	ok = _check(foe.has_status("stun") and foe.has_status("dot"), "Lilly Q applies its effects after the delay") and ok
-	await _frames(30)
+	await _frames(45)   # Q cast 0.75 s + 0.6 s warning
 	ok = _check(foe.total_taken > before, "Lilly Q damage follows its warning") and ok
 	ok = _check(lilly.base_ability("q").indicator.shape == "cross", "Lilly preview uses the X footprint") and ok
 	world.champions.erase(8002)
