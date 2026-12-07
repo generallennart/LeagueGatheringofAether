@@ -14,7 +14,8 @@ extends RefCounted
 ##   WynnFx.play(w, d)          one World.fx("wfx", d) event (payloads: CHARS/wynn/work/lead/FX_EVENTS.md)
 ##   WynnFx.register_looks()    projectile looks "wynn_mote" (basic attack) and "wynn_flow" (Q)
 ##
-## Fairness: q_cast draws only a direction-neutral flourish around her body; the Q river exists from q_launch on;
+## Q telegraph (G, 2026-12-07): from the instant she casts, q_mark shows everyone the energy gathering at the first
+## point, pointing where it will flow, and the full 800-unit path it will travel; the river itself exists from q_launch on;
 ## the E destination sigil is drawn only on her own team's clients; the passive thread only for her team.
 ## Performance: every particle is a record in one WLayer per world, drawn by three canvas items (ground under the
 ## units, body, additive glow) with a hard cap of MAX_PARTS records; persistent effects (pond, river, ribbon,
@@ -785,6 +786,9 @@ class WLayer extends Node2D:
 	func event(d: Dictionary) -> void:
 		var k := str(d.get("k", ""))
 		var u := WynnFx.unit(d.get("c", -1))
+		if k == "q_mark":
+			_q_mark(u, d)
+			return
 		if u != null and not u.is_visible_in_tree() and not (k in ["hit", "q_launch", "q_carry", "q_stun", "e_in", "e_start", "r_end", "w_off"]):
 			return   # she is hidden from this client (fog): don't give her away
 		match k:
@@ -870,12 +874,40 @@ class WLayer extends Node2D:
 		if u == null:
 			return
 		var ch := WynnFx.socket(u, "chest")
-		spawn({"fu": u.net_id, "off": ch + Vector2(0, 6), "p": u.global_position, "life": 0.42, "kind": "flourish", "r": 46.0,
-			"a0": PI * 0.85, "layer": 2})
 		soft(u.global_position, 0.0, 120.0, Color(JADE, 0.35), 0.35, 60.0, 2, u.net_id, ch)
 		for k in 3:
 			var a := PI * 0.9 + k * 2.1
 			orbit_leaf(u.global_position, u.net_id, a, 40.0, -ch.y - 30.0, 0.7, 4.5, 70.0, 10.0, 13.0)
+
+	## Q telegraph (visible to everyone who can see the spot, from the instant she casts until the launch):
+	## a current of jade breath flows from her staff to the first point and coils there into a knot that stretches
+	## into an arrowhead along `dir`, while the full path (true width and length) draws itself on the ground with
+	## flowing chevrons and an ink end-stroke where the river will stop. Parts: 2 + up to 10 leaves.
+	func _q_mark(u: Unit, d: Dictionary) -> void:
+		var dir: Vector2 = d.get("dir", Vector2.ZERO)
+		var p0: Vector2 = d.get("p", Vector2.ZERO)
+		if dir == Vector2.ZERO:
+			return
+		dir = dir.normalized()
+		if not WynnFx.seen(world, p0) and not WynnFx.seen(world, p0 + dir * float(d.get("range", Q_RANGE)) * 0.5):
+			return
+		var dur := float(d.get("dur", 0.5))
+		var from := Vector2.INF
+		if u != null and u.is_visible_in_tree():
+			from = u.global_position + WynnFx.socket(u, "staff_tip")
+		spawn({"p": p0, "life": dur + 0.12, "kind": "qlane", "dir": dir, "len": float(d.get("range", Q_RANGE)),
+			"w": float(d.get("width", Q_WIDTH)), "dur": dur, "layer": 0, "seed": randf() * 10.0})
+		spawn({"p": p0, "life": dur + 0.08, "kind": "qknot", "dir": dir, "dur": dur, "from": from, "layer": 2,
+			"seed": randf() * 10.0})
+		# leaves drawn in toward the knot, then released along the direction
+		for k in 10:
+			var a := randf() * TAU
+			var r0 := randf_range(70.0, 130.0)
+			spawn({"p": p0 + Vector2(cos(a), sin(a) * SQ) * r0, "z": randf_range(20.0, 60.0),
+				"v": -Vector2(cos(a), sin(a) * SQ) * r0 / (dur * 0.8) + dir * 40.0, "drag": 0.6, "life": dur * randf_range(0.7, 1.0),
+				"tex": WynnFx.tex("leaf"), "s0": randf_range(11.0, 15.0), "s1": 8.0, "rot": a + PI, "av": randf_range(-6.0, 6.0),
+				"tumble": randf_range(5.0, 9.0), "ph": randf() * TAU, "c0": Color(JADE, 0.0), "cm": Color(JADE, 0.9),
+				"c1": Color(HOT, 0.0), "layer": 1, "aspect": 0.42, "delay": randf_range(0.0, 0.15)})
 
 	## The river: a 160-wide band of jade wind from the first point along `dir` at 2000 u/s. Drawn from the bound
 	## projectile when there is one (its exact position), else simulated from the event. Parts while it flies:
@@ -1455,6 +1487,7 @@ class WLayer extends Node2D:
 			st.b = lerpf(float(st.b), b, clampf(delta * 6.0, 0.0, 1.0))
 			if not c.is_visible_in_tree() or omni.has(id):
 				continue
+			_attack_gather(c, st, delta)
 			var inten := clampf((float(st.b) - 0.04) / 0.6, 0.0, 1.0)
 			# the stole stretched out behind her: two jade ribbon trails from the stole ends while the bonus is on
 			var trail_on: bool = float(st.b) > 0.03 and (st.vel as Vector2).length() > 60.0
@@ -1485,6 +1518,39 @@ class WLayer extends Node2D:
 						st.lacc = 0.0
 						var o2 := WynnFx.socket(c, "stole_a")
 						leaf(c.global_position + Vector2(o2.x, 0.0), -o2.y, -dirv * 80.0 + Vector2(randf_range(-30, 30), 0), 30.0, 0.8, 13.0)
+
+	## Basic-attack windup (G, 2026-12-07: make clear where the attack comes from): during the swing before the
+	## release frame, energy gathers where the mote will leave: amber-cored jade at the lantern for the staff flick
+	## (sheet attack), jade breath in her open palm for the palm push (attack2). Wisps are drawn in from around it
+	## and the glow swells until the mote leaves. Client-side from the replicated clip, so every player sees it.
+	func _attack_gather(c: Champion, st: Dictionary, delta: float) -> void:
+		var spr: AnimatedSprite2D = c.sprite
+		if spr == null:
+			return
+		var anim := str(spr.animation)
+		if not anim.begins_with("attack"):
+			st.gacc = 0.0
+			return
+		var rel := 6
+		if spr.frame >= rel:
+			return
+		var palm := anim.begins_with("attack2") or anim.begins_with("attack#1")
+		var o := WynnFx.socket(c, "hand_L" if palm else "lantern")
+		var k := clampf(float(spr.frame + 1) / float(rel), 0.0, 1.0)
+		var at := c.global_position + o
+		var body := JADE if palm else AMBER_R
+		var core := HOT if palm else AMBER
+		soft(c.global_position, 0.0, 36.0 + 60.0 * k, Color(body, 0.45 + 0.45 * k), delta * 1.6, -1.0, 2, c.net_id, o)
+		soft(c.global_position, 0.0, 14.0 + 22.0 * k, Color(core, 0.7 + 0.3 * k), delta * 1.6, -1.0, 2, c.net_id, o)
+		st.gacc = float(st.get("gacc", 0.0)) + delta * (40.0 + 50.0 * k)
+		while float(st.gacc) > 1.0:
+			st.gacc = float(st.gacc) - 1.0
+			var a := randf() * TAU
+			var r := randf_range(26.0, 46.0)
+			var from := at + Vector2(cos(a), sin(a) * 0.8) * r
+			var col := JADE.lerp(HOT, randf()) if palm or randf() < 0.6 else AMBER
+			spawn({"p": from, "v": (at - from) / 0.14, "life": 0.14, "kind": "spark", "s0": 2.2, "c0": Color(col, 0.0),
+				"cm": Color(col, 0.95), "c1": Color(col, 0.2), "layer": 2})
 
 	## Move-speed bonus toward the best allied champion (same rule as WynnKit.ally_speed_bonus, from the observed
 	## motion so it also works on clients). Returns [bonus, ally id].
@@ -1646,6 +1712,12 @@ class WCanvas extends Node2D:
 			"flourish":
 				_flourish(q, f, pos)
 				return
+			"qlane":
+				_qlane(q, f)
+				return
+			"qknot":
+				_qknot(q, f)
+				return
 			"unwind":
 				var pts: PackedVector2Array = q.pts
 				var n := int(round((pts.size() - 1) * (1.0 - f))) + 1
@@ -1687,6 +1759,104 @@ class WCanvas extends Node2D:
 			* Transform2D(float(q.get("rot", 0.0)), Vector2.ZERO) * Transform2D(0.0, Vector2(1.0, sx), 0.0, Vector2.ZERO))
 		draw_texture_rect(tx, Rect2(Vector2(-size * 0.5, -size * asp * 0.5), Vector2(size, size * asp)), false, col)
 		draw_set_transform(Vector2.ZERO)
+
+	## Ground half of the Q telegraph: the full path's width and length, revealed from the point outward in 0.18 s.
+	func _qlane(q: Dictionary, f: float) -> void:
+		var tt: float = q.t
+		var dur: float = q.dur
+		var dir: Vector2 = q.dir
+		var perp := dir.orthogonal()
+		var L: float = q.len
+		var hw: float = float(q.w) * 0.5
+		var p0: Vector2 = q.p
+		var reveal := WynnFx.ease_out(clampf(tt / 0.18, 0.0, 1.0))
+		var fade := clampf((float(q.life) - tt) / 0.12, 0.0, 1.0) * clampf(tt / 0.06, 0.0, 1.0)
+		var grow := clampf(tt / dur, 0.0, 1.0)
+		var B := p0 + dir * L * reveal
+		# translucent path fill, a little stronger as the launch nears
+		var cf := Color(DEEP, (0.10 + 0.14 * grow) * fade)
+		var cf0 := Color(DEEP, 0.04 * fade)
+		draw_primitive(PackedVector2Array([p0 + perp * hw, B + perp * hw, B - perp * hw, p0 - perp * hw]),
+			PackedColorArray([cf, cf0, cf0, cf]), PackedVector2Array())
+		# brush edges: dashed ivory-mint lines along both sides
+		var ce := Color(EDGE, (0.45 + 0.35 * grow) * fade)
+		for sgn in [-1.0, 1.0]:
+			var o: Vector2 = perp * hw * float(sgn)
+			var dd := 0.0
+			while dd < L * reveal:
+				var e := minf(dd + 46.0, L * reveal)
+				draw_line(p0 + dir * dd + o, p0 + dir * e + o, ce, 2.5, true)
+				dd += 70.0
+		# chevrons flowing toward the end (the direction of travel), faster as the launch nears
+		var spd := 260.0 + 900.0 * grow
+		var phase := fmod(tt * spd, 120.0)
+		var dd2 := phase
+		while dd2 < L * reveal - 20.0:
+			var k := 1.0 - absf(dd2 / L - 0.5) * 0.8
+			var c := p0 + dir * dd2
+			var col := Color(JADE, 0.55 * fade * k)
+			draw_polyline(PackedVector2Array([c - dir * 22.0 + perp * hw * 0.45, c, c - dir * 22.0 - perp * hw * 0.45]), col, 4.0, true)
+			dd2 += 120.0
+		# the end-stroke: where the river stops (ink brush arc + mint line across the width)
+		if reveal > 0.98:
+			draw_line(B + perp * hw, B - perp * hw, Color(EDGE, 0.8 * fade), 3.0, true)
+			draw_set_transform(B, dir.angle(), Vector2(1.0, 1.0))
+			draw_arc(Vector2(-hw * 0.5, 0), hw * 0.95, -1.0, 1.0, 18, Color(INK, 0.45 * fade), 5.0, true)
+			draw_set_transform(Vector2.ZERO)
+
+	## Glow half of the Q telegraph: the current from her staff to the point, then a coiling knot that stretches
+	## into a jade arrowhead along the direction; it brightens and tightens until the launch.
+	func _qknot(q: Dictionary, f: float) -> void:
+		var tt: float = q.t
+		var dur: float = q.dur
+		var dir: Vector2 = q.dir
+		var perp := dir.orthogonal()
+		var c: Vector2 = (q.p as Vector2) - Vector2(0, 30)
+		var g := clampf(tt / dur, 0.0, 1.0)
+		var fade := clampf((float(q.life) - tt) / 0.08, 0.0, 1.0)
+		var seed: float = q.seed
+		# the current from her staff (first 0.2 s)
+		var from: Vector2 = q.from
+		if from.is_finite() and tt < 0.3:
+			var head := WynnFx.ease_out(clampf(tt / 0.14, 0.0, 1.0))
+			var tail := clampf((tt - 0.1) / 0.2, 0.0, 1.0)
+			var pts := PackedVector2Array()
+			var mid := (from + c) * 0.5 - Vector2(0, 50)
+			for i in 13:
+				pts.append(WynnFx.bez(from, mid, c, lerpf(tail, head, i / 12.0)))
+			WynnFx.core(self, pts, 2.0, 10.0, 0.3, 0.9, JADE)
+			WynnFx.core(self, pts, 1.0, 4.0, 0.4, 1.0, HOT)
+		# the knot: three strands spiralling in toward the point
+		var r := lerpf(44.0, 18.0, g)
+		for j in 3:
+			var pts2 := PackedVector2Array()
+			var rot := tt * (8.0 + 10.0 * g) + j * TAU / 3.0 + seed
+			for i in 13:
+				var s := i / 12.0
+				var a := rot + s * PI * 1.2
+				var rr := r * (1.0 - s * 0.45)
+				pts2.append(c + Vector2(cos(a), sin(a) * 0.5) * rr)
+			WynnFx.core(self, pts2, 1.0, 7.0, 0.0, 0.8 * fade, JADE)
+		draw_texture_rect(WynnFx.tex("glow"), Rect2(c - Vector2.ONE * (26.0 + 18.0 * g), Vector2.ONE * (52.0 + 36.0 * g)), false,
+			Color(JADE, (0.5 + 0.4 * g) * fade))
+		# the arrowhead: a pointed blade of breath along the direction, growing with the charge
+		var len := 40.0 + 90.0 * WynnFx.ease_out(g)
+		var tip := c + dir * len
+		var wing := 26.0 + 10.0 * g
+		var back := c - dir * 10.0
+		var col := Color(JADE, 0.75 * fade)
+		var hot := Color(HOT, 0.95 * fade)
+		draw_primitive(PackedVector2Array([tip, back + perp * wing, c + dir * len * 0.35, back - perp * wing]),
+			PackedColorArray([hot, Color(col, 0.0), col, Color(col, 0.0)]), PackedVector2Array())
+		WynnFx.core(self, PackedVector2Array([c - dir * 6.0, c + dir * len * 0.6, tip]), 2.0, 6.0, 0.4 * fade, 1.0 * fade, HOT)
+		# two side streams flowing forward past the tip
+		for sgn in [-1.0, 1.0]:
+			var pts3 := PackedVector2Array()
+			for i in 9:
+				var s := i / 8.0
+				var o := sin(s * PI + tt * 14.0 + float(sgn)) * 8.0
+				pts3.append(c + dir * lerpf(-20.0, len * 1.15, s) + perp * (float(sgn) * lerpf(wing * 0.9, 4.0, s) + o))
+			WynnFx.core(self, pts3, 1.0, 4.0, 0.0, 0.7 * fade, JADE)
 
 	## Q cast: a calligraphy sweep circling her own body (direction-neutral), white core + mint glow, eaten from the tail.
 	func _flourish(q: Dictionary, f: float, pos: Vector2) -> void:
