@@ -67,6 +67,7 @@ static func install(ch: Champion) -> void:
 		ch.hooks["dealt"] = func(c: Champion, victim: Unit, dealt: float, dtype: String, hit: Dictionary) -> void: on_dealt(c, victim, dealt, dtype, hit)
 	if r.has("empower"):
 		ch.hooks["clip_variant"] = func(u: Unit, clip: String) -> String: return clip_variant(u, clip)
+	ch.hooks["trail_color"] = func(u: Unit, _clip: String) -> Color: return GFx.trail_color(u)
 
 
 ## Host and clients: while the "sprite_spin" slot's recast is open (G.'s R spin) the sprite uses its

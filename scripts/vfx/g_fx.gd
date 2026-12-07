@@ -214,6 +214,16 @@ static func socket(u: Unit, name: String) -> Vector2:
 	return Vector2(0, -90) + lift
 
 
+## Basic-attack blade trail body color (the engine draws the smear along the real axe edge, see the clips' "trail"):
+## lit steel, gold while the empowered W attack-speed buff runs.
+static func trail_color(u: Unit) -> Color:
+	var L := layer(Game.world) if Game.world != null else null
+	if L != null and u != null and L.buffs.has(u.net_id) and bool(L.buffs[u.net_id].get("emp", false)) \
+			and L.t < float(L.buffs[u.net_id].get("as_end", 0.0)):
+		return Color(GOLD, 0.9)
+	return Color(STEEL, 0.85)
+
+
 ## True while the sprite shows the R spin form ("spin" / "spin_emp").
 static func spinning(u: Unit) -> bool:
 	return u != null and str(u.get("_sprite_form")).begins_with("spin")
@@ -620,16 +630,23 @@ class GLayer extends Node2D:
 		var dir := (tp - u.global_position).normalized()
 		if dir == Vector2.ZERO:
 			dir = Vector2.from_angle(u.face_angle)
-		var side: float = -1.0 if int(swing.get(u.net_id, 0)) % 2 == 0 else 1.0
-		swing[u.net_id] = int(swing.get(u.net_id, 0)) + 1
-		var sweep := deg_to_rad(190.0 if crit else 150.0)
 		var am := dir.angle()
-		spawn({"fu": u.net_id, "off": Vector2(0, -62), "p": u.global_position, "life": 0.2 if crit else 0.17, "kind": "smear",
-			"r": 118.0 if crit else 104.0, "a0": am - sweep * 0.5 * side, "a1": am + sweep * 0.5 * side, "w": 38.0 if crit else 28.0,
-			"sq": 0.78, "layer": 2, "gold": bool(buffs.has(u.net_id) and buffs[u.net_id].get("emp", false))})
+		# The swing smear itself is the engine blade trail along the real axe edge (sprite sockets, clip "trail");
+		# only sprites without sockets fall back to the drawn crescent around him.
+		if u.sprite_info == null or not (u.sprite_info.get("socket_index", {}) as Dictionary).has("sword_tip"):
+			var side: float = -1.0 if int(swing.get(u.net_id, 0)) % 2 == 0 else 1.0
+			swing[u.net_id] = int(swing.get(u.net_id, 0)) + 1
+			var sweep := deg_to_rad(190.0 if crit else 150.0)
+			spawn({"fu": u.net_id, "off": Vector2(0, -62), "p": u.global_position, "life": 0.2 if crit else 0.17, "kind": "smear",
+				"r": 118.0 if crit else 104.0, "a0": am - sweep * 0.5 * side, "a1": am + sweep * 0.5 * side, "w": 38.0 if crit else 28.0,
+				"sq": 0.78, "layer": 2, "gold": bool(buffs.has(u.net_id) and buffs[u.net_id].get("emp", false))})
 		if t == null:
 			return
+		# the flash sits where the axe edge meets the target (hit-frame tip), not at the target's middle
 		var hp := _hitpos(t)
+		var tip := u.weapon_tip()
+		if tip != Vector2.INF:
+			hp = hp.lerp(tip, 0.6)
 		flare(hp, 120.0 if crit else 78.0, CORE, 0.14, randf() * 0.6)
 		sparks(t.global_position, dir, 16 if crit else 10, 560.0 if crit else 460.0, 1.1, hp.y * -1.0 + t.global_position.y)
 		dust(t.global_position, dir, 3 if crit else 2, 52.0, 140.0, 0.55)

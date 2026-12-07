@@ -995,6 +995,12 @@ Sir Bonk (`sir_bonk/`) uses an 8-direction sheet set made from the "2D HD Charac
     the blade over those frames, fades out in `fade` s (holding still during hit-stop) and is drawn behind the
     sprite where the blade is behind the body. A kit's `trail_color`(unit, clip name) -> Color hook colors each
     swing (asked once when it starts).
+    `"style": "smear"` draws a heavy-weapon smear instead of the thin ribbon: a translucent sheet of steel between
+    the tip and the blade base (`color`), a hot rim along the tip's arc (`rim`), a bright edge line (`core`) and an
+    additive glow `glow` px wide; the sheet stays broad for most of its life and narrows to the tip as it fades.
+    Use it with sockets whose `sword_tip` is the weapon's outermost point (axe head, flail ball) so the arc sits
+    where the weapon really travels. `tools/melee_fx/prim_sockets.py` + `prim_pack.py` write those sockets for the
+    primitive Blender characters; `tools/melee_fx/capture.sh` records a swing in game from several angles.
   - `"aim": ["sword_base", "sword_tip"]` on an attack/cast clip of a directional sheet: a pose drawn in 8
     directions points the weapon up to 34 degrees away from where the cast really goes (the directions are 45
     degrees apart, and seen from above at an angle the diagonal ones lie flatter still), so a thrust looks skewed

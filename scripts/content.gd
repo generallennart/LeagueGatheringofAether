@@ -1086,8 +1086,17 @@ static func _trail_spec(t, n: int) -> Dictionary:
 	if not (t is Dictionary):
 		return {}
 	var from := clampi(int(t.get("from", 0)), 0, n - 1)
-	return {"from": from, "to": clampi(int(t.get("to", n - 1)), from, n - 1), "fade": clampf(float(t.get("fade", 0.12)), 0.02, 2.0),
+	var out := {"from": from, "to": clampi(int(t.get("to", n - 1)), from, n - 1), "fade": clampf(float(t.get("fade", 0.12)), 0.02, 2.0),
 		"width": clampf(float(t.get("width", 1.0)), 0.1, 4.0)}
+	# "style": "smear" - a heavy weapon smear: an opaque body fading to the inner edge, a colored rim and glow past the
+	# blade's path, a white-hot cutting edge ("color", "rim", "core": colors; "glow": px of glow beyond the edge).
+	if str(t.get("style", "")) == "smear":
+		out.style = "smear"
+		out.color = parse_color(t.get("color"), Color(0.84, 0.86, 0.9, 0.85))
+		out.rim = parse_color(t.get("rim"), Color(1.0, 0.54, 0.23, 0.9))
+		out.core = parse_color(t.get("core"), Color(1.0, 0.98, 0.94, 1.0))
+		out.glow = clampf(float(t.get("glow", 10.0)), 0.0, 60.0)
+	return out
 
 
 static func _afterimage_color(v) -> Color:

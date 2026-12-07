@@ -485,6 +485,8 @@ func _send_attack_lunge(t: Unit, windup: float, variant: int) -> void:
 func lean_needed(t: Unit, dir: Vector2, clip, frame: int, spec: Dictionary) -> float:
 	var reach := radius * 1.6
 	var tip := socket_offset(clip, frame, sprite_row(dir.angle()), "sword_tip")
+	if tip == Vector3.INF:
+		tip = socket_offset(clip, frame, sprite_row(dir.angle()), "blade_tip")
 	if tip != Vector3.INF:
 		reach = maxf(Vector2(tip.x, tip.y).dot(dir), 0.0)
 	var near := INF
@@ -1849,7 +1851,8 @@ func action_socket(socket_name: String) -> Vector2:
 ## Where the weapon tip ("sword_tip") is in the hit frame of the action shown right now (else in the frame shown),
 ## in world space with the sprite's lean; Vector2.INF without sockets.
 func weapon_tip() -> Vector2:
-	return action_socket("sword_tip")
+	var p := action_socket("sword_tip")
+	return p if p != Vector2.INF else action_socket("blade_tip")
 
 
 ## Where socket `socket_name` is in the hit frame of the latest attack / cast (its first frame without a "hit"
@@ -2027,7 +2030,8 @@ var _trail_f := -1.0            # the last fractional frame already emitted
 var _trail_seq := -1
 var _trail_clip = null
 var _trail_col := Color(1.0, 1.0, 1.0, 0.85)
-var _trail_nodes: Array = []    # [behind the sprite, in front of it]
+var _trail_nodes: Array = []    # [behind the sprite, in front of it] (+ normal-blend bodies for "smear" trails)
+var _trail_spec := {}
 
 
 ## Clips with a "trail" spec and "blade" sockets leave a ribbon along the blade over their trail frames.
@@ -2048,7 +2052,8 @@ func _tick_trail(ad: float) -> void:
 			_trail_clip = c
 			_trail_seg += 1
 			_trail_f = float(tr.from) - 0.001
-			_trail_col = Color(1.0, 1.0, 1.0, 0.85)
+			_trail_spec = tr
+			_trail_col = tr.get("color", Color(1.0, 1.0, 1.0, 0.85))
 			var hk = hooks.get("trail_color")
 			if hk is Callable:
 				_trail_col = hk.call(self, str(c.get("name", "")))
@@ -2062,25 +2067,29 @@ func _tick_trail(ad: float) -> void:
 				var base: Vector3 = s[2]
 				var b2 := Vector2(tip.x, tip.y).lerp(Vector2(base.x, base.y), clampf(w, 0.1, 1.0))
 				_trail.append({"tip": at + Vector2(tip.x, tip.y).rotated(_aim_shown), "base": at + b2.rotated(_aim_shown), "z": tip.z, "seg": _trail_seg, "fade": fade,
-					"age": maxf((f1 - float(s[0])) / float(c.fps), 0.0), "col": _trail_col})
+					"age": maxf((f1 - float(s[0])) / float(c.fps), 0.0), "col": _trail_col, "smear": _trail_spec.get("style", "") == "smear"})
 			_trail_f = f1
 	if _trail.is_empty() and _trail_nodes.is_empty():
 		return
 	if _trail_nodes.is_empty():
 		for front in [false, true]:
-			var dn := DrawNode.new()
-			dn.material = Vfx.add_material()
-			var fr: bool = front
-			dn.draw_func = func(n: Node2D): _draw_trail(n, fr)
-			add_child(dn)
-			if not front:
-				move_child(dn, sprite.get_index())
-			_trail_nodes.append(dn)
+			for body in [true, false]:
+				var dn := DrawNode.new()
+				if not body:
+					dn.material = Vfx.add_material()
+				var fr: bool = front
+				var bd: bool = body
+				dn.draw_func = func(n: Node2D): _draw_trail(n, fr, bd)
+				add_child(dn)
+				if not front:
+					move_child(dn, sprite.get_index())
+				_trail_nodes.append(dn)
 	for dn in _trail_nodes:
 		dn.queue_redraw()
 
 
-func _draw_trail(n: Node2D, front: bool) -> void:
+## `body`: the normal-blend pass (only "smear" trails draw one); else the additive pass.
+func _draw_trail(n: Node2D, front: bool, body := false) -> void:
 	if _trail.size() < 2:
 		return
 	var o := global_position
@@ -2094,6 +2103,11 @@ func _draw_trail(n: Node2D, front: bool) -> void:
 		var kb := pow(clampf(1.0 - float(b.age) / float(b.fade), 0.0, 1.0), 1.6)
 		if ka <= 0.01 and kb <= 0.01:
 			continue
+		if a.get("smear", false):
+			_draw_smear(n, a, b, ka, kb, o, body)
+			continue
+		if body:
+			continue
 		# The ribbon thins toward its tail: its inner edge slides up the blade as a point ages.
 		var ta: Vector2 = Vector2(a.tip) - o
 		var tb: Vector2 = Vector2(b.tip) - o
@@ -2106,6 +2120,48 @@ func _draw_trail(n: Node2D, front: bool) -> void:
 			Color(hot.lerp(col, 0.35), col.a * kb), Color(col, col.a * kb * 0.65), Color(col, col.a * ka * 0.65)]), PackedVector2Array())
 		n.draw_primitive(PackedVector2Array([ma, mb, bb, ba]), PackedColorArray([Color(col, col.a * ka * 0.65), Color(col, col.a * kb * 0.65),
 			Color(col, 0.0), Color(col, 0.0)]), PackedVector2Array())
+
+
+## One segment of a "smear" trail (see Content._trail_spec): normal-blend body from the cutting edge fading to the
+## inner edge (it thins toward the tail as the inner edge slides up the blade); additive rim glow past the edge
+## and a white-hot core line on it.
+func _draw_smear(n: Node2D, a: Dictionary, b: Dictionary, ka: float, kb: float, o: Vector2, body: bool) -> void:
+	var sp := _trail_spec
+	var col: Color = a.col
+	var ta: Vector2 = Vector2(a.tip) - o
+	var tb: Vector2 = Vector2(b.tip) - o
+	# the body stays wide for most of its life (sqrt), so a fast swing still reads as a broad sheet of steel
+	var wa := sqrt(ka)
+	var wb := sqrt(kb)
+	var ba: Vector2 = ta.lerp(Vector2(a.base) - o, 0.3 + 0.7 * wa)
+	var bb: Vector2 = tb.lerp(Vector2(b.base) - o, 0.3 + 0.7 * wb)
+	ka = wa
+	kb = wb
+	if body:
+		var ma := ta.lerp(ba, 0.45)
+		var mb := tb.lerp(bb, 0.45)
+		n.draw_primitive(PackedVector2Array([ta, tb, mb, ma]), PackedColorArray([Color(col, col.a * ka), Color(col, col.a * kb),
+			Color(col, col.a * kb * 0.6), Color(col, col.a * ka * 0.6)]), PackedVector2Array())
+		n.draw_primitive(PackedVector2Array([ma, mb, bb, ba]), PackedColorArray([Color(col, col.a * ka * 0.6),
+			Color(col, col.a * kb * 0.6), Color(col, 0.0), Color(col, 0.0)]), PackedVector2Array())
+		return
+	var rim: Color = sp.get("rim", col)
+	var core: Color = sp.get("core", Color.WHITE)
+	var glow: float = sp.get("glow", 10.0)
+	var na := (ta - ba).normalized() if ta.distance_to(ba) > 0.5 else Vector2.UP
+	var nb := (tb - bb).normalized() if tb.distance_to(bb) > 0.5 else na
+	var oa := ta + na * glow * ka
+	var ob := tb + nb * glow * kb
+	var ia := ta.lerp(ba, 0.3)
+	var ib := tb.lerp(bb, 0.3)
+	n.draw_primitive(PackedVector2Array([oa, ob, tb, ta]), PackedColorArray([Color(rim, 0.0), Color(rim, 0.0),
+		Color(rim, rim.a * kb), Color(rim, rim.a * ka)]), PackedVector2Array())
+	n.draw_primitive(PackedVector2Array([ta, tb, ib, ia]), PackedColorArray([Color(rim, rim.a * ka), Color(rim, rim.a * kb),
+		Color(rim, 0.0), Color(rim, 0.0)]), PackedVector2Array())
+	var ca := ta.lerp(ba, 0.08)
+	var cb := tb.lerp(bb, 0.08)
+	n.draw_primitive(PackedVector2Array([ta + na * 1.5, tb + nb * 1.5, cb, ca]), PackedColorArray([Color(core, core.a * ka),
+		Color(core, core.a * kb), Color(core, core.a * kb * 0.3), Color(core, core.a * ka * 0.3)]), PackedVector2Array())
 
 
 func _process(delta: float) -> void:
