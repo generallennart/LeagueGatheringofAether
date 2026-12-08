@@ -1,0 +1,446 @@
+{
+  "name": "Wynn",
+  "title": "The Wise",
+  "description": "Ranged support with a short attack range. Low damage (even lower against minions and monsters) and good mana regeneration. She reaches allies fast, moves enemies around and keeps allies alive for as long as her mana lasts.",
+  "color": "#8fe3c8",
+  "gameplay_radius": 65,
+  "sprite": {
+    "directions": 16,
+    "scale": 1.12,
+    "offset": [
+      0,
+      48.75
+    ],
+    "filter": "linear",
+    "blend": 0.12,
+    "animations": {
+      "attack": [
+        {
+          "sheet": "sprites/attack.webp",
+          "frame_width": 338,
+          "frame_height": 277,
+          "frames": 12,
+          "fps": 20,
+          "anchor": [
+            168.8,
+            236.5
+          ],
+          "strike": 4,
+          "hit": 6
+        },
+        {
+          "sheet": "sprites/attack2.webp",
+          "frame_width": 180,
+          "frame_height": 224,
+          "frames": 12,
+          "fps": 20,
+          "anchor": [
+            89.8,
+            184.5
+          ],
+          "strike": 4,
+          "hit": 6
+        }
+      ],
+      "cast_e": {
+        "sheet": "sprites/cast_e.webp",
+        "frame_width": 180,
+        "frame_height": 220,
+        "frames": 10,
+        "fps": 20,
+        "anchor": [
+          89.8,
+          184.5
+        ],
+        "hit": -1
+      },
+      "cast_q": {
+        "sheet": "sprites/cast_q.webp",
+        "frame_width": 384,
+        "frame_height": 317,
+        "frames": 14,
+        "fps": 20,
+        "anchor": [
+          191.8,
+          276.5
+        ],
+        "hit": 1
+      },
+      "cast_r": {
+        "sheet": "sprites/cast_r.webp",
+        "frame_width": 282,
+        "frame_height": 244,
+        "frames": 8,
+        "fps": 20,
+        "anchor": [
+          140.8,
+          204.5
+        ],
+        "hit": 0
+      },
+      "cast_w": {
+        "sheet": "sprites/cast_w.webp",
+        "frame_width": 306,
+        "frame_height": 302,
+        "frames": 10,
+        "fps": 20,
+        "anchor": [
+          152.8,
+          242.5
+        ],
+        "hit": 0
+      },
+      "death": {
+        "sheet": "sprites/death.webp",
+        "frame_width": 452,
+        "frame_height": 394,
+        "frames": 18,
+        "fps": 12,
+        "anchor": [
+          225.8,
+          219.5
+        ]
+      },
+      "e_arrive": {
+        "sheet": "sprites/e_arrive.webp",
+        "frame_width": 218,
+        "frame_height": 226,
+        "frames": 12,
+        "fps": 20,
+        "anchor": [
+          108.8,
+          189.5
+        ]
+      },
+      "fidget": {
+        "sheet": "sprites/fidget.webp",
+        "frame_width": 292,
+        "frame_height": 261,
+        "frames": 16,
+        "fps": 12,
+        "anchor": [
+          145.8,
+          225.5
+        ]
+      },
+      "hurt": {
+        "sheet": "sprites/hurt.webp",
+        "frame_width": 176,
+        "frame_height": 224,
+        "frames": 6,
+        "fps": 20,
+        "anchor": [
+          87.8,
+          184.5
+        ]
+      },
+      "idle": {
+        "sheet": "sprites/idle.webp",
+        "frame_width": 186,
+        "frame_height": 222,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          92.8,
+          184.5
+        ]
+      },
+      "recall": {
+        "sheet": "sprites/recall.webp",
+        "frame_width": 200,
+        "frame_height": 246,
+        "frames": 12,
+        "fps": 8,
+        "anchor": [
+          99.8,
+          193.5
+        ]
+      },
+      "run": {
+        "sheet": "sprites/run.webp",
+        "frame_width": 212,
+        "frame_height": 255,
+        "frames": 16,
+        "fps": 18,
+        "anchor": [
+          105.8,
+          208.5
+        ],
+        "speed": 284
+      },
+      "stun": {
+        "sheet": "sprites/stun.webp",
+        "frame_width": 150,
+        "frame_height": 215,
+        "frames": 10,
+        "fps": 10,
+        "anchor": [
+          74.8,
+          169.5
+        ]
+      },
+      "taunt": {
+        "sheet": "sprites/taunt.webp",
+        "frame_width": 176,
+        "frame_height": 220,
+        "frames": 12,
+        "fps": 10,
+        "anchor": [
+          87.8,
+          184.5
+        ]
+      },
+      "idle@calm": {
+        "sheet": "sprites/w_loop.webp",
+        "frame_width": 246,
+        "frame_height": 220,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          122.8,
+          165.5
+        ]
+      },
+      "exit@calm": {
+        "sheet": "sprites/w_end.webp",
+        "frame_width": 246,
+        "frame_height": 265,
+        "frames": 12,
+        "fps": 20,
+        "anchor": [
+          122.8,
+          216.5
+        ]
+      },
+      "hurt@calm": {
+        "sheet": "sprites/w_hurt.webp",
+        "frame_width": 236,
+        "frame_height": 210,
+        "frames": 6,
+        "fps": 20,
+        "anchor": [
+          117.8,
+          159.5
+        ],
+        "loop": false
+      },
+      "fidget@calm": {
+        "sheet": "sprites/w_loop.webp",
+        "frame_width": 246,
+        "frame_height": 220,
+        "frames": 16,
+        "fps": 10,
+        "anchor": [
+          122.8,
+          165.5
+        ],
+        "loop": false
+      },
+      "idle@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ]
+      },
+      "fidget@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ],
+        "loop": false
+      },
+      "hurt@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ],
+        "loop": false
+      },
+      "stun@omni": {
+        "sheet": "sprites/e_loop.webp",
+        "frame_width": 130,
+        "frame_height": 214,
+        "frames": 16,
+        "fps": 8,
+        "anchor": [
+          64.8,
+          174.5
+        ]
+      },
+      "idle@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ]
+      },
+      "fidget@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ],
+        "loop": false
+      },
+      "hurt@pacify": {
+        "sheet": "sprites/r_loop.webp",
+        "frame_width": 268,
+        "frame_height": 224,
+        "frames": 12,
+        "fps": 12,
+        "anchor": [
+          133.8,
+          183.5
+        ],
+        "loop": false
+      }
+    }
+  },
+  "rules": {
+    "ally_speed": {"range": 2000, "angle": 60, "healthy": [0.10, 0.30], "max": [0.50, 1.00], "full_at": 0.33},
+    "bot_skip": ["e"],
+    "bot_gate": {"q": "0", "w": "mana > 0.3 * max_mana and (near_enemies(500) > 0 or (near_allies(500) > 0 and (near_enemies(700) > 0 or hurt_allies(500, 0.7) > 0)))"},
+    "track_cursor": true,
+    "merge_numbers": true,
+    "windup_style": {"color": "#bff5e2", "thin": true},
+    "fx_events": {"fx": "wfx", "hits": true, "hitstop": {"aa": [0.02, 1.0], "q": [0.06, 4.0], "w": [0.0, 0.0], "r": [0.0, 0.0]}}
+  },
+  "stats": {
+    "max_hp": 560, "hp_regen": 1.1, "max_mana": 460, "mana_regen": 2.3,
+    "attack_damage": 50, "ability_power": 0, "attack_speed": 0.625, "attack_range": 475,
+    "armor": 26, "magic_resist": 30, "move_speed": 335
+  },
+  "per_level": {
+    "max_hp": 90, "hp_regen": 0.11, "max_mana": 35, "mana_regen": 0.08, "attack_damage": 3,
+    "bonus_attack_speed": 0.02, "armor": 4.5, "magic_resist": 1.3, "ability_power": 0
+  },
+  "attack": {"ranged": true, "projectile_speed": 1600, "projectile_color": "#b8f5e0", "projectile_size": 6, "look": "wynn_mote", "hit_vfx": "none"},
+  "passive": {
+    "name": "Vision",
+    "icon": "icons/passive.png",
+    "short_description": "Wynn moves {100 * (0.10 + 0.20 * (min(level, 18.0) - 1.0) / 17.0)}% faster toward nearby allied champions, and much faster when they are low on health.",
+    "description": "Wynn moves 10 - 30% (by level) faster toward allied champions within 2000 range. The bonus grows the lower the ally's health is, up to 50 - 100% (by level) at 33% health or below.\nAll of her abilities deal 60% damage to minions and monsters.",
+    "triggers": []
+  },
+  "abilities": {
+    "q": {
+      "name": "Flow",
+      "icon": "icons/q.png",
+      "short_description": "Wynn picks a point and a direction. A moment later a projectile shoots along that line. It carries enemies with it, deals {[70, 105, 140, 175, 210][rank - 1] + 0.4 * ap} magic damage and then stuns them.",
+      "description": "Wynn picks a point and a direction. After 0.5s a wide projectile shoots 800 units along that line. Enemies hit are carried 300 units along with it, take 70 / 105 / 140 / 175 / 210 (+40% AP) magic damage and are then stunned for 0.75s.",
+      "cost": [70, 75, 80, 85, 90], "cooldown": [14, 13, 12, 11, 10],
+      "targeting": "vector", "range": 900, "vector_length": 800, "vector_width": 160,
+      "effects": [
+        {"type": "kit_fx", "fx": "wfx", "k": "q_cast", "at": "self", "delay": 0.5, "no_aim": true},
+        {"type": "kit_fx", "fx": "wfx", "k": "q_mark", "at": "pos", "range": 800, "width": 160, "dur": 0.5},
+        {"type": "delay", "time": 0.5, "effects": [
+          {"type": "kit_fx", "fx": "wfx", "k": "q_launch", "at": "pos", "range": 800, "speed": 2000, "width": 160},
+          {"type": "projectile", "from": "pos", "speed": 2000, "range": 800, "radius": 80, "pierce": true, "color": "#8fe3ff", "look": "wynn_flow",
+           "on_hit": [
+             {"type": "kit_fx", "fx": "wfx", "k": "q_carry", "at": "target", "dist": 300, "dur": 0.15},
+             {"type": "knockback", "from": "aim", "distance": 300, "duration": 0.149},
+             {"type": "delay", "time": 0.15, "effects": [{"type": "damage", "damage_type": "magic", "color": "#8fe3ff", "vfx": "none", "amount": "([70, 105, 140, 175, 210][rank - 1] + 0.4 * ap) * (0.6 if t_minion or t_monster else 1.0)"}, {"type": "stun", "duration": 0.75}, {"type": "kit_fx", "fx": "wfx", "k": "q_stun", "at": "target", "dur": 0.75}]}
+           ]}
+        ]}
+      ]
+    },
+    "w": {
+      "name": "Calm",
+      "icon": "icons/w.png",
+      "short_description": "Wynn channels as long as she wants, at a high mana cost. She and nearby allies are healed for {[6, 9, 12, 15, 18][rank - 1] + 0.04 * ap} (up to double on low-health allies), shielded for {[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap} and move faster. Nearby enemies take {[16, 24, 32, 40, 48][rank - 1] + 0.1 * ap} magic damage and are slowed.",
+      "description": "Wynn channels for as long as she likes and cannot move. Crowd control interrupts it. Every 0.5s, she and allied champions within 500 range are healed for 6 / 9 / 12 / 15 / 18 (+4% AP), increased by up to 100% based on their missing health (full bonus at 33% health or below), and gain a shield of 10 / 15 / 20 / 25 / 30 (+6% AP) for 1s. They also gain 10 / 12.5 / 15 / 17.5 / 20% move speed inside the area.\nEnemies inside take 16 / 24 / 32 / 40 / 48 (+10% AP) magic damage every 0.5s (90% against minions and monsters) and are slowed by 10 / 12.5 / 15 / 17.5 / 20%.\nCosts 20 / 25 / 30 / 35 / 40 mana every 0.5s (the first time on cast). The cooldown starts when she stops. Press W again or give any order to stop.",
+      "cost": [20, 25, 30, 35, 40], "cooldown": 3,
+      "targeting": "self", "range": 500,
+      "effects": [
+        {"type": "kit_fx", "fx": "wfx", "k": "w_on", "at": "self", "r": 500},
+        {"type": "buff", "target": "self", "id": "wynn_calm_pose", "duration": 100000, "anim_set": "calm", "hidden": true},
+        {"type": "channel", "id": "wynn_calm", "interval": 0.5, "first_tick": true, "tick_cost": [20, 25, 30, 35, 40],
+         "bot_stop": "mana < 0.15 * max_mana or (near_enemies(700) == 0 and hurt_allies(500, 0.8) == 0) or (near_enemies(500) == 0 and near_allies(500) == 0)",
+         "on_end": [{"type": "remove", "target": "self", "id": "wynn_calm_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "w_off", "at": "self"}],
+         "effects": [
+           {"type": "kit_fx", "fx": "wfx", "k": "w_tick", "at": "self", "r": 500},
+           {"type": "area", "at": "self", "radius": 500, "affects": "allies", "filter": "champions", "show": false, "effects": [
+             {"type": "heal", "amount": "([6, 9, 12, 15, 18][rank - 1] + 0.04 * ap) * (1.0 + clamp((1.0 - t_hp / max(t_max_hp, 1.0)) / 0.67, 0.0, 1.0))"},
+             {"type": "shield", "amount": "[10, 15, 20, 25, 30][rank - 1] + 0.06 * ap", "duration": 1, "quiet": true},
+             {"type": "buff", "id": "wynn_calm_speed", "duration": 0.6, "add": {"move_speed_bonus": "[0.10, 0.125, 0.15, 0.175, 0.20][rank - 1]"}}
+           ]},
+           {"type": "area", "at": "self", "radius": 500, "affects": "enemies", "show": false, "effects": [
+             {"type": "damage", "damage_type": "magic", "color": "#9fe8c8", "vfx": "none",
+              "amount": "([16, 24, 32, 40, 48][rank - 1] + 0.1 * ap) * (0.9 if t_minion or t_monster else 1.0)"},
+             {"type": "slow", "id": "wynn_calm_slow", "amount": [0.10, 0.125, 0.15, 0.175, 0.20], "duration": 0.6}
+           ]}
+         ]}
+      ],
+      "recast": {
+        "name": "Stop Calm", "icon": "icons/w.png", "short_description": "Stop channeling.", "description": "Stop channeling. The 3s cooldown starts now.",
+        "status": "wynn_calm", "targeting": "self", "cooldown": 0.25,
+        "effects": [{"type": "remove", "target": "self", "id": "wynn_calm"}]
+      }
+    },
+    "e": {
+      "name": "Omnipresence",
+      "icon": "icons/e.png",
+      "short_description": "After 5 seconds, Wynn teleports anywhere on the map. She sees the target area while she waits, and nothing can interrupt her.",
+      "description": "After a 5s cast animation, Wynn teleports to the chosen spot anywhere on the map. During the animation she sees the area around that spot. Nothing can interrupt it.",
+      "cost": 100, "cooldown": [130, 109, 88, 66, 45],
+      "targeting": "point", "range": 100000, "approach": false,
+      "cast_time": 5, "uninterruptible": true, "hide_aim": true,
+      "start_effects": [
+        {"type": "sight", "at": "pos", "radius": "stat('vision')", "duration": 5},
+        {"type": "kit_fx", "fx": "wfx", "k": "e_start", "at": "pos", "dur": 5},
+        {"type": "buff", "target": "self", "id": "wynn_omni_pose", "duration": 5.2, "anim_set": "omni", "hidden": true},
+        {"type": "no_summoners", "target": "self", "id": "wynn_e_cast", "duration": 5}
+      ],
+      "effects": [
+        {"type": "kit_fx", "fx": "wfx", "k": "e_out", "at": "self"},
+        {"type": "remove", "target": "self", "id": "wynn_omni_pose"},
+        {"type": "teleport", "to": "pos", "color": "#9fe8c8", "show": false},
+        {"type": "kit_fx", "fx": "wfx", "k": "e_in", "at": "self"},
+        {"type": "animation", "target": "self", "clip": "e_arrive"}
+      ]
+    },
+    "r": {
+      "name": "Pacify",
+      "icon": "icons/r.png",
+      "short_description": "Wynn suppresses an enemy champion for up to 2.5 seconds, dealing {[100, 175, 250][rank - 1] + 0.4 * ap} magic damage, and slowly drags it toward her cursor. Doing anything else ends it early.",
+      "description": "Wynn suppresses an enemy champion for up to 2.5s and deals 100 / 175 / 250 (+40% AP) magic damage over that time. Meanwhile she slowly drags the enemy toward her cursor, but not through walls. Doing anything else, moving included, ends it early.",
+      "cost": 100, "cooldown": [120, 100, 80],
+      "targeting": "unit", "range": 550, "requires": "t_champion",
+      "effects": [
+        {"type": "stun", "suppress": true, "id": "wynn_pacify", "duration": 2.6},
+        {"type": "kit_fx", "fx": "wfx", "k": "r_start", "at": "target", "dur": 2.5},
+        {"type": "buff", "target": "self", "id": "wynn_pacify_pose", "duration": 3, "anim_set": "pacify", "hidden": true},
+        {"type": "channel", "id": "wynn_pacify_channel", "duration": 2.5, "interval": 0.25, "first_tick": false,
+         "hold": "wynn_pacify", "drag": {"speed": 150},
+         "effects": [
+           {"type": "kit_fx", "fx": "wfx", "k": "r_tick", "at": "target"},
+           {"type": "damage", "damage_type": "magic", "color": "#9fe8c8", "vfx": "none", "amount": "([100, 175, 250][rank - 1] + 0.4 * ap) / 10.0"}
+         ],
+         "on_end": [{"type": "remove", "id": "wynn_pacify"}, {"type": "remove", "target": "self", "id": "wynn_pacify_pose"}, {"type": "kit_fx", "fx": "wfx", "k": "r_end", "at": "target"}]}
+      ]
+    }
+  }
+}
