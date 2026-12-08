@@ -25,7 +25,7 @@ Finn's main was not changed by this audit. The complete personal version is pres
 <div class="card"><b>24 characters</b>Complete personal roster, all with item presets.</div>
 <div class="card"><b>187 items</b>187 item icons load successfully.</div>
 <div class="card"><b>91 runes</b>Including 28 legacy choices, plus the separate stat-shard system.</div>
-<div class="card"><b>35 recorded checks</b>Targeted suites, integration scenes, local network peers, roster smoke and native capture.</div>
+<div class="card"><b>37 recorded checks</b>Targeted suites, integration scenes, local network peers, roster smoke and native capture.</div>
 </div>
 <h2 id="fixes">1. What was fixed</h2>
 <table><thead><tr><th>Area</th><th>Before</th><th>Now</th></tr></thead><tbody>
@@ -52,7 +52,8 @@ Finn's main was not changed by this audit. The complete personal version is pres
 <tr><td>Consolidation compatibility</td><td>Engine branches had different projectile-look APIs and merge conflicts.</td>
 <td>Kept both supported look APIs, all personal kit hooks and safe shutdown; resolved duplicate merged functions/assignments.</td></tr>
 <tr><td>Personal Play.bat</td><td>A fresh launch would run the shared seven-pack installer despite the personal branch already bundling its roster.</td>
-<td>Uses bundled personal packs offline without replacing them. Retains the import fingerprint and Windows CRLF launcher fix.</td></tr>
+<td>Uses bundled personal packs offline without replacing them. Retains the import fingerprint and Windows CRLF fix.
+Clears stale probe error codes before START, so successful cached launches also report success to the calling shell.</td></tr>
 </tbody></table>
 <p class="small">Validation repair, not a balance change: corrected a stale Sion test that checked for a 0.25-second stun
 after waiting 1.4 seconds. It now observes the actual collision stun as it happens, plus damage, travel and charge termination.
@@ -424,8 +425,11 @@ Three-process character suggestions pass rejection, approval, synchronization to
 This generic harness is observational: a failed cast against an unsuitable dummy, or zero damage from a utility spell, is not a kit failure.</li>
 <li>The new PTA FX test replays the client handler and checks marker replacement without gameplay damage.
 The two-process networking tests are not a dedicated remote-PTA visual proof.</li>
+<li>Actual Play.bat preparation and cached startup both open responsive native game windows in the normal
+play folder, return shell status 0 and close their bounded verification matches without runtime errors.
+Audit exports are excluded from Godot imports so report updates do not trigger game preparation.</li>
 </ul>
-<details><summary>All 35 recorded successful checks</summary><div class="scroll"><table>
+<details><summary>All 37 recorded successful checks</summary><div class="scroll"><table>
 <colgroup><col/><col/><col/><col/></colgroup>
 <tr><th>test</th><th>character</th><th>map</th><th>summary</th></tr>
 <tr><td>runes</td><td>gizmo</td><td>arena</td><td>[runes] passed</td></tr>
@@ -463,6 +467,8 @@ The two-process networking tests are not a dedicated remote-PTA visual proof.</l
 <tr><td>character_suggestions</td><td>host</td><td>arena</td><td>[suggestions] approved | [suggestions] host PASS</td></tr>
 <tr><td>all_character_smoke</td><td>24 characters</td><td>arena</td><td>24 characters completed observational attack/Q/W/E/R probes without content/script errors</td></tr>
 <tr><td>native_render_capture</td><td>Gizmo / G / Ember</td><td>arena</td><td>Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering</td></tr>
+<tr><td>play_preparation</td><td>Margulon</td><td>arena</td><td>Actual Play.bat preparation path: shell status 0, responsive native game, bounded clean close, no runtime errors</td></tr>
+<tr><td>play_cached</td><td>Margulon</td><td>arena</td><td>Actual Play.bat cached path: shell status 0, responsive native game, bounded clean close, no runtime errors</td></tr>
 </table></div></details>
 <h2 id="limits">5. Still needs human review &mdash; not hidden</h2>
 <ol>

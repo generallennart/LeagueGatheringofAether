@@ -278,5 +278,21 @@
     "exit": 0,
     "pass": true,
     "summary": "Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering"
+  },
+  {
+    "test": "play_preparation",
+    "character": "Margulon",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Actual Play.bat preparation path: shell status 0, responsive native game, bounded clean close, no runtime errors"
+  },
+  {
+    "test": "play_cached",
+    "character": "Margulon",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Actual Play.bat cached path: shell status 0, responsive native game, bounded clean close, no runtime errors"
   }
 ]

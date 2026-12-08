@@ -34,3 +34,5 @@
 "character_suggestions";"host";"arena";"0";"True";"[suggestions] approved | [suggestions] host PASS"
 "all_character_smoke";"24 characters";"arena";"0";"True";"24 characters completed observational attack/Q/W/E/R probes without content/script errors"
 "native_render_capture";"Gizmo / G / Ember";"arena";"0";"True";"Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering"
+"play_preparation";"Margulon";"arena";"0";"True";"Actual Play.bat preparation path: shell status 0, responsive native game, bounded clean close, no runtime errors"
+"play_cached";"Margulon";"arena";"0";"True";"Actual Play.bat cached path: shell status 0, responsive native game, bounded clean close, no runtime errors"

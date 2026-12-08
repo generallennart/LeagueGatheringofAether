@@ -29,5 +29,8 @@ set "NOW="
 if exist "%STAMPTOOL%" for /f "usebackq delims=" %%h in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%STAMPTOOL%" "%~dp0." "%GODOT%" 2^>nul`) do set "NOW=%%h"
 if defined NOW (>"%STAMP%" echo %NOW%)
 :run
+rem START preserves error codes from earlier probes even when it launches successfully.
+ver >nul
 rem Anything written after Play.bat goes to the game, e.g.  Play.bat --models  or  Play.bat --perf
 if "%~1"=="" (start "" "%GODOT%" --path "%~dp0.") else (start "" "%GODOT%" --path "%~dp0." -- %*)
+exit /b %errorlevel%

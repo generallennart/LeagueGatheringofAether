@@ -92,7 +92,8 @@ Finn's main was not changed by this audit. The complete personal version is pres
 <tr><td>Consolidation compatibility</td><td>Engine branches had different projectile-look APIs and merge conflicts.</td>
 <td>Kept both supported look APIs, all personal kit hooks and safe shutdown; resolved duplicate merged functions/assignments.</td></tr>
 <tr><td>Personal Play.bat</td><td>A fresh launch would run the shared seven-pack installer despite the personal branch already bundling its roster.</td>
-<td>Uses bundled personal packs offline without replacing them. Retains the import fingerprint and Windows CRLF launcher fix.</td></tr>
+<td>Uses bundled personal packs offline without replacing them. Retains the import fingerprint and Windows CRLF fix.
+Clears stale probe error codes before START, so successful cached launches also report success to the calling shell.</td></tr>
 </tbody></table>
 <p class="small">Validation repair, not a balance change: corrected a stale Sion test that checked for a 0.25-second stun
 after waiting 1.4 seconds. It now observes the actual collision stun as it happens, plus damage, travel and charge termination.
@@ -136,6 +137,9 @@ Three-process character suggestions pass rejection, approval, synchronization to
 This generic harness is observational: a failed cast against an unsuitable dummy, or zero damage from a utility spell, is not a kit failure.</li>
 <li>The new PTA FX test replays the client handler and checks marker replacement without gameplay damage.
 The two-process networking tests are not a dedicated remote-PTA visual proof.</li>
+<li>Actual Play.bat preparation and cached startup both open responsive native game windows in the normal
+play folder, return shell status 0 and close their bounded verification matches without runtime errors.
+Audit exports are excluded from Godot imports so report updates do not trigger game preparation.</li>
 </ul>
 <details><summary>All $($checks.Count) recorded successful checks</summary><div class="scroll">$tests</div></details>
 <h2 id="limits">5. Still needs human review &mdash; not hidden</h2>
