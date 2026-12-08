@@ -16,29 +16,51 @@
     "animations": {
       "attack": {
         "sheet": "sprites/attack.webp",
-        "frame_width": 376,
-        "frame_height": 412,
+        "frame_width": 466,
+        "frame_height": 447,
         "frames": 14,
         "fps": 24,
         "anchor": [
-          187.9,
-          294.5
+          232.9,
+          299.5
         ],
         "strike": 4,
-        "hit": 6
+        "hit": 6,
+        "trail": {
+          "from": 4,
+          "to": 8,
+          "fade": 0.26,
+          "width": 0.7,
+          "style": "smear",
+          "color": "#d6dce4d9",
+          "rim": "#ff8a3ae0",
+          "core": "#fffaf0",
+          "glow": 12
+        }
       },
       "attack2": {
         "sheet": "sprites/attack2.webp",
-        "frame_width": 396,
-        "frame_height": 368,
+        "frame_width": 444,
+        "frame_height": 428,
         "frames": 14,
         "fps": 24,
         "anchor": [
-          197.9,
-          279.5
+          221.9,
+          299.5
         ],
         "strike": 4,
-        "hit": 6
+        "hit": 6,
+        "trail": {
+          "from": 4,
+          "to": 8,
+          "fade": 0.26,
+          "width": 0.7,
+          "style": "smear",
+          "color": "#d6dce4d9",
+          "rim": "#ff8a3ae0",
+          "core": "#fffaf0",
+          "glow": 12
+        }
       },
       "cast_e": {
         "sheet": "sprites/cast_e.webp",
@@ -363,7 +385,8 @@
           "directions": 1
         }
       }
-    }
+    },
+    "sockets": "sockets.json"
   },
   "stats": {
     "max_hp": 580,
@@ -392,7 +415,13 @@
   },
   "attack": {
     "ranged": false,
-    "hit_vfx": "none"
+    "hit_vfx": "none",
+    "lunge": {
+      "max": 40,
+      "max_vertical": 60,
+      "bite": 14
+    },
+    "impact": "contact"
   },
   "passive": {
     "name": "Learning by Doing",
