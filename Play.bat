@@ -1,4 +1,5 @@
 @echo off
+rem Keep CRLF line endings for reliable cmd.exe label jumps.
 rem Starts the game. Looks for Godot 4.7 in this folder, then in ..\Godot, then on PATH.
 cd /d "%~dp0"
 set "GODOT="
@@ -10,6 +11,8 @@ where "%GODOT%" >nul 2>&1 || if not exist "%GODOT%" (echo Godot 4.7 not found. P
 if not exist "%GODOTC%" (
     where "%GODOTC%" >nul 2>&1 || set "GODOTC=%GODOT%"
 )
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\sync_characters.ps1" -Root "%~dp0."
+if errorlevel 1 (echo Character preparation failed. Check your internet connection and the errors above. & pause & exit /b 1)
 rem The preparation pass is only needed after scripts, images or the Godot build changed. A fingerprint of them
 rem (tools\import_stamp.ps1) is compared with the one saved after the last pass; without it the pass always runs.
 set "STAMPTOOL=%~dp0tools\import_stamp.ps1"

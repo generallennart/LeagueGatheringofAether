@@ -1089,6 +1089,13 @@ func _buffer_cast(ab: Dictionary, slot: String, aim: Vector2, tid: int, free: bo
 
 ## Seconds until an action of the champion's own that buffers casts is over: a dash or a "busy" status whose
 ## effect has "buffer_casts" (an ability playing itself out, its end lag). 0 when none is running.
+func _in_own_dash() -> bool:
+	if forced == null or not bool(forced.get("dash", false)):
+		return false
+	var fc = forced.get("ctx", {})
+	return fc is Dictionary and fc.get("caster") == self
+
+
 func _own_action_left() -> float:
 	var left := 0.0
 	if forced != null and forced.dash and bool(forced.e.get("buffer_casts", false)):
@@ -3538,10 +3545,3 @@ func _bot_step(id: String) -> String:
 			best = s
 			best_cost = int(Game.items[s].cost)
 	return best
-
-
-func _in_own_dash() -> bool:
-	if forced == null or not bool(forced.get("dash", false)):
-		return false
-	var fc = forced.get("ctx", {})
-	return fc is Dictionary and fc.get("caster") == self

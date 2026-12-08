@@ -2478,10 +2478,10 @@ func _draw_indicator(n: Node2D) -> void:
 	if str(ind.get("shape", "")) == "custom":
 		var f := Kits.indicator(str(ind.get("draw", "")))
 		if f.is_valid():
-			f.call(n, c, ab, ctx, m, col)
+			f.call(n, c, ab, ictx, m, col)
 			return
-	if ab.targeting == "unit" or ab.targeting == "ally":
-		var t := _pick_cast_unit(c, ab, m, 70.0)
+	if ab.targeting in Champion.UNIT_TARGETING:
+		var t: Unit = pick_champion(m, local_team, 70.0) if ab.targeting == "champion" else _pick_cast_unit(c, ab, m, 70.0)
 		if t != null:
 			n.draw_arc(t.global_position, t.radius + 8.0, 0, TAU, 32, col, 4.0, true)
 		return

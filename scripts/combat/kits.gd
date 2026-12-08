@@ -39,6 +39,18 @@ static func _ensure() -> void:
 		k.register()
 
 
+## Release callbacks before scripts unload: kit/FX cross-references can otherwise crash shutdown.
+static func shutdown() -> void:
+	_effects.clear()
+	_entities.clear()
+	_fx.clear()
+	_commands.clear()
+	_looks.clear()
+	_indicators.clear()
+	_minimap.clear()
+	_registered = false
+
+
 static func add_effect(type: String, f: Callable) -> void:
 	_effects[type] = f
 

@@ -392,7 +392,6 @@ func _act(delta: float) -> void:
 				winding_attack = attack_target
 				var period := 1.0 / maxf(stats.attack_speed, 0.05)
 				var duration := minf(0.45, period * attack_windup_ratio())
-				var recovery_min := 0.0
 				var variant := _attack_variant()
 				# An attack_override with "finisher_anim" (Sniff's dagger) plays the "attack_finisher" clip.
 				if hooks.has("attack_override"):
