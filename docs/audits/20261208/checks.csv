@@ -1,0 +1,36 @@
+﻿"test";"character";"map";"exit";"pass";"summary"
+"runes";"gizmo";"arena";"0";"True";"[runes] passed"
+"windup";"ember";"arena";"0";"True";"[windup] passed"
+"classic_items";"gizmo";"arena";"0";"True";"[classic_items] passed"
+"attack_items";"null";"arena";"0";"True";"[attack_items] passed"
+"playtest_fixes";"gizmo";"arena";"0";"True";""
+"kits";"g";"arena";"0";"True";"[kits] passed"
+"matchfixes";"gizmo";"arena";"0";"True";"[matchfixes] passed"
+"balance";"ember";"two_lanes";"0";"True";"[balance] passed"
+"league_units";"prism_gauge";"bridge";"0";"True";""
+"nad";"nad";"arena";"0";"True";"[nad] passed"
+"link";"link";"arena";"0";"True";""
+"abilitytips";"clorinde";"arena";"0";"True";""
+"zeri";"zeri";"arena";"0";"True";""
+"colorblind";"gizmo";"arena";"0";"True";"[colorblind] passed"
+"rift";"ember";"rift";"0";"True";"[rift] passed"
+"aram";"gizmo";"aram";"0";"True";"[aram] passed"
+"arurf";"gizmo";"arurf";"0";"True";"[arurf] passed"
+"feedback";"gizmo";"arena";"0";"True";"[feedback] passed"
+"link_engine";"link";"arena";"0";"True";"[link_engine] passed"
+"scion";"scion";"arena";"0";"True";"[sion] passed (bot-free Training Arena)"
+"scion";"sion";"arena";"0";"True";"[sion] passed (bot-free Training Arena)"
+"mayhem";"gizmo";"aram_mayhem";"0";"True";"[mayhem] passed"
+"rune_feedback";"scene";"arena";"0";"True";"Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [rune_feedback] PASS"
+"custom_character_support";"scene";"arena";"0";"True";"Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [custom_character_support] PASS"
+"clorinde_rework";"scene";"arena";"0";"True";" | [clorinde_rework] lunge (sheets): blade off the dash by 0.05 degrees in the data, 0.07 as drawn, 0.07 in its streak; seen 11 of 11 | [clorinde_rework] PASS"
+"shadowsniper_rework";"scene";"arena";"0";"True";"Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [shadowsniper_rework] PASS"
+"link_net";"host";"arena";"0";"True";"[link_net host] passed"
+"link_net";"client";"arena";"0";"True";"[link_net client] passed"
+"mayhem_net";"host";"aram_mayhem";"0";"True";"[mayhem net host] passed"
+"mayhem_net";"client";"aram_mayhem";"0";"True";"[mayhem net guest] passed"
+"character_suggestions";"late";"arena";"0";"True";"[suggestions] late PASS"
+"character_suggestions";"guest";"arena";"0";"True";"[suggestions] guest PASS"
+"character_suggestions";"host";"arena";"0";"True";"[suggestions] approved | [suggestions] host PASS"
+"all_character_smoke";"24 characters";"arena";"0";"True";"24 characters completed observational attack/Q/W/E/R probes without content/script errors"
+"native_render_capture";"Gizmo / G / Ember";"arena";"0";"True";"Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering"

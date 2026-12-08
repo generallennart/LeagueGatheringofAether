@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personal MOBA audit - 8 December 2026</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui,sans-serif;background:#101820;color:#e1e9ed}
+body{max-width:1320px;margin:auto;padding:28px}h1,h2,h3,strong{color:#e8c67a}h1{line-height:1.2}
+a{color:#8ed8ef}nav{display:flex;gap:20px;flex-wrap:wrap}.lead{font-size:1.14rem}
+.cards,.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.card,details,.notice{background:#192733;border:1px solid #344655;border-radius:10px;padding:18px;margin:16px 0}
+.card b{display:block;font-size:2rem;color:#9be0ad}.good{color:#9be0ad}.warn{border-left:5px solid #e8c67a}
+figure{margin:0;background:#192733;border-radius:10px;overflow:hidden}img{width:100%;height:auto;display:block}
+figcaption{padding:14px}.scroll{overflow:auto}table{border-collapse:collapse;font-size:.86rem;width:100%}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #344655}th{color:#e8c67a}
+td{min-width:80px}summary{cursor:pointer;font-weight:bold;color:#8ed8ef}code{color:#b5e3ef}
+li{margin:8px 0}.small{font-size:.87rem;color:#b5c3cc}
+@media(min-width:1000px){.gallery{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<h1>Your personal MOBA<br>Restored, checked, and illustrated</h1>
+<p class="lead">8 December 2026 &middot; <code>personal-audit-20261208</code> &middot; Godot 4.7.2</p>
+<p class="notice good">Changes belong to generallennart's repository and this personal branch.
+Finn's main was not changed by this audit. The complete personal version is preserved in Git.</p>
+<nav><a href="#fixes">What was fixed</a><a href="#visuals">Real images</a><a href="#inventory">Everything included</a>
+<a href="#checks">What was tested</a><a href="#limits">Still needs human review</a></nav>
+<div class="cards">
+<div class="card"><b>24 characters</b>Complete personal roster, all with item presets.</div>
+<div class="card"><b>187 items</b>187 item icons load successfully.</div>
+<div class="card"><b>91 runes</b>Including 28 legacy choices, plus the separate stat-shard system.</div>
+<div class="card"><b>35 recorded checks</b>Targeted suites, integration scenes, local network peers, roster smoke and native capture.</div>
+</div>
+<h2 id="fixes">1. What was fixed</h2>
+<table><thead><tr><th>Area</th><th>Before</th><th>Now</th></tr></thead><tbody>
+<tr><td>Complete personal version</td><td>Features were scattered across personal main, local backups and the slimmer Finn-compatible play branch.</td>
+<td>Consolidated the complete saved personal version with compatible recent engine/launcher fixes, preserving all 24 characters and personal systems.</td></tr>
+<tr><td>Press the Attack: hit counter</td><td>No persistent first/second-hit marker on the enemy.</td>
+<td>Following, segmented gold target marks for hits 1 and 2, a third-hit burst, and a lasting exposure sigil. Changing targets replaces the old marker.</td></tr>
+<tr><td>Press the Attack: expiry</td><td>The HUD could retain stale stacks after the four-second hit window.</td>
+<td>HUD and target marker expire; the exposed marker lasts six seconds and follows the affected target. Markers respect target visibility and death.</td></tr>
+<tr><td>Thunderlord's Decree: availability</td><td>Missing from the slimmer play version the user had been running.</td>
+<td>Restored through the complete personal rune system. ID 6362 is selectable in a valid page and visibly strikes on hit 3.</td></tr>
+<tr><td>Thunderlord's Decree: timing</td><td>A refreshed timeout incorrectly allowed hits at 0, 4.9 and 9.8 seconds to proc.</td>
+<td>Requires three hits inside a true rolling five-second window; preserves its authored 6.1 damage, area and shared 20-second cooldown.</td></tr>
+<tr><td>Thunderlord's Decree: readability</td><td>Initial native-render capture revealed excessive white flash.</td>
+<td>Reduced flash, bolt thickness and particle intensity. Final evidence uses spaced hits rather than overlapping leftover test effects.</td></tr>
+<tr><td>Imported Sion</td><td>The sion pack did not activate SionKit, which only recognized scion.</td>
+<td>Both IDs activate the native kit. Both variants pass the full native regression while retaining their distinct authored W radii.</td></tr>
+<tr><td>Sion scoreboard</td><td>Missing scoreboard_rows interface produced runtime errors.</td>
+<td>Implements the standard interface; scoreboard regression passes.</td></tr>
+<tr><td>Maul / Margulon builds</td><td>The runtime content loader silently discarded their existing top-level build arrays.</td>
+<td>Preserves authored item presets and explicitly rejects malformed build fields. Added valid/invalid loader regression cases.</td></tr>
+<tr><td>Sion bot setup</td><td>Imported ID lacked its tank classification and native preset alias.</td>
+<td>Uses the tank role and the established Scion/Sion item preset.</td></tr>
+<tr><td>Consolidation compatibility</td><td>Engine branches had different projectile-look APIs and merge conflicts.</td>
+<td>Kept both supported look APIs, all personal kit hooks and safe shutdown; resolved duplicate merged functions/assignments.</td></tr>
+<tr><td>Personal Play.bat</td><td>A fresh launch would run the shared seven-pack installer despite the personal branch already bundling its roster.</td>
+<td>Uses bundled personal packs offline without replacing them. Retains the import fingerprint and Windows CRLF launcher fix.</td></tr>
+</tbody></table>
+<p class="small">Validation repair, not a balance change: corrected a stale Sion test that checked for a 0.25-second stun
+after waiting 1.4 seconds. It now observes the actual collision stun as it happens, plus damage, travel and charge termination.
+The W boundary assertion now reads each variant's authored radius instead of assuming 525 for both.</p>
+<h2 id="visuals">2. Real gameplay evidence</h2>
+<p>Click an image to open its full-resolution PNG. These are native OpenGL game captures, not mockups:
+the harness applies controlled hits through runtime combat and records the real VFX. Gold captions identify each test stage.</p>
+<p class="notice warn"><strong>Honest visual verdict:</strong> recognizable League-inspired MOBA feedback, using this project's own rendering.
+These are not identical League assets, and screenshots do not prove every animation or every rune is polished.
+Several base characters still use placeholder geometry; see the remaining-work section.</p>
+<div class="gallery"><figure><a href='images/pta-1.png'><img loading='lazy' src='images/pta-1.png' alt='Press the Attack: first hit'></a><figcaption><strong>Press the Attack: first hit</strong><br>One gold segment is lit on the target.</figcaption></figure>
+<figure><a href='images/pta-2.png'><img loading='lazy' src='images/pta-2.png' alt='Press the Attack: second hit'></a><figcaption><strong>Press the Attack: second hit</strong><br>Two segments are lit; switching targets resets the marker.</figcaption></figure>
+<figure><a href='images/pta-3.png'><img loading='lazy' src='images/pta-3.png' alt='Press the Attack: third hit'></a><figcaption><strong>Press the Attack: third hit</strong><br>Three-part burst and the exposed-target sigil.</figcaption></figure>
+<figure><a href='images/pta-exposed.png'><img loading='lazy' src='images/pta-exposed.png' alt='Press the Attack: lingering exposure'></a><figcaption><strong>Press the Attack: lingering exposure</strong><br>The target remains visibly marked for the six-second vulnerability.</figcaption></figure>
+<figure><a href='images/thunderlord.png'><img loading='lazy' src='images/thunderlord.png' alt='Thunderlord&#39;s Decree: proc'></a><figcaption><strong>Thunderlord&#39;s Decree: proc</strong><br>A sky bolt, sparks and a ground blast accompany the third-hit area damage.</figcaption></figure>
+<figure><a href='images/thunderlord-selection.png'><img loading='lazy' src='images/thunderlord-selection.png' alt='Thunderlord&#39;s Decree: actual rune editor'></a><figcaption><strong>Thunderlord&#39;s Decree: actual rune editor</strong><br>The restored legacy keystone is selectable, not merely listed in a data file.</figcaption></figure>
+<figure><a href='images/comet.png'><img loading='lazy' src='images/comet.png' alt='Arcane Comet: in flight'></a><figcaption><strong>Arcane Comet: in flight</strong><br>Actual runtime comet rendering, aimed at the hit position.</figcaption></figure>
+<figure><a href='images/aery.png'><img loading='lazy' src='images/aery.png' alt='Summon Aery: outbound'></a><figcaption><strong>Summon Aery: outbound</strong><br>Actual runtime outbound flight with dedicated Aery rendering.</figcaption></figure></div>
+<h2 id="inventory">3. Everything included</h2>
+<p>Inventories are exported from the <em>loaded runtime definitions</em>, not guesses from file names.
+CSV files use UTF-8 with BOM and semicolons for convenient Excel import.</p>
+<p><a href="characters.csv">Characters + all Q/W/E/R names + builds</a> &middot;
+<a href="runes.csv">All rune choices + historical patches</a> &middot;
+<a href="items.csv">All items + icons + passive/active counts</a> &middot;
+<a href="maps.csv">All maps</a> &middot; <a href="checks.csv">Recorded validation checklist</a></p>
+<details open><summary>Characters: 24 &mdash; abilities, recommended item IDs and art availability</summary>
+<p class="small">sprite=True means a sprite definition loaded, not that every animation was manually approved.
+pack_mb is raw transferable pack size, not GPU memory. Larger packs can still be slow for first-time internet guests.</p><div class="scroll"><table>
+<colgroup><col/><col/><col/><col/><col/><col/></colgroup>
+<tr><th>id</th><th>name</th><th>abilities</th><th>preset</th><th>sprite</th><th>pack_mb</th></tr>
+<tr><td>ava</td><td>Ava</td><td>Q: Curse of Corrosion; W: Greatshield of XXX; E: Curse of Draining; R: Curse of Draining Corrosion</td><td>riftmaker, sanguine_treads, demonic_embrace, rylais_crystal_scepter, spirit_visage, zhonyas_hourglass, force_of_nature</td><td>True</td><td>4,78</td></tr>
+<tr><td>clorinde</td><td>Clorinde</td><td>Q: Dark-Shattering Flame; W: Surging Blade; E: Hunter&#39;s Vigil; R: Last Lightfall</td><td>guinsoos_rageblade, berserkers_greaves, blade_of_the_ruined_king, nashors_tooth, wits_end, guardian_angel</td><td>True</td><td>13,39</td></tr>
+<tr><td>darkrai</td><td>Darkrai</td><td>Q: Dark Pulse; W: Shadow Travel; E: Dark Void; R: Dream Eater</td><td>night_harvester, sorcerers_shoes, shadowflame, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>True</td><td>0,71</td></tr>
+<tr><td>ember</td><td>Ember</td><td>Q: Fireball; W: Flame Field; E: Flicker; R: Meteor Shower</td><td>ludens_tempest, sorcerers_shoes, shadowflame, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>False</td><td>0</td></tr>
+<tr><td>g</td><td>G.</td><td>Q: Basic Design; W: Mistakes; E: Leading You To; R: The End of the Rope</td><td>trinity_force, plated_steelcaps, steraks_gage, black_cleaver, titanic_hydra, thornmail</td><td>True</td><td>18,96</td></tr>
+<tr><td>gizmo</td><td>Gizmo</td><td>Q: Piercing Bolt; W: Bear Trap; E: Rocket Jump; R: Sentry Turret</td><td>galeforce, berserkers_greaves, kraken_slayer, runaans_hurricane, lord_dominiks_regards, guardian_angel</td><td>False</td><td>0</td></tr>
+<tr><td>hackan</td><td>Hackan the Slasher</td><td>Q: Slashing; W: Massacre; E: Bleed with me; R: Hackan will Hacken</td><td>titanic_hydra, plated_steelcaps, steraks_gage, warmogs_armor, deaths_dance, spirit_visage</td><td>True</td><td>26,13</td></tr>
+<tr><td>honk_lord</td><td>Honk Lord</td><td>Q: HONK; W: Goslings; E: Egg Bomb; R: GOOSE MODE</td><td>trinity_force, plated_steelcaps, black_cleaver, steraks_gage, deaths_dance, thornmail</td><td>True</td><td>0,01</td></tr>
+<tr><td>lilly</td><td>Lilly</td><td>Q: Curse; W: Topdeck; E: Dreadhorde General; R: Reanimate</td><td>liandrys_anguish, sorcerers_shoes, rylais_crystal_scepter, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>True</td><td>12,91</td></tr>
+<tr><td>link</td><td>Link</td><td>Q: Hero&#39;s Blade; W: Hylian Shield; E: Adventurer&#39;s Pouch; R: Light Arrow</td><td>divine_sunderer, plated_steelcaps, black_cleaver, steraks_gage, deaths_dance, guardian_angel</td><td>True</td><td>21,92</td></tr>
+<tr><td>margulon</td><td>Margulon</td><td>Q: Fireball; W: Channeled Will; E: Magic Missile; R: Summon Familiar</td><td>ludens_tempest, sorcerers_shoes, rabadons_deathcap, zhonyas_hourglass, void_staff, rylais_crystal_scepter</td><td>True</td><td>14,42</td></tr>
+<tr><td>maul</td><td>Maul</td><td>Q: Skullbashing; W: True Juggernaut; E: Seismic Leap; R: Hands On</td><td>sunfire_aegis, plated_steelcaps, thornmail, randuins_omen, frozen_heart, warmogs_armor</td><td>True</td><td>7,44</td></tr>
+<tr><td>mender</td><td>Mender</td><td>Q: Spirit Orb; W: Lifeline Hook; E: Sanctuary; R: Guardian Spirits</td><td>liandrys_anguish, sorcerers_shoes, rylais_crystal_scepter, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>False</td><td>0</td></tr>
+<tr><td>nad</td><td>Nad</td><td>Q: Water; W: Spectral Wall; E: Stop; R: Shatter Mind Reality</td><td>shurelyas_battlesong, ionian_boots_of_lucidity, imperial_mandate, zhonyas_hourglass, rylais_crystal_scepter, knights_vow</td><td>False</td><td>0,01</td></tr>
+<tr><td>null</td><td>Null</td><td>Q: Tab; W: Shift; E: Select; R: Delete</td><td>youmuus_ghostblade, sorcerers_shoes, the_collector, axiom_arc, serpents_fang, guardian_angel</td><td>True</td><td>3,78</td></tr>
+<tr><td>prism_gauge</td><td>Prism Gauge</td><td>Q: Projectile Gauge; W: Return Gauge; E: Circle Gauge; R: Beam Gauge</td><td>ludens_tempest, sorcerers_shoes, shadowflame, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>False</td><td>0</td></tr>
+<tr><td>scion</td><td>Scion</td><td>Q: Decimating Smash; W: Soul Furnace; E: Roar of the Slayer; R: Unstoppable Onslaught</td><td>sunfire_aegis, plated_steelcaps, hullbreaker, titanic_hydra, randuins_omen</td><td>True</td><td>13,08</td></tr>
+<tr><td>sion</td><td>Sion</td><td>Q: Decimating Smash; W: Soul Furnace; E: Roar of the Slayer; R: Unstoppable Onslaught</td><td>sunfire_aegis, plated_steelcaps, hullbreaker, titanic_hydra, randuins_omen</td><td>True</td><td>22,01</td></tr>
+<tr><td>sir_bonk</td><td>Sir Bonk</td><td>Q: Charge; W: Bulwark; E: Whirlwind; R: Hammer Time</td><td>goredrinker, plated_steelcaps, black_cleaver, deaths_dance, steraks_gage, thornmail</td><td>True</td><td>2,89</td></tr>
+<tr><td>sniff</td><td>Sniff</td><td>Q: Pierce; W: Mind; E: Dodge; R: Complaints</td><td>riftmaker, sorcerers_shoes, shadowflame, zhonyas_hourglass, rabadons_deathcap, void_staff</td><td>True</td><td>10,48</td></tr>
+<tr><td>leg</td><td>Son Goku&#39;s Drittes Bein</td><td>Q: Walk; W: Jump; E: Kick; R: White Beam</td><td>heartsteel, plated_steelcaps, warmogs_armor, spirit_visage, sunfire_aegis, spear_of_shojin</td><td>True</td><td>4,06</td></tr>
+<tr><td>wynn</td><td>Wynn</td><td>Q: Flow; W: Calm; E: Omnipresence; R: Pacify</td><td>moonstone_renewer, ionian_boots_of_lucidity, redemption, staff_of_flowing_water, mikaels_blessing, zhonyas_hourglass</td><td>True</td><td>11,57</td></tr>
+<tr><td>shadowsniper</td><td>XxTheRealShadowSniperKing2(FirstWasTaken)xX</td><td>Q: Forbidden Technique: Darkness Stab; W: Eclipse of the Bleeding Sky; E: The Lone Wolf; R: The Darkness in my Heart</td><td>duskblade_of_draktharr, ionian_boots_of_lucidity, the_collector, edge_of_night, seryldas_grudge, guardian_angel</td><td>True</td><td>6,15</td></tr>
+<tr><td>zeri</td><td>Zeri</td><td>Q: Burst Fire; W: Ultrashock Laser; E: Spark Surge; R: Lightning Crash</td><td>infinity_edge, berserkers_greaves, kraken_slayer, phantom_dancer, lord_dominiks_regards, bloodthirster</td><td>False</td><td>0</td></tr>
+</table></div></details>
+<details><summary>Runes: 91, including 28 legacy choices</summary>
+<p class="small">row=0 is the keystone row; rows 1-3 are minor choices. legacy marks additional historical options.
+patch is the project's authored historical snapshot, not a promise of current League balance.
+named_fx means a dedicated RuneFx entry exists, not that its individual visuals were captured.
+Utility/stat/UI runes need not have an explosive proc animation.</p><div class="scroll"><table>
+<colgroup><col/><col/><col/><col/><col/><col/><col/></colgroup>
+<tr><th>name</th><th>tree</th><th>row</th><th>legacy</th><th>patch</th><th>named_fx</th><th>description</th></tr>
+<tr><td>Press the Attack</td><td>Precision</td><td>0</td><td>False</td><td>7.23</td><td>True</td><td>Three attacks on one champion deal bonus damage and start a combat damage boost.</td></tr>
+<tr><td>Lethal Tempo</td><td>Precision</td><td>0</td><td>False</td><td>12.19</td><td>True</td><td>Champion attacks stack attack speed and add on-hit damage at full stacks.</td></tr>
+<tr><td>Fleet Footwork</td><td>Precision</td><td>0</td><td>False</td><td>8.10</td><td>True</td><td>Moving and attacking charge a healing attack with a burst of speed.</td></tr>
+<tr><td>Conqueror</td><td>Precision</td><td>0</td><td>False</td><td>9.4</td><td>True</td><td>Champion hits stack adaptive force; damage heals you at full stacks.</td></tr>
+<tr><td>Fervor of Battle</td><td>Precision</td><td>0</td><td>True</td><td>6.1</td><td>True</td><td>Hitting champions builds Fervor. Your basic attacks deal bonus physical damage to champions per stack.</td></tr>
+<tr><td>Warlord&#39;s Bloodlust</td><td>Precision</td><td>0</td><td>True</td><td>6.4</td><td>True</td><td>Your basic attacks against champions gain life steal, more the lower your health.</td></tr>
+<tr><td>Absorb Life</td><td>Precision</td><td>1</td><td>False</td><td>14.14</td><td>False</td><td>Last hits restore health.</td></tr>
+<tr><td>Triumph</td><td>Precision</td><td>1</td><td>False</td><td>7.23</td><td>False</td><td>Champion takedowns restore missing health and grant gold.</td></tr>
+<tr><td>Presence of Mind</td><td>Precision</td><td>1</td><td>False</td><td>9.22</td><td>False</td><td>Champion hits and takedowns restore mana.</td></tr>
+<tr><td>Overheal</td><td>Precision</td><td>1</td><td>True</td><td>9.5</td><td>False</td><td>Excess healing becomes a shield.</td></tr>
+<tr><td>Legend: Alacrity</td><td>Precision</td><td>2</td><td>False</td><td>10.3</td><td>False</td><td>Farming and takedowns build permanent attack speed.</td></tr>
+<tr><td>Legend: Haste</td><td>Precision</td><td>2</td><td>False</td><td>14.10</td><td>False</td><td>Farming and takedowns build basic ability haste.</td></tr>
+<tr><td>Legend: Bloodline</td><td>Precision</td><td>2</td><td>False</td><td>10.22</td><td>False</td><td>Farming and takedowns build life steal and eventually grant health.</td></tr>
+<tr><td>Legend: Tenacity</td><td>Precision</td><td>2</td><td>True</td><td>12.23</td><td>False</td><td>Farming and takedowns build tenacity.</td></tr>
+<tr><td>Coup de Grace</td><td>Precision</td><td>3</td><td>False</td><td>7.23</td><td>False</td><td>Deal more damage to low-health champions.</td></tr>
+<tr><td>Cut Down</td><td>Precision</td><td>3</td><td>False</td><td>14.10</td><td>False</td><td>Deal more damage to healthy champions.</td></tr>
+<tr><td>Last Stand</td><td>Precision</td><td>3</td><td>False</td><td>8.1</td><td>False</td><td>Deal more damage to champions when your health is low.</td></tr>
+<tr><td>Electrocute</td><td>Domination</td><td>0</td><td>False</td><td>8.15</td><td>True</td><td>Rapidly land three distinct attacks or abilities to deal bonus damage.</td></tr>
+<tr><td>Dark Harvest</td><td>Domination</td><td>0</td><td>False</td><td>8.23</td><td>True</td><td>Damage low-health champions to collect souls that strengthen later procs.</td></tr>
+<tr><td>Hail of Blades</td><td>Domination</td><td>0</td><td>False</td><td>26.8</td><td>True</td><td>Starting a fight with an attack grants fast follow-up attacks.</td></tr>
+<tr><td>Thunderlord&#39;s Decree</td><td>Domination</td><td>0</td><td>True</td><td>6.1</td><td>True</td><td>Your third attack or ability on a champion within five seconds calls down lightning on them and nearby enemies.</td></tr>
+<tr><td>Predator</td><td>Domination</td><td>0</td><td>True</td><td>11.23</td><td>True</td><td>Activate your boots to accelerate while chasing a champion and empower your first hit.</td></tr>
+<tr><td>Cheap Shot</td><td>Domination</td><td>1</td><td>False</td><td>8.15</td><td>True</td><td>Deal bonus true damage to movement-impaired champions.</td></tr>
+<tr><td>Taste of Blood</td><td>Domination</td><td>1</td><td>False</td><td>12.9</td><td>True</td><td>Damaging a champion periodically heals you.</td></tr>
+<tr><td>Sudden Impact</td><td>Domination</td><td>1</td><td>False</td><td>8.15</td><td>True</td><td>Dash or blink, then damage a champion for bonus true damage.</td></tr>
+<tr><td>Sixth Sense</td><td>Domination</td><td>2</td><td>False</td><td>25.5</td><td>False</td><td>Find nearby hidden enemy wards on a long cooldown.</td></tr>
+<tr><td>Grisly Mementos</td><td>Domination</td><td>2</td><td>False</td><td>25.S1.2</td><td>False</td><td>Takedowns stack summoner spell haste instead of trinket haste.</td></tr>
+<tr><td>Deep Ward</td><td>Domination</td><td>2</td><td>False</td><td>25.S1.2</td><td>False</td><td>Wards in enemy territory, and later the river, last longer and gain health.</td></tr>
+<tr><td>Zombie Ward</td><td>Domination</td><td>2</td><td>True</td><td>9.7</td><td>False</td><td>Killing enemy wards raises friendly wards and builds adaptive force.</td></tr>
+<tr><td>Ghost Poro</td><td>Domination</td><td>2</td><td>True</td><td>11.13</td><td>False</td><td>Expired wards leave a scout that grants vision and builds adaptive force.</td></tr>
+<tr><td>Eyeball Collection</td><td>Domination</td><td>2</td><td>True</td><td>7.23</td><td>False</td><td>Champion and ward takedowns build adaptive force.</td></tr>
+<tr><td>Treasure Hunter</td><td>Domination</td><td>3</td><td>False</td><td>13.3</td><td>False</td><td>Your first takedown on each opponent grants increasing bonus gold.</td></tr>
+<tr><td>Relentless Hunter</td><td>Domination</td><td>3</td><td>False</td><td>10.19</td><td>False</td><td>Unique takedowns increase out-of-combat movement speed.</td></tr>
+<tr><td>Ultimate Hunter</td><td>Domination</td><td>3</td><td>False</td><td>11.1</td><td>False</td><td>Unique takedowns increase ultimate haste.</td></tr>
+<tr><td>Ingenious Hunter</td><td>Domination</td><td>3</td><td>True</td><td>11.21</td><td>False</td><td>Unique takedowns increase item haste.</td></tr>
+<tr><td>Ravenous Hunter</td><td>Domination</td><td>3</td><td>True</td><td>11.1</td><td>False</td><td>Gain omnivamp for each unique champion takedown.</td></tr>
+<tr><td>Summon Aery</td><td>Sorcery</td><td>0</td><td>False</td><td>7.22</td><td>True</td><td>Your hits send Aery to damage an enemy, or your support spells send it to shield an ally.</td></tr>
+<tr><td>Arcane Comet</td><td>Sorcery</td><td>0</td><td>False</td><td>26.8</td><td>True</td><td>Ability hits land a delayed comet around the target&#39;s position.</td></tr>
+<tr><td>Stormraider&#39;s Surge</td><td>Sorcery</td><td>0</td><td>False</td><td>26.10</td><td>True</td><td>Burst a champion for a share of their health to gain speed and slow resistance.</td></tr>
+<tr><td>Deathfire Touch</td><td>Sorcery</td><td>0</td><td>False</td><td>26.9</td><td>True</td><td>Abilities burn champions; sustained burns grow stronger.</td></tr>
+<tr><td>Phase Rush</td><td>Sorcery</td><td>0</td><td>True</td><td>11.9</td><td>True</td><td>Land three distinct attacks or abilities in four seconds to gain speed and slow resistance.</td></tr>
+<tr><td>Axiom Arcanist</td><td>Sorcery</td><td>1</td><td>False</td><td>25.S1.3</td><td>False</td><td>Strengthen your ultimate&#39;s damage, healing and shielding. Takedowns reduce its cooldown.</td></tr>
+<tr><td>Manaflow Band</td><td>Sorcery</td><td>1</td><td>False</td><td>7.23</td><td>False</td><td>Ability hits grow your mana pool and eventually restore missing mana.</td></tr>
+<tr><td>Nimbus Cloak</td><td>Sorcery</td><td>1</td><td>False</td><td>11.12</td><td>False</td><td>Gain a burst of movement speed after using a summoner spell.</td></tr>
+<tr><td>Nullifying Orb</td><td>Sorcery</td><td>1</td><td>True</td><td>12.9</td><td>True</td><td>Magic damage that would put you below 30% health grants a magic shield.</td></tr>
+<tr><td>The Ultimate Hat</td><td>Sorcery</td><td>1</td><td>True</td><td>8.10</td><td>False</td><td>Reduce your ultimate cooldown; casting it stacks further reduction.</td></tr>
+<tr><td>Transcendence</td><td>Sorcery</td><td>2</td><td>False</td><td>10.23</td><td>False</td><td>Gain haste at levels 5 and 8. From level 11, takedowns shorten basic cooldowns.</td></tr>
+<tr><td>Celerity</td><td>Sorcery</td><td>2</td><td>False</td><td>8.15</td><td>False</td><td>Gain movement speed and amplify bonus movement speed.</td></tr>
+<tr><td>Absolute Focus</td><td>Sorcery</td><td>2</td><td>False</td><td>9.1</td><td>False</td><td>Gain adaptive force while above 70% health.</td></tr>
+<tr><td>Scorch</td><td>Sorcery</td><td>3</td><td>False</td><td>7.23</td><td>True</td><td>Periodically, your ability hit adds a delayed burst of magic damage.</td></tr>
+<tr><td>Waterwalking</td><td>Sorcery</td><td>3</td><td>False</td><td>13.19</td><td>False</td><td>Gain movement speed and adaptive force in the river.</td></tr>
+<tr><td>Gathering Storm</td><td>Sorcery</td><td>3</td><td>False</td><td>7.22</td><td>False</td><td>Gain increasing adaptive force every ten minutes.</td></tr>
+<tr><td>Grasp of the Undying</td><td>Resolve</td><td>0</td><td>False</td><td>25.11</td><td>True</td><td>Stay in combat, then attack a champion to deal damage, heal and gain permanent health.</td></tr>
+<tr><td>Aftershock</td><td>Resolve</td><td>0</td><td>False</td><td>8.1</td><td>True</td><td>Immobilizing a champion grants resistances and then damages nearby enemies.</td></tr>
+<tr><td>Guardian</td><td>Resolve</td><td>0</td><td>False</td><td>10.12</td><td>True</td><td>Protect yourself and a nearby ally with shields when they take damage.</td></tr>
+<tr><td>Courage of the Colossus</td><td>Resolve</td><td>0</td><td>True</td><td>6.22</td><td>True</td><td>Stunning, rooting or knocking up a champion shields you, more for each nearby enemy champion.</td></tr>
+<tr><td>Stoneborn Pact</td><td>Resolve</td><td>0</td><td>True</td><td>7.5</td><td>True</td><td>Gain health. Champions you impair are branded: allied champions heal when they attack them.</td></tr>
+<tr><td>Strength of the Ages</td><td>Resolve</td><td>0</td><td>True</td><td>6.3</td><td>True</td><td>Nearby siege minion and large monster deaths grant permanent health; once full, they heal you.</td></tr>
+<tr><td>Bond of Stone</td><td>Resolve</td><td>0</td><td>True</td><td>6.1</td><td>True</td><td>Take less damage, and take part of the champion damage dealt to nearby allied champions.</td></tr>
+<tr><td>Windspeaker&#39;s Blessing</td><td>Resolve</td><td>0</td><td>True</td><td>5.24</td><td>True</td><td>Your heals and shields are stronger, and they give allies armor and magic resistance.</td></tr>
+<tr><td>Demolish</td><td>Resolve</td><td>1</td><td>False</td><td>8.22</td><td>True</td><td>Your third attack against a turret deals bonus physical damage.</td></tr>
+<tr><td>Font of Life</td><td>Resolve</td><td>1</td><td>False</td><td>12.9</td><td>False</td><td>Impairing a champion heals you and a nearby ally.</td></tr>
+<tr><td>Shield Bash</td><td>Resolve</td><td>1</td><td>False</td><td>9.1</td><td>False</td><td>After gaining a shield, your next champion attack deals bonus damage.</td></tr>
+<tr><td>Conditioning</td><td>Resolve</td><td>2</td><td>False</td><td>12.9</td><td>False</td><td>Gain armor and magic resistance at twelve minutes.</td></tr>
+<tr><td>Second Wind</td><td>Resolve</td><td>2</td><td>False</td><td>12.13</td><td>False</td><td>Recover missing health over time after taking champion damage.</td></tr>
+<tr><td>Bone Plating</td><td>Resolve</td><td>2</td><td>False</td><td>8.5</td><td>True</td><td>An enemy champion&#39;s opening hit prepares you to reduce their next three hits.</td></tr>
+<tr><td>Iron Skin</td><td>Resolve</td><td>2</td><td>True</td><td>8.5</td><td>False</td><td>Gain armor. Healing and shielding can briefly increase it further.</td></tr>
+<tr><td>Mirror Shell</td><td>Resolve</td><td>2</td><td>True</td><td>8.5</td><td>False</td><td>Gain magic resistance. Healing and shielding can briefly increase it further.</td></tr>
+<tr><td>Chrysalis</td><td>Resolve</td><td>2</td><td>True</td><td>8.9</td><td>False</td><td>Start with extra health. After four takedowns, trade it for adaptive force.</td></tr>
+<tr><td>Overgrowth</td><td>Resolve</td><td>3</td><td>False</td><td>9.7</td><td>False</td><td>Nearby enemy minion and monster deaths grant permanent health.</td></tr>
+<tr><td>Revitalize</td><td>Resolve</td><td>3</td><td>False</td><td>7.24</td><td>False</td><td>Increase healing and shielding, especially on low-health targets.</td></tr>
+<tr><td>Unflinching</td><td>Resolve</td><td>3</td><td>False</td><td>12.13</td><td>False</td><td>Gain resistances during crowd control and briefly afterward.</td></tr>
+<tr><td>Pithing Needle</td><td>Resolve</td><td>3</td><td>False</td><td></td><td>False</td><td>Enemy champions&#39; damage and effects can&#39;t scale with your stats except health (they read whatever is best for you). Anathema&#39;s Chains costs 250 gold less.</td></tr>
+<tr><td>Glacial Augment</td><td>Inspiration</td><td>0</td><td>False</td><td>13.14</td><td>True</td><td>Immobilize an enemy champion to create a slowing field that protects allies from that enemy.</td></tr>
+<tr><td>Unsealed Spellbook</td><td>Inspiration</td><td>0</td><td>False</td><td>25.13</td><td>False</td><td>Out of combat, choose a temporary summoner spell from the scoreboard.</td></tr>
+<tr><td>First Strike</td><td>Inspiration</td><td>0</td><td>False</td><td>14.11</td><td>True</td><td>Strike a champion first to briefly deal extra damage and earn gold.</td></tr>
+<tr><td>Kleptomancy</td><td>Inspiration</td><td>0</td><td>True</td><td>7.23</td><td>True</td><td>Your next champion attack after casting grants gold and can also grant a consumable.</td></tr>
+<tr><td>Prototype: Omnistone</td><td>Inspiration</td><td>0</td><td>True</td><td>10.3</td><td>False</td><td>Randomly borrow other keystones and roll again after using one.</td></tr>
+<tr><td>Hextech Flashtraption</td><td>Inspiration</td><td>1</td><td>False</td><td>7.22</td><td>False</td><td>While Flash cools down, hold still to channel a short-range Hexflash using the same key.</td></tr>
+<tr><td>Magical Footwear</td><td>Inspiration</td><td>1</td><td>False</td><td>8.2</td><td>False</td><td>Receive speed-enhanced boots at 12 minutes, earlier with takedowns.</td></tr>
+<tr><td>Cash Back</td><td>Inspiration</td><td>1</td><td>False</td><td>26.2</td><td>False</td><td>Receive a gold refund when buying Legendary items.</td></tr>
+<tr><td>Future&#39;s Market</td><td>Inspiration</td><td>1</td><td>True</td><td>13.16</td><td>False</td><td>Buy on credit after two minutes, paying a fee when you enter debt.</td></tr>
+<tr><td>Perfect Timing</td><td>Inspiration</td><td>1</td><td>True</td><td>8.3</td><td>False</td><td>Unlock a one-use Stopwatch after six minutes and shorten defensive item cooldowns.</td></tr>
+<tr><td>Triple Tonic</td><td>Inspiration</td><td>2</td><td>False</td><td>26.2</td><td>False</td><td>At levels 3, 6 and 9 gain gold, a temporary combat buff and a skill point.</td></tr>
+<tr><td>Time Warp Tonic</td><td>Inspiration</td><td>2</td><td>False</td><td>8.21</td><td>False</td><td>Potions deliver part of their healing immediately.</td></tr>
+<tr><td>Biscuit Delivery</td><td>Inspiration</td><td>2</td><td>False</td><td>11.10</td><td>False</td><td>At 2, 4 and 6 minutes, receive a healing biscuit. Use it or sell it for permanent health.</td></tr>
+<tr><td>Minion Dematerializer</td><td>Inspiration</td><td>2</td><td>True</td><td>9.5</td><td>False</td><td>After four minutes, erase up to six lane minions and increase damage to each type absorbed.</td></tr>
+<tr><td>Cosmic Insight</td><td>Inspiration</td><td>3</td><td>False</td><td>11.1</td><td>False</td><td>Gain summoner spell and item haste.</td></tr>
+<tr><td>Approach Velocity</td><td>Inspiration</td><td>3</td><td>False</td><td>10.12</td><td>False</td><td>Move faster toward impaired enemies, especially those you impaired.</td></tr>
+<tr><td>Jack Of All Trades</td><td>Inspiration</td><td>3</td><td>False</td><td>26.14</td><td>False</td><td>Different stats on your items grant haste and unlock adaptive force.</td></tr>
+<tr><td>Celestial Body</td><td>Inspiration</td><td>3</td><td>True</td><td>8.3</td><td>False</td><td>Gain 100 health, but deal less damage to champions and monsters until ten minutes.</td></tr>
+</table></div></details>
+<details><summary>Items: 187, all with loaded icons</summary>
+<p class="small">holder_looks counts authored equipped visual layers; zero is normal for items without a persistent body effect.
+Passive counts and active=True describe data presence, not exhaustive item-by-item verification.
+The downloadable CSV includes the full item descriptions.</p><div class="scroll"><table>
+<colgroup><col/><col/><col/><col/><col/><col/><col/></colgroup>
+<tr><th>name</th><th>rarity</th><th>cost</th><th>icon</th><th>holder_looks</th><th>passives</th><th>active</th></tr>
+<tr><td>Abyssal Mask</td><td>legendary</td><td>2400</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Aegis of the Legion</td><td>epic</td><td>1200</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Aether Wisp</td><td>epic</td><td>850</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Amplifying Tome</td><td>basic</td><td>435</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Anathema&#39;s Chains</td><td>legendary</td><td>2750</td><td>True</td><td>0</td><td>4</td><td>True</td></tr>
+<tr><td>Archangel&#39;s Staff</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Ardent Censer</td><td>legendary</td><td>2100</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Axiom Arc</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>B. F. Sword</td><td>basic</td><td>1300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Bami&#39;s Cinder</td><td>epic</td><td>1000</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Bandleglass Mirror</td><td>epic</td><td>950</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Banshee&#39;s Veil</td><td>legendary</td><td>2600</td><td>True</td><td>1</td><td>3</td><td>False</td></tr>
+<tr><td>Berserker&#39;s Greaves</td><td>boots</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Black Cleaver</td><td>legendary</td><td>3100</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Blade of The Ruined King</td><td>legendary</td><td>3300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Blasting Wand</td><td>basic</td><td>850</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Blighting Jewel</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Bloodthirster</td><td>legendary</td><td>3400</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Boots</td><td>boots</td><td>300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Boots of Swiftness</td><td>boots</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Bramble Vest</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Catalyst of Aeons</td><td>epic</td><td>1300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Caulfield&#39;s Warhammer</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Chain Vest</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Chalice of Blessing</td><td>epic</td><td>950</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Chempunk Chainsword</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Chemtech Putrifier</td><td>legendary</td><td>2100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Cloak of Agility</td><td>basic</td><td>600</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Cloth Armor</td><td>basic</td><td>300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Control Ward</td><td>consumable</td><td>75</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Corrupting Potion</td><td>consumable</td><td>500</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Cosmic Drive</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Crown of the Shattered Queen</td><td>mythic</td><td>2800</td><td>True</td><td>1</td><td>4</td><td>False</td></tr>
+<tr><td>Crystalline Bracer</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Cull</td><td>starter</td><td>450</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Dagger</td><td>basic</td><td>300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Dark Seal</td><td>starter</td><td>350</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Dead Man&#39;s Plate</td><td>legendary</td><td>2900</td><td>True</td><td>1</td><td>2</td><td>False</td></tr>
+<tr><td>Death&#39;s Dance</td><td>legendary</td><td>3300</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Demonic Embrace</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Divine Sunderer</td><td>mythic</td><td>3300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Doran&#39;s Blade</td><td>starter</td><td>450</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Doran&#39;s Ring</td><td>starter</td><td>400</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Doran&#39;s Shield</td><td>starter</td><td>450</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Duskblade of Draktharr</td><td>mythic</td><td>3100</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Echoes of Helia</td><td>mythic</td><td>2300</td><td>True</td><td>0</td><td>4</td><td>False</td></tr>
+<tr><td>Eclipse</td><td>mythic</td><td>3100</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Edge of Night</td><td>legendary</td><td>2900</td><td>True</td><td>1</td><td>3</td><td>False</td></tr>
+<tr><td>Elixir of Iron</td><td>consumable</td><td>500</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Elixir of Sorcery</td><td>consumable</td><td>500</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Elixir of Wrath</td><td>consumable</td><td>500</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Emberknife</td><td>jungle</td><td>350</td><td>True</td><td>0</td><td>6</td><td>True</td></tr>
+<tr><td>Essence Reaver</td><td>legendary</td><td>2900</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Evenshroud</td><td>mythic</td><td>2300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Everfrost</td><td>mythic</td><td>2800</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Executioner&#39;s Calling</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Faerie Charm</td><td>basic</td><td>250</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Fiendish Codex</td><td>epic</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Fimbulwinter</td><td>transform</td><td>2700</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Forbidden Idol</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Force of Nature</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Frostfire Gauntlet</td><td>mythic</td><td>2800</td><td>True</td><td>1</td><td>4</td><td>False</td></tr>
+<tr><td>Frozen Heart</td><td>legendary</td><td>2700</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Galeforce</td><td>mythic</td><td>3400</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Gargoyle Stoneplate</td><td>legendary</td><td>3200</td><td>True</td><td>1</td><td>1</td><td>True</td></tr>
+<tr><td>Giant&#39;s Belt</td><td>epic</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Glacial Buckler</td><td>epic</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Goredrinker</td><td>mythic</td><td>3200</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Guardian Angel</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Guinsoo&#39;s Rageblade</td><td>mythic</td><td>3200</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Gustwalker Hatchling</td><td>jungle</td><td>450</td><td>True</td><td>0</td><td>5</td><td>True</td></tr>
+<tr><td>Hailblade</td><td>jungle</td><td>350</td><td>True</td><td>0</td><td>4</td><td>True</td></tr>
+<tr><td>Health Potion</td><td>consumable</td><td>50</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Hearthbound Axe</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Heartsteel</td><td>mythic</td><td>3200</td><td>True</td><td>1</td><td>3</td><td>False</td></tr>
+<tr><td>Hexdrinker</td><td>epic</td><td>1300</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Hextech Alternator</td><td>epic</td><td>1050</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Hextech Rocketbelt</td><td>mythic</td><td>3200</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Horizon Focus</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Hullbreaker</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Iceborn Gauntlet</td><td>mythic</td><td>3000</td><td>True</td><td>1</td><td>3</td><td>False</td></tr>
+<tr><td>Immortal Shieldbow</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Imperial Mandate</td><td>legendary</td><td>2300</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Infinity Edge</td><td>mythic</td><td>3400</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Ionian Boots of Lucidity</td><td>boots</td><td>950</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Ironspike Whip</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Jak&#39;Sho, The Protean</td><td>mythic</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Kindlegem</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Kircheis Shard</td><td>epic</td><td>700</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Knight&#39;s Vow</td><td>legendary</td><td>2200</td><td>True</td><td>0</td><td>1</td><td>True</td></tr>
+<tr><td>Kraken Slayer</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Last Whisper</td><td>epic</td><td>1450</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Leeching Leer</td><td>epic</td><td>1300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Liandry&#39;s Anguish</td><td>mythic</td><td>3200</td><td>True</td><td>1</td><td>2</td><td>False</td></tr>
+<tr><td>Lich Bane</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Lifewell Pendant</td><td>epic</td><td>1050</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Locket of the Iron Solari</td><td>mythic</td><td>2300</td><td>True</td><td>1</td><td>1</td><td>True</td></tr>
+<tr><td>Long Sword</td><td>basic</td><td>350</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Lord Dominik&#39;s Regards</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Lost Chapter</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Luden&#39;s Tempest</td><td>mythic</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Manamune</td><td>legendary</td><td>2900</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Maw of Malmortius</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Mejai&#39;s Soulstealer</td><td>legendary</td><td>1600</td><td>True</td><td>2</td><td>3</td><td>False</td></tr>
+<tr><td>Mercurial Scimitar</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Mercury&#39;s Treads</td><td>boots</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Mikael&#39;s Blessing</td><td>legendary</td><td>2300</td><td>True</td><td>0</td><td>1</td><td>True</td></tr>
+<tr><td>Mobility Boots</td><td>boots</td><td>1000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Moonstone Renewer</td><td>mythic</td><td>2300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Morellonomicon</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Mortal Reminder</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Mosstomper Seedling</td><td>jungle</td><td>450</td><td>True</td><td>0</td><td>5</td><td>True</td></tr>
+<tr><td>Muramana</td><td>transform</td><td>3000</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Nashor&#39;s Tooth</td><td>legendary</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Navori Quickblades</td><td>mythic</td><td>3400</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Needlessly Large Rod</td><td>basic</td><td>1250</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Negatron Cloak</td><td>epic</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Night Harvester</td><td>mythic</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Noonquiver</td><td>epic</td><td>1300</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Null-Magic Mantle</td><td>basic</td><td>450</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Oblivion Orb</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Phage</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Phantom Dancer</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Pickaxe</td><td>basic</td><td>875</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Pithing Needle</td><td>epic</td><td>1050</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Plated Steelcaps</td><td>boots</td><td>1100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Prowler&#39;s Claw</td><td>mythic</td><td>3100</td><td>True</td><td>0</td><td>1</td><td>True</td></tr>
+<tr><td>Quicksilver Sash</td><td>epic</td><td>1300</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Rabadon&#39;s Deathcap</td><td>legendary</td><td>3600</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Radiant Virtue</td><td>mythic</td><td>2700</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Rageknife</td><td>epic</td><td>1200</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Randuin&#39;s Omen</td><td>legendary</td><td>2700</td><td>True</td><td>1</td><td>2</td><td>True</td></tr>
+<tr><td>Rapid Firecannon</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Ravenous Hydra</td><td>legendary</td><td>3400</td><td>True</td><td>0</td><td>4</td><td>False</td></tr>
+<tr><td>Recurve Bow</td><td>epic</td><td>700</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Redemption</td><td>legendary</td><td>2300</td><td>True</td><td>0</td><td>1</td><td>True</td></tr>
+<tr><td>Refillable Potion</td><td>consumable</td><td>150</td><td>True</td><td>0</td><td>0</td><td>True</td></tr>
+<tr><td>Rejuvenation Bead</td><td>basic</td><td>300</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Riftmaker</td><td>mythic</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Rod of Ages</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Ruby Crystal</td><td>basic</td><td>400</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Runaan&#39;s Hurricane</td><td>legendary</td><td>2800</td><td>True</td><td>1</td><td>2</td><td>False</td></tr>
+<tr><td>Rylai&#39;s Crystal Scepter</td><td>legendary</td><td>2600</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Sanguine Blade</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Sanguine Treads</td><td>boots</td><td>1100</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Sapphire Crystal</td><td>basic</td><td>350</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Scorchclaw Pup</td><td>jungle</td><td>450</td><td>True</td><td>0</td><td>5</td><td>True</td></tr>
+<tr><td>Seeker&#39;s Armguard</td><td>epic</td><td>1000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Seraph&#39;s Embrace</td><td>transform</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Serpent&#39;s Fang</td><td>legendary</td><td>2600</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Serrated Dirk</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Serylda&#39;s Grudge</td><td>legendary</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Shadowflame</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Sheen</td><td>basic</td><td>700</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Shurelya&#39;s Battlesong</td><td>mythic</td><td>2300</td><td>True</td><td>2</td><td>3</td><td>True</td></tr>
+<tr><td>Silvermere Dawn</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Sorcerer&#39;s Shoes</td><td>boots</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Spear of Shojin</td><td>legendary</td><td>3300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Spectre&#39;s Cowl</td><td>epic</td><td>1250</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Spirit Visage</td><td>legendary</td><td>2900</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Staff of Flowing Water</td><td>legendary</td><td>2100</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Statikk Shiv</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Sterak&#39;s Gage</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Stopwatch</td><td>basic</td><td>750</td><td>True</td><td>1</td><td>0</td><td>True</td></tr>
+<tr><td>Stormrazor</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Stridebreaker</td><td>mythic</td><td>3300</td><td>True</td><td>1</td><td>1</td><td>True</td></tr>
+<tr><td>Sunfire Aegis</td><td>legendary</td><td>2700</td><td>True</td><td>1</td><td>3</td><td>False</td></tr>
+<tr><td>Tear of the Goddess</td><td>basic</td><td>400</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>The Collector</td><td>legendary</td><td>3000</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Thornmail</td><td>legendary</td><td>2700</td><td>True</td><td>1</td><td>1</td><td>False</td></tr>
+<tr><td>Tiamat</td><td>epic</td><td>1200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Titanic Hydra</td><td>legendary</td><td>3300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Trinity Force</td><td>mythic</td><td>3333</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Turbo Chemtank</td><td>legendary</td><td>2800</td><td>True</td><td>2</td><td>0</td><td>True</td></tr>
+<tr><td>Umbral Glaive</td><td>legendary</td><td>2300</td><td>True</td><td>0</td><td>2</td><td>False</td></tr>
+<tr><td>Vampiric Scepter</td><td>epic</td><td>900</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Verdant Barrier</td><td>epic</td><td>1000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Void Staff</td><td>legendary</td><td>2800</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Warden&#39;s Mail</td><td>epic</td><td>1000</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Warmog&#39;s Armor</td><td>legendary</td><td>3000</td><td>True</td><td>1</td><td>2</td><td>False</td></tr>
+<tr><td>Winged Moonplate</td><td>epic</td><td>800</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Winter&#39;s Approach</td><td>legendary</td><td>2600</td><td>True</td><td>0</td><td>3</td><td>False</td></tr>
+<tr><td>Wit&#39;s End</td><td>legendary</td><td>3200</td><td>True</td><td>0</td><td>1</td><td>False</td></tr>
+<tr><td>Youmuu&#39;s Ghostblade</td><td>mythic</td><td>3100</td><td>True</td><td>2</td><td>2</td><td>True</td></tr>
+<tr><td>Zeal</td><td>epic</td><td>1100</td><td>True</td><td>0</td><td>0</td><td>False</td></tr>
+<tr><td>Zeke&#39;s Convergence</td><td>legendary</td><td>2200</td><td>True</td><td>0</td><td>1</td><td>True</td></tr>
+<tr><td>Zhonya&#39;s Hourglass</td><td>legendary</td><td>3000</td><td>True</td><td>2</td><td>0</td><td>True</td></tr>
+</table></div></details>
+<details><summary>Maps: 7</summary><div class="scroll"><table>
+<colgroup><col/><col/></colgroup>
+<tr><th>id</th><th>name</th></tr>
+<tr><td>arena</td><td>Training Arena</td></tr>
+<tr><td>bridge</td><td>Bridge (one lane)</td></tr>
+<tr><td>rift</td><td>Aether Rift</td></tr>
+<tr><td>two_lanes</td><td>Two Lanes</td></tr>
+<tr><td>aram</td><td>ARAM (Standard)</td></tr>
+<tr><td>aram_mayhem</td><td>ARAM Mayhem</td></tr>
+<tr><td>arurf</td><td>All Random URF</td></tr>
+</table></div></details>
+<h2 id="checks">4. What was tested</h2>
+<ul>
+<li>Existing suites cover runes, windups, classic/on-hit items, feedback, playtest fixes, G's kit, scoreboard/match fixes,
+balance, lane/jungle units, Nad, Link/engine integration, ability tooltips, Zeri, colorblind settings, Rift, ARAM, Mayhem and ARURF.</li>
+<li>Focused scenes cover shared-character attacks and Margulon's kit, Clorinde, Shadowsniper, and the newly fixed rune feedback.</li>
+<li>Both Scion and imported Sion pass native Q/W/E/R, shield/recast and zombie-form checks.</li>
+<li>Two-process localhost tests pass for Link networking and Mayhem reroll/pick synchronization.
+Three-process character suggestions pass rejection, approval, synchronization to a late peer and session-content cleanup.</li>
+<li>All 24 characters complete the general attack/Q/W/E/R smoke sequence without content or script errors.
+This generic harness is observational: a failed cast against an unsuitable dummy, or zero damage from a utility spell, is not a kit failure.</li>
+<li>The new PTA FX test replays the client handler and checks marker replacement without gameplay damage.
+The two-process networking tests are not a dedicated remote-PTA visual proof.</li>
+</ul>
+<details><summary>All 35 recorded successful checks</summary><div class="scroll"><table>
+<colgroup><col/><col/><col/><col/></colgroup>
+<tr><th>test</th><th>character</th><th>map</th><th>summary</th></tr>
+<tr><td>runes</td><td>gizmo</td><td>arena</td><td>[runes] passed</td></tr>
+<tr><td>windup</td><td>ember</td><td>arena</td><td>[windup] passed</td></tr>
+<tr><td>classic_items</td><td>gizmo</td><td>arena</td><td>[classic_items] passed</td></tr>
+<tr><td>attack_items</td><td>null</td><td>arena</td><td>[attack_items] passed</td></tr>
+<tr><td>playtest_fixes</td><td>gizmo</td><td>arena</td><td></td></tr>
+<tr><td>kits</td><td>g</td><td>arena</td><td>[kits] passed</td></tr>
+<tr><td>matchfixes</td><td>gizmo</td><td>arena</td><td>[matchfixes] passed</td></tr>
+<tr><td>balance</td><td>ember</td><td>two_lanes</td><td>[balance] passed</td></tr>
+<tr><td>league_units</td><td>prism_gauge</td><td>bridge</td><td></td></tr>
+<tr><td>nad</td><td>nad</td><td>arena</td><td>[nad] passed</td></tr>
+<tr><td>link</td><td>link</td><td>arena</td><td></td></tr>
+<tr><td>abilitytips</td><td>clorinde</td><td>arena</td><td></td></tr>
+<tr><td>zeri</td><td>zeri</td><td>arena</td><td></td></tr>
+<tr><td>colorblind</td><td>gizmo</td><td>arena</td><td>[colorblind] passed</td></tr>
+<tr><td>rift</td><td>ember</td><td>rift</td><td>[rift] passed</td></tr>
+<tr><td>aram</td><td>gizmo</td><td>aram</td><td>[aram] passed</td></tr>
+<tr><td>arurf</td><td>gizmo</td><td>arurf</td><td>[arurf] passed</td></tr>
+<tr><td>feedback</td><td>gizmo</td><td>arena</td><td>[feedback] passed</td></tr>
+<tr><td>link_engine</td><td>link</td><td>arena</td><td>[link_engine] passed</td></tr>
+<tr><td>scion</td><td>scion</td><td>arena</td><td>[sion] passed (bot-free Training Arena)</td></tr>
+<tr><td>scion</td><td>sion</td><td>arena</td><td>[sion] passed (bot-free Training Arena)</td></tr>
+<tr><td>mayhem</td><td>gizmo</td><td>aram_mayhem</td><td>[mayhem] passed</td></tr>
+<tr><td>rune_feedback</td><td>scene</td><td>arena</td><td>Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [rune_feedback] PASS</td></tr>
+<tr><td>custom_character_support</td><td>scene</td><td>arena</td><td>Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [custom_character_support] PASS</td></tr>
+<tr><td>clorinde_rework</td><td>scene</td><td>arena</td><td> | [clorinde_rework] lunge (sheets): blade off the dash by 0.05 degrees in the data, 0.07 as drawn, 0.07 in its streak; seen 11 of 11 | [clorinde_rework] PASS</td></tr>
+<tr><td>shadowsniper_rework</td><td>scene</td><td>arena</td><td>Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [shadowsniper_rework] PASS</td></tr>
+<tr><td>link_net</td><td>host</td><td>arena</td><td>[link_net host] passed</td></tr>
+<tr><td>link_net</td><td>client</td><td>arena</td><td>[link_net client] passed</td></tr>
+<tr><td>mayhem_net</td><td>host</td><td>aram_mayhem</td><td>[mayhem net host] passed</td></tr>
+<tr><td>mayhem_net</td><td>client</td><td>aram_mayhem</td><td>[mayhem net guest] passed</td></tr>
+<tr><td>character_suggestions</td><td>late</td><td>arena</td><td>[suggestions] late PASS</td></tr>
+<tr><td>character_suggestions</td><td>guest</td><td>arena</td><td>[suggestions] guest PASS</td></tr>
+<tr><td>character_suggestions</td><td>host</td><td>arena</td><td>[suggestions] approved | [suggestions] host PASS</td></tr>
+<tr><td>all_character_smoke</td><td>24 characters</td><td>arena</td><td>24 characters completed observational attack/Q/W/E/R probes without content/script errors</td></tr>
+<tr><td>native_render_capture</td><td>Gizmo / G / Ember</td><td>arena</td><td>Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering</td></tr>
+</table></div></details>
+<h2 id="limits">5. Still needs human review &mdash; not hidden</h2>
+<ol>
+<li><strong>Art consistency:</strong> Ember, Gizmo, Mender, Nad, Prism Gauge, Zeri have no loaded sprite definition and still use prototype/procedural presentation.
+This audit did not redraw the entire roster or claim an official-League visual match.</li>
+<li><strong>Rune visual breadth:</strong> these eight images cover PTA, Thunderlord, Comet and Aery.
+The other rune entries and item body effects have not all had individual manual screenshot approval.</li>
+<li><strong>Every kit interaction:</strong> broad smoke runs and focused suites are not proof of every passive, combo, map collision,
+opponent matchup or exact historical balance number. Characters without focused suites still need hands-on playtesting.</li>
+<li><strong>Real internet multiplayer:</strong> localhost peers are verified. Finn's separate PC, internet latency,
+first-time large-pack downloads and a full-length friends match remain human tests.</li>
+</ol>
+<h2>6. Reproduce / play</h2>
+<p>Close the previous running game, then double-click <strong>Play.bat</strong> in the personal workspace.
+No shared-pack download is needed. Friends must use the same personal branch/version, not a different Finn-main build.</p>
+<p>Focused regression: <code>godot_console --headless --path . res://tests/rune_feedback.tscn -- --compact=0</code></p>
+<p>Capture and export: <code>godot_console --path . --windowed --resolution 1280x720 res://tests/rune_feedback.tscn -- --compact=0 --audit_shots=docs/audits/20261208/images</code></p>
+<p>Rebuild this document from the recorded results and runtime inventory:
+<code>pwsh -File tools\write_personal_audit.ps1</code>.
+Regeneration does not rerun tests: <code>checks.json</code> is the recorded audit evidence.</p>
+</body></html>

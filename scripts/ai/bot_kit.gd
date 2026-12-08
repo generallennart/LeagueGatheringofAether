@@ -67,7 +67,7 @@ const BUILDS := {
 ## A character.json can set "rules": {"class": "..."} instead.
 const CLASSES := {"ava": "bruiser", "clorinde": "bruiser", "ember": "mage", "g": "bruiser", "gizmo": "marksman",
 	"honk_lord": "bruiser", "mender": "support", "null": "marksman", "prism_gauge": "mage", "shadowsniper": "assassin",
-	"scion": "tank", "sir_bonk": "bruiser", "sniff": "mage", "zeri": "marksman", "wynn": "support", "lilly": "mage", "darkrai": "assassin", "leg": "bruiser"}
+	"scion": "tank", "sion": "tank", "sir_bonk": "bruiser", "sniff": "mage", "zeri": "marksman", "wynn": "support", "lilly": "mage", "darkrai": "assassin", "leg": "bruiser"}
 ## Which basic ability to max first (R is always taken when possible).
 const SKILL_ORDER := {
 	"scion": ["q", "w", "e"], "hackan": ["q", "w", "e"],
@@ -711,7 +711,8 @@ static func preset_build(d: Dictionary) -> Array:
 		var first: Array = curated.values()[0].filter(func(id): return id is String and Game.items.has(id))
 		if not first.is_empty():
 			return first
-	var b = BUILDS.get(str(d.get("id", "")))
+	var character_id := str(d.get("id", ""))
+	var b = BUILDS.get("scion" if character_id == "sion" else character_id)
 	if b == null:
 		return []
 	var role := Champion.role_of(d)

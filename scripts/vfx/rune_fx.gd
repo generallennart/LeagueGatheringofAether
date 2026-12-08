@@ -46,6 +46,11 @@ static func add_mat() -> CanvasItemMaterial:
 static func play(w: World, data: Dictionary) -> void:
 	if w == null or w.fx_layer == null:
 		return
+	if int(data.get("id", 0)) == 8005:
+		for node in w.fx_layer.get_children():
+			if node is RuneFx and node.id == 8005 and node.k in ["stack", "exposed"] and node.d.get("s") == data.get("s"):
+				w.fx_layer.remove_child(node)
+				node.queue_free()
 	var f := RuneFx.new()
 	f.setup(data)
 	w.fx_layer.add_child(f)
@@ -110,6 +115,9 @@ func setup(data: Dictionary) -> void:
 	glow.material = add_mat()
 	glow.draw.connect(_draw_glow)
 	add_child(glow)
+	if id == 8005 and k in ["stack", "exposed"]:
+		dur = float(d.get("dur", 4.0 if k == "stack" else 6.0))
+		return
 	var tp := _tp()
 	match id:
 		8237:
@@ -142,7 +150,7 @@ func setup(data: Dictionary) -> void:
 			_spray(_sp() + Vector2(0, -50), 10, 40.0, 140.0, [Color(1.0, 0.25, 0.3)], 0.0, -90.0, 3)
 		6362:
 			# Thunderlord's Decree: a pale-blue strike from the sky, sparks and scorched shards at the target.
-			_spray(tp + Vector2(0, -20), 30, 140.0, 480.0, [Color(0.6, 0.85, 1.0), Color.WHITE, Color(0.4, 0.6, 1.0)], 0.08)
+			_spray(tp + Vector2(0, -20), 18, 140.0, 400.0, [Color(0.6, 0.85, 1.0), Color(0.75, 0.9, 1.0), Color(0.4, 0.6, 1.0)], 0.08)
 			_spray(tp, 10, 60.0, 220.0, [Color(0.35, 0.45, 0.7), Color(0.75, 0.85, 1.0)], 0.08, 600.0, 1)
 		6162:
 			_spray(tp + Vector2(0, -40), 14, 90.0, 300.0, [Color(1.0, 0.25, 0.15), Color(1.0, 0.6, 0.3), Color(0.7, 0.05, 0.05)], 0.0, 400.0, 1)
@@ -190,6 +198,12 @@ func _head(nid, fallback: Vector2) -> Vector2:
 
 func _process(delta: float) -> void:
 	t += delta
+	if id == 8005 and k in ["stack", "exposed"]:
+		var target := unit(d.get("t"))
+		if target == null or target.dead:
+			queue_free()
+			return
+		visible = target.visible
 	if id == 8214:
 		_aery_step(delta)
 		# Aery leaves a trail of motes.
@@ -224,6 +238,9 @@ func _draw() -> void:
 	var sp := _sp()
 	var tp := _tp()
 	match id:
+		8005:
+			if k in ["stack", "exposed"]:
+				_pta_marks(self, tp, false)
 		8128: _dark_harvest(self, f, sp, tp, false)
 		8446: _demolish(self, f, tp)
 		8229: _comet_ground(f, tp)
@@ -246,7 +263,11 @@ func _draw_glow() -> void:
 		8112: _electrocute(g, f, tp)
 		8128: _dark_harvest(g, f, sp, tp, true)
 		8446: soft(g, tp + Vector2(0, -30), 120.0 * (1.0 + f), Color(0.5, 1.0, 0.65), 0.9 * (1.0 - f))
-		8005: _pta(g, f, tp)
+		8005:
+			if k in ["stack", "exposed"]:
+				_pta_marks(g, tp, true)
+			else:
+				_pta(g, f, tp)
 		8008: _rings(g, f, sp, Color(1.0, 0.6, 0.2), 3)
 		8021: _fleet(g, f, sp)
 		8010: _conqueror(g, f, sp)
@@ -382,6 +403,30 @@ func _demolish(n: CanvasItem, f: float, tp: Vector2) -> void:
 		diamond(n, base + shake, h, r2.randf_range(10.0, 16.0), Color(0.35, 0.9, 0.6, 0.9), cos(a) * 14.0)
 	if t > 0.3:
 		soft(n, tp + Vector2(0, -40), 70.0, Color(0.7, 1.0, 0.8), (t - 0.3) * 3.0)
+
+
+func _pta_marks(n: CanvasItem, tp: Vector2, lit: bool) -> void:
+	var target := unit(d.get("t"))
+	var radius := maxf(target.radius + 12.0, 48.0) if target != null else 60.0
+	var stacks := 3 if k == "exposed" else int(d.get("stacks", 0))
+	var fade := clampf((dur - t) / 0.35, 0.0, 1.0)
+	n.draw_set_transform(tp, 0.0, Vector2(1.0, 0.55))
+	for i in 3:
+		var angle := PI / 6.0 + i * TAU / 3.0
+		var filled := i < stacks
+		if lit:
+			if filled:
+				n.draw_arc(Vector2.ZERO, radius, angle - 0.30, angle + 0.30, 12, Color(1.0, 0.70, 0.12, 0.35 * fade), 12.0, true)
+		else:
+			n.draw_arc(Vector2.ZERO, radius, angle - 0.34, angle + 0.34, 12, Color(0.10, 0.07, 0.02, 0.9 * fade), 12.0, true)
+			var color := Color(1.0, 0.80, 0.25, fade) if filled else Color(0.44, 0.36, 0.20, 0.75 * fade)
+			n.draw_arc(Vector2.ZERO, radius, angle - 0.30, angle + 0.30, 12, color, 6.0 if filled else 3.0, true)
+	n.draw_set_transform(Vector2.ZERO)
+	if k == "exposed" and not lit:
+		var head := _head(d.get("t"), tp) + Vector2(0, -26)
+		for i in 3:
+			var direction := Vector2.from_angle(-PI * 0.5 + i * TAU / 3.0)
+			n.draw_line(head + direction * 7.0, head + direction * 21.0, Color(1.0, 0.82, 0.30, fade), 4.0, true)
 
 
 func _pta(g: CanvasItem, f: float, tp: Vector2) -> void:
@@ -710,11 +755,11 @@ func _thunderlord(n: CanvasItem, f: float, tp: Vector2, glowing: bool) -> void:
 	var hit := tp + Vector2(0, -25)
 	if t < 0.32:
 		var a := 1.0 - t / 0.32
-		bolt(n, tp + Vector2(30, -620), hit, int(t * 28.0) * 13 + 5, blue, 6.0, a)
-		bolt(n, tp + Vector2(-50, -560), hit, int(t * 28.0) * 7 + 91, Color(0.8, 0.9, 1.0), 2.5, a * 0.7)
+		bolt(n, tp + Vector2(30, -620), hit, int(t * 28.0) * 13 + 5, blue, 3.5, a * 0.8)
+		bolt(n, tp + Vector2(-50, -560), hit, int(t * 28.0) * 7 + 91, Color(0.8, 0.9, 1.0), 1.8, a * 0.45)
 	var fl := clampf(1.0 - t / 0.45, 0.0, 1.0)
-	soft(n, hit, 150.0, blue, fl)
-	n.draw_circle(hit, 26.0 * fl, Color(1, 1, 1, fl))
+	soft(n, hit, 90.0, blue, fl * 0.35)
+	n.draw_circle(hit, 9.0 * fl, Color(0.65, 0.85, 1.0, fl * 0.65))
 	if t > 0.08 and t < 0.7:
 		var u := clampf((t - 0.08) / 0.3, 0.0, 1.0)
 		for j in 6:

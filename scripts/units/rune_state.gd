@@ -94,7 +94,7 @@ func keystone_view() -> Array:
 	var left := maxf(float(timers.get(id, 0.0)) - now, 0.0)
 	var stacks := 0
 	match id:
-		8005: stacks = int(state.get("pta", 0))
+		8005: stacks = int(state.get("pta", 0)) if now <= float(state.get("pta_hit", -INF)) + 4.0 else 0
 		8008: stacks = int(state.get("tempo", 0)) if now < float(state.get("tempo_end", 0.0)) else 0
 		8010: stacks = int(state.get("conqueror", 0)) if now < float(state.get("conqueror_end", 0.0)) else 0
 		8021: stacks = int(float(state.get("fleet", 0.0)))
@@ -505,12 +505,11 @@ func thunderlord(t: Unit) -> void:
 	_fx_t = t
 	var now: float = c.world.time
 	var key := "thunder_%d" % t.net_id
-	var mark: Dictionary = state.get(key, {"n": 0, "end": 0.0})
-	if now > float(mark.end): mark = {"n": 0, "end": 0.0}
-	mark.n = int(mark.n) + 1
-	mark.end = now + 5.0
-	state[key] = mark
-	if int(mark.n) < 3:
+	var recent: Array = state.get(key, [])
+	recent = recent.filter(func(when): return now - float(when) <= 5.0)
+	recent.append(now)
+	state[key] = recent
+	if recent.size() < 3:
 		return
 	state.erase(key)
 	proc(6362, 20.0)
@@ -563,6 +562,11 @@ func attack_champion(t: Unit) -> void:
 			proc(8005, 6)
 			hit(t, lerpf(30.0, 120.0, progress()))
 			t.add_status({"type": "mark", "id": "press_the_attack", "time": 6.0}, c, "rune:pta")
+			c.world.fx("rune", {"id": 8005, "k": "exposed", "s": c.net_id, "t": t.net_id,
+				"pos": c.global_position, "tp": t.global_position, "dur": 6.0})
+		else:
+			c.world.fx("rune", {"id": 8005, "k": "stack", "s": c.net_id, "t": t.net_id,
+				"pos": c.global_position, "tp": t.global_position, "stacks": int(state.pta), "dur": 4.0})
 	if has(8008):
 		if now >= float(state.get("tempo_end", 0.0)): state.tempo = 0
 		state.tempo_end = now + 6.0

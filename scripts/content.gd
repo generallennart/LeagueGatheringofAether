@@ -376,6 +376,12 @@ static func build_character(pack: Dictionary, errors: PackedStringArray):
 	def.gameplay_radius = clampf(_n(raw.get("gameplay_radius"), CHAMPION_GAMEPLAY_RADIUS), 1.0, 200.0)
 	def.pathing_radius = clampf(_n(raw.get("pathing_radius"), CHAMPION_PATH_RADIUS), 1.0, 200.0)
 	def.selection_radius = clampf(_n(raw.get("selection_radius"), CHAMPION_SELECTION_RADIUS), 1.0, 200.0)
+	def.build = []
+	if raw.has("build"):
+		if raw.build is Array and raw.build.all(func(item): return item is String):
+			def.build = raw.build.duplicate()
+		else:
+			errors.append("%s: build must be an array of item IDs" % id)
 
 	var stats := DEFAULT_STATS.duplicate()
 	var rs = raw.get("stats", {})

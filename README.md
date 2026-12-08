@@ -3,22 +3,22 @@
 A small top-down MOBA for playing with friends, built around **custom characters**:
 drop a folder with a JSON file (and optional sprites) into `characters/` and it's playable.
 
-The G., Wynn, Hackan, Margulon and Lilly packs from
-[CusOba-Characters](https://github.com/finnunruh11-star/CusOba-Characters) require the
-matching gameplay kits included in this game version. Updating only their character
-folders in an older game is not enough: pull this game too, then run **Play.bat**.
+**Personal edition:** this branch bundles the complete 24-character roster and its
+matching gameplay kits, including G., Wynn, Hackan, Margulon, Lilly, Link and Sion.
+**Play.bat uses those bundled packs without downloading or replacing them.**
+Both players need the same personal game version. Updating character folders alone
+does not install the GDScript kits they require.
 Keep each pack directly under `characters/` (for example `characters/margulon/character.json`).
-**Play.bat installs the matching G., Wynn, Hackan, Margulon, Lilly, Link and Sion
-packs automatically.** Both players only need to pull this game and run it.
-The first launch after a pack update needs internet; subsequent launches work offline.
-Archive extraction supports older Windows .NET Framework installations, without
-requiring a PowerShell upgrade.
-Clorinde and Sir Bonk stay at the versions bundled with the game. Existing versions of
-replaced packs are preserved under `.godot/character-backups/`; other packs are untouched.
-With those five packs installed, the focused integration check is
+The older `tools/sync_characters.ps1` remains available for explicitly restoring the
+shared seven-pack snapshot, but it replaces those packs and backs up their previous
+contents under `.godot/character-backups/`; it is not run by this personal launcher.
+The focused shared-character integration check is
 `godot --headless --path . res://tests/custom_character_support.tscn`.
 
-Godot 4.7 (tested with 4.7.1), GDScript, Compatibility renderer.
+Godot 4.7 (audited with 4.7.2), GDScript, Compatibility renderer.
+
+The [personal audit report](docs/audits/20261208/index.html) contains the fixes,
+test boundaries, real gameplay captures and spreadsheet-ready character/item/rune inventories.
 
 ## Beginner guides
 

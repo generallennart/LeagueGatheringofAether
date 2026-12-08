@@ -107,6 +107,10 @@ static func install(ch: Champion) -> void:
 		ch.hooks["sprite_form"] = func(u: Unit) -> String: return (u as Champion).sion.sprite_form()
 
 
+static func scoreboard_rows(_ch: Champion) -> Array:
+	return []
+
+
 func sprite_form() -> String:
 	if form == ZOMBIE or (c.dead and crumbled):
 		return "zombie"

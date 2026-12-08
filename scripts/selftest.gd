@@ -592,6 +592,9 @@ func _test_sion() -> void:
 	# --- W: the cooldown starts when the shield goes
 	c.mana = c.stats.max_mana
 	c.cooldowns.w = 0.0
+	var blast_radius := float(c.def.abilities.w.recast.effects[0].radius)
+	off.teleport(at + Vector2(0, blast_radius + off.radius - 1.0))
+	off.home = off.global_position
 	before = t.total_taken
 	var before_off := off.total_taken
 	fired = c.cast("w", at, 0)
@@ -601,7 +604,7 @@ func _test_sion() -> void:
 	var cd_held: float = c.cooldowns.w
 	ok = _check(c.cast("w", at, 0) and is_equal_approx(t.total_taken - before, 140.0) and is_equal_approx(off.total_taken - before_off, 140.0)
 		and cd_held == 0.0 and is_equal_approx(c.cooldowns.w, 15.0),
-		"W detonates (radius 525) for 140; its 15 s cooldown starts at the detonation (cd while held %.2f, after %.2f)" % [cd_held, c.cooldowns.w]) and ok
+		"W detonates (radius %.0f) for 140; its 15 s cooldown starts at the detonation (cd while held %.2f, after %.2f)" % [blast_radius, cd_held, c.cooldowns.w]) and ok
 	c.cooldowns.w = 0.0
 	c.cast("w", at, 0)
 	await get_tree().create_timer(1.0).timeout
@@ -685,8 +688,12 @@ func _test_sion() -> void:
 	ok = _check(fired and not c.cast("r", at, 0) and not c.has_status("stun") and c.forced == null,
 		"R rejects early recast and ignores enemy stuns and knockbacks") and ok
 	ok = _check(c.sion.sprite_form() == "charge", "R's charge shows the charge form") and ok
-	await get_tree().create_timer(1.4).timeout
-	ok = _check(c.sion.action == SionKit.IDLE and c.global_position.x > at.x + 300.0 and foe.has_status("stun"),
+	var impact_stun := false
+	var impact_hp := foe.hp
+	for i in ceili(1.4 * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		impact_stun = impact_stun or foe.has_status("stun")
+	ok = _check(c.sion.action == SionKit.IDLE and c.global_position.x > at.x + 300.0 and impact_stun and foe.hp < impact_hp,
 		"R impacts champion (action %d, from %s to %s, radii %.0f/%.0f, targetable %s)" % [
 			c.sion.action, c.global_position, foe.global_position, c.radius, foe.radius, foe.targetable()]) and ok
 	c.teleport(at)
@@ -2310,7 +2317,8 @@ func _test_feedback() -> void:
 	# Dynamic item suggestions.
 	var sugg := ItemAdvisor.suggest(c, 3)
 	checks["ItemAdvisor suggests items the champion doesn't own"] = sugg.size() == 3 and sugg.all(func(sg): return not c.has_item(sg.id) and Game.items.has(sg.id))
-	checks["every bundled character has a preset build"] = Game.characters.keys().all(func(id): return not BotKit.preset_build(Game.characters[id]).is_empty())
+	var missing_builds := Game.characters.keys().filter(func(id): return BotKit.preset_build(Game.characters[id]).is_empty())
+	checks["every bundled character has a preset build (missing: %s)" % ", ".join(missing_builds)] = missing_builds.is_empty()
 
 	# Pithing Needle: enemy champions' damage can't scale with your non-health stats.
 	var nctx := {"caster": foe, "target": c, "rank": 1}
@@ -2998,6 +3006,15 @@ func _test_link_engine() -> void:
 		is_equal_approx(lk.time_warp, 1.0) and lk.lift < 1.0 and world.slowmo < 0.01 and world._lowpass == null
 
 	# Curated builds and characters bots don't pick.
+	var build_errors := PackedStringArray()
+	var loaded_build = Content.build_character({"id": "build_probe", "files": {
+		"character.json": JSON.stringify({"build": ["boots", "plated_steelcaps"]})}}, build_errors)
+	checks["builds: character.json presets survive content loading"] = build_errors.is_empty() \
+		and loaded_build != null and BotKit.preset_build(loaded_build) == ["boots", "plated_steelcaps"]
+	var invalid_errors := PackedStringArray()
+	Content.build_character({"id": "bad_build_probe", "files": {
+		"character.json": JSON.stringify({"build": "boots"})}}, invalid_errors)
+	checks["builds: malformed presets report a content error"] = invalid_errors.has("bad_build_probe: build must be an array of item IDs")
 	var bd := {"rules": {"builds": {"A": ["boots", "no_such_item", "plated_steelcaps"], "B": ["sorcerers_shoes"]}}}
 	checks["builds: the first curated build is recommended (unknown items skipped)"] = Champion.recommended_build(bd) == ["boots", "plated_steelcaps"]
 	checks["builds: pick the second one"] = Champion.recommended_build(bd, false, 1) == ["sorcerers_shoes"]

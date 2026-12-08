@@ -181,7 +181,7 @@ func setup(d: Dictionary) -> void:
 			"per_level": {}, "attack": attack_def, "passive": {"name": "", "description": "", "triggers": [], "icon": null},
 			"abilities": {}, "sprite": null, "portrait": null}
 	display_name = def.name
-	if char_id == "scion" and def.abilities.has("q"):
+	if char_id in ["scion", "sion"] and def.abilities.has("q"):
 		sion = SionKit.new(self)
 	color = def.color
 	base_stats = def.stats.duplicate()

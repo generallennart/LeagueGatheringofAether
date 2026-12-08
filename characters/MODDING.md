@@ -646,6 +646,10 @@ stand-in sounds). The ability numbers are on the effects themselves: `link_step`
 `link_shot` (beams, the Light Arrow, ice shards). Props come from `characters/link/props/props.json`
 (`LinkVisuals.draw_prop`), with drawn stand-ins when they are missing.
 
+A top-level `"build": ["sunfire_aegis", "plated_steelcaps", ...]` sets the default recommended
+item preset and takes priority over curated or role-based builds. Entries must be item ID strings;
+unknown item IDs are skipped when the preset is used.
+
 Roster rules (engine, any character): `"builds": {"AD Skirmisher": [item ids], "AP Hero of Magic": [...]}` are
 curated builds: the shop's recommended build uses the first and offers a choice between them (unknown items
 are skipped); `"bot_pick": false` keeps random bots (and ARAM bot cards) from ever getting the character.

@@ -1,0 +1,282 @@
+[
+  {
+    "test": "runes",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[runes] passed"
+  },
+  {
+    "test": "windup",
+    "character": "ember",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[windup] passed"
+  },
+  {
+    "test": "classic_items",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[classic_items] passed"
+  },
+  {
+    "test": "attack_items",
+    "character": "null",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[attack_items] passed"
+  },
+  {
+    "test": "playtest_fixes",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": ""
+  },
+  {
+    "test": "kits",
+    "character": "g",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[kits] passed"
+  },
+  {
+    "test": "matchfixes",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[matchfixes] passed"
+  },
+  {
+    "test": "balance",
+    "character": "ember",
+    "map": "two_lanes",
+    "exit": 0,
+    "pass": true,
+    "summary": "[balance] passed"
+  },
+  {
+    "test": "league_units",
+    "character": "prism_gauge",
+    "map": "bridge",
+    "exit": 0,
+    "pass": true,
+    "summary": ""
+  },
+  {
+    "test": "nad",
+    "character": "nad",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[nad] passed"
+  },
+  {
+    "test": "link",
+    "character": "link",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": ""
+  },
+  {
+    "test": "abilitytips",
+    "character": "clorinde",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": ""
+  },
+  {
+    "test": "zeri",
+    "character": "zeri",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": ""
+  },
+  {
+    "test": "colorblind",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[colorblind] passed"
+  },
+  {
+    "test": "rift",
+    "character": "ember",
+    "map": "rift",
+    "exit": 0,
+    "pass": true,
+    "summary": "[rift] passed"
+  },
+  {
+    "test": "aram",
+    "character": "gizmo",
+    "map": "aram",
+    "exit": 0,
+    "pass": true,
+    "summary": "[aram] passed"
+  },
+  {
+    "test": "arurf",
+    "character": "gizmo",
+    "map": "arurf",
+    "exit": 0,
+    "pass": true,
+    "summary": "[arurf] passed"
+  },
+  {
+    "test": "feedback",
+    "character": "gizmo",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[feedback] passed"
+  },
+  {
+    "test": "link_engine",
+    "character": "link",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[link_engine] passed"
+  },
+  {
+    "test": "scion",
+    "character": "scion",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[sion] passed (bot-free Training Arena)"
+  },
+  {
+    "test": "scion",
+    "character": "sion",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[sion] passed (bot-free Training Arena)"
+  },
+  {
+    "test": "mayhem",
+    "character": "gizmo",
+    "map": "aram_mayhem",
+    "exit": 0,
+    "pass": true,
+    "summary": "[mayhem] passed"
+  },
+  {
+    "test": "rune_feedback",
+    "character": "scene",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [rune_feedback] PASS"
+  },
+  {
+    "test": "custom_character_support",
+    "character": "scene",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [custom_character_support] PASS"
+  },
+  {
+    "test": "clorinde_rework",
+    "character": "scene",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": " | [clorinde_rework] lunge (sheets): blade off the dash by 0.05 degrees in the data, 0.07 as drawn, 0.07 in its streak; seen 11 of 11 | [clorinde_rework] PASS"
+  },
+  {
+    "test": "shadowsniper_rework",
+    "character": "scene",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org |  | [shadowsniper_rework] PASS"
+  },
+  {
+    "test": "link_net",
+    "character": "host",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[link_net host] passed\r"
+  },
+  {
+    "test": "link_net",
+    "character": "client",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[link_net client] passed\r"
+  },
+  {
+    "test": "mayhem_net",
+    "character": "host",
+    "map": "aram_mayhem",
+    "exit": 0,
+    "pass": true,
+    "summary": "[mayhem net host] passed\r"
+  },
+  {
+    "test": "mayhem_net",
+    "character": "client",
+    "map": "aram_mayhem",
+    "exit": 0,
+    "pass": true,
+    "summary": "[mayhem net guest] passed\r"
+  },
+  {
+    "test": "character_suggestions",
+    "character": "late",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[suggestions] late PASS\r"
+  },
+  {
+    "test": "character_suggestions",
+    "character": "guest",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[suggestions] guest PASS\r"
+  },
+  {
+    "test": "character_suggestions",
+    "character": "host",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "[suggestions] approved\r | [suggestions] host PASS\r"
+  },
+  {
+    "test": "all_character_smoke",
+    "character": "24 characters",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "24 characters completed observational attack/Q/W/E/R probes without content/script errors"
+  },
+  {
+    "test": "native_render_capture",
+    "character": "Gizmo / G / Ember",
+    "map": "arena",
+    "exit": 0,
+    "pass": true,
+    "summary": "Native OpenGL capture: eight images; PTA stages/expiry/visibility/death, Thunderlord rolling window/AoE/cooldown/editor, Comet and Aery rendering"
+  }
+]
