@@ -1,7 +1,7 @@
 {
   "name": "Hackan the Slasher",
   "title": "The Red Harvest",
-  "description": "Melee sword fighter without mana. Q, W and E each cost 5% of his current health, and his lifesteal, his regeneration from missing health and his HP-to-AD passive win it back. His basic attacks do the work: Q and W exist to multiply them, E slows, and R makes everything free and his passive up to three times as strong.",
+  "description": "Melee sword fighter without mana. Q, W and E each cost 5% of his current health, and his lifesteal, his regeneration from missing health and his HP-to-AD passive win it back. His basic attacks do the work: Q and W exist to multiply them, E slows, and R makes everything free and his passive up to twice as strong.",
   "color": "#c8102e",
   "gameplay_radius": 75,
   "sprite": {
@@ -11,7 +11,7 @@
       0,
       54.5
     ],
-    "top": 182,
+    "top": 191,
     "filter": "linear",
     "blend": 0.04,
     "sockets": "sockets.json",
@@ -19,27 +19,21 @@
       "attack": [
         {
           "sheet": "sprites/attack.webp",
-          "frame_width": 470,
-          "frame_height": 505,
+          "frame_width": 578,
+          "frame_height": 562,
           "frames": 14,
           "fps": 22,
-          "anchor": [
-            235.0,
-            351.5
-          ],
+          "anchor": [289.0, 362.5],
           "strike": 4,
           "hit": 7
         },
         {
           "sheet": "sprites/attack2.webp",
-          "frame_width": 502,
-          "frame_height": 491,
+          "frame_width": 550,
+          "frame_height": 513,
           "frames": 14,
           "fps": 22,
-          "anchor": [
-            251.0,
-            337.5
-          ],
+          "anchor": [275.0, 358.5],
           "strike": 4,
           "hit": 7
         }
@@ -59,12 +53,12 @@
       "cast_q": {
         "sheet": "sprites/cast_q.webp",
         "frame_width": 432,
-        "frame_height": 349,
+        "frame_height": 361,
         "frames": 8,
         "fps": 20,
         "anchor": [
           216.0,
-          181.5
+          193.5
         ],
         "hit": 0
       },
@@ -107,12 +101,12 @@
       "death": {
         "sheet": "sprites/death.webp",
         "frame_width": 410,
-        "frame_height": 331,
+        "frame_height": 345,
         "frames": 16,
         "fps": 12,
         "anchor": [
           205.0,
-          177.5
+          191.5
         ]
       },
       "fidget": {
@@ -129,47 +123,47 @@
       "hurt": {
         "sheet": "sprites/hurt.webp",
         "frame_width": 410,
-        "frame_height": 331,
+        "frame_height": 345,
         "frames": 6,
         "fps": 20,
         "anchor": [
           205.0,
-          177.5
+          191.5
         ]
       },
       "idle": {
         "sheet": "sprites/idle.webp",
         "frame_width": 410,
-        "frame_height": 333,
+        "frame_height": 345,
         "frames": 16,
         "fps": 10,
         "anchor": [
           205.0,
-          179.5
+          191.5
         ],
         "loop": true
       },
       "recall": {
         "sheet": "sprites/recall.webp",
         "frame_width": 182,
-        "frame_height": 218,
+        "frame_height": 232,
         "frames": 10,
         "fps": 8,
         "anchor": [
           91.0,
-          150.5
+          164.5
         ],
         "loop": true
       },
       "run": {
         "sheet": "sprites/run.webp",
         "frame_width": 398,
-        "frame_height": 331,
+        "frame_height": 344,
         "frames": 16,
         "fps": 22,
         "anchor": [
           199.0,
-          187.5
+          200.5
         ],
         "loop": true,
         "speed": 340
@@ -177,12 +171,12 @@
       "stun": {
         "sheet": "sprites/stun.webp",
         "frame_width": 196,
-        "frame_height": 256,
+        "frame_height": 269,
         "frames": 8,
         "fps": 10,
         "anchor": [
           98.0,
-          180.5
+          193.5
         ],
         "loop": true
       },
@@ -200,24 +194,24 @@
       "idle@charge": {
         "sheet": "sprites/q_hold.webp",
         "frame_width": 428,
-        "frame_height": 332,
+        "frame_height": 344,
         "frames": 12,
         "fps": 12,
         "anchor": [
           214.0,
-          174.5
+          186.5
         ],
         "loop": true
       },
       "run@charge": {
         "sheet": "sprites/q_run.webp",
         "frame_width": 400,
-        "frame_height": 339,
+        "frame_height": 351,
         "frames": 12,
         "fps": 22,
         "anchor": [
           200.0,
-          187.5
+          199.5
         ],
         "loop": true,
         "speed": 340
@@ -225,34 +219,34 @@
       "fidget@charge": {
         "sheet": "sprites/q_hold.webp",
         "frame_width": 428,
-        "frame_height": 332,
+        "frame_height": 344,
         "frames": 12,
         "fps": 12,
         "anchor": [
           214.0,
-          174.5
+          186.5
         ]
       },
       "hurt@charge": {
         "sheet": "sprites/q_hold.webp",
         "frame_width": 428,
-        "frame_height": 332,
+        "frame_height": 344,
         "frames": 12,
         "fps": 12,
         "anchor": [
           214.0,
-          174.5
+          186.5
         ]
       },
       "idle@rage": {
         "sheet": "sprites/idle_rage.webp",
         "frame_width": 429,
-        "frame_height": 330,
+        "frame_height": 340,
         "frames": 16,
         "fps": 12,
         "anchor": [
           215.0,
-          181.5
+          191.5
         ],
         "loop": true
       },
@@ -272,12 +266,12 @@
       "fidget@rage": {
         "sheet": "sprites/idle_rage.webp",
         "frame_width": 429,
-        "frame_height": 330,
+        "frame_height": 340,
         "frames": 16,
         "fps": 12,
         "anchor": [
           215.0,
-          181.5
+          191.5
         ]
       }
     }
