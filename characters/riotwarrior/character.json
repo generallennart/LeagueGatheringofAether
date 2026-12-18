@@ -35,6 +35,7 @@
   "color": "#b3121d",
   "hitstop": 0.04,
   "punch": 2,
+  "hit_vfx": "none",
   "lunge": {
    "max": 40,
    "max_vertical": 60,
