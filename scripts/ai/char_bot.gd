@@ -8,7 +8,7 @@ extends RefCounted
 ## focus. Brick bots are left alone (they play randomly on purpose).
 
 const THINK := 0.2
-const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan"]
+const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan", "pokemage"]
 
 static var _state := {}   # champion net_id -> {t, hp: [[time, hp]...], ...}
 
@@ -60,6 +60,7 @@ static func tick(ch: Champion, delta: float) -> void:
 		"hackan": _hackan(ch, s)
 		"scion": _sion(ch, s)
 		"sniff": _sniff(ch, s)
+		"pokemage": _pokemage(ch, s)
 
 
 # ---------------------------------------------------------------- helpers ---
@@ -424,3 +425,17 @@ static func _hackan(ch: Champion, s: Dictionary) -> void:
 			return
 	if ready(ch, "e") and d <= 640.0 and (free or ch.hp > ch.stats.max_hp * 0.4 or low(f, 0.3)):
 		cast_gated(ch, "e", f.global_position, f.net_id)
+
+
+## Poke-Mage: R (a held beam) is a kit channel. Start it on the focused champion while fighting; stop it when the
+## target is gone or far, mana runs low or he is hurt (the channel's bot_stop also checks mana/health).
+static func _pokemage(ch: Champion, s: Dictionary) -> void:
+	if recast_up(ch, "r"):
+		var f := focus(ch)
+		if f == null or f.dead or f.global_position.distance_to(ch.global_position) > 1700.0 or low(ch, 0.3):
+			ch.cast("r", ch.global_position, 0)
+		return
+	if ready(ch, "r") and fighting(ch) and ch.mana > ch.stats.max_mana * 0.35 and not low(ch, 0.4):
+		var f := focus(ch)
+		if f != null and not f.dead and f.global_position.distance_to(ch.global_position) < 1300.0 and foes(ch, 450.0).is_empty():
+			ch.cast("r", f.global_position, f.net_id)

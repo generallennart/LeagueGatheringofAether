@@ -73,6 +73,7 @@ const SKILL_ORDER := {
 	"scion": ["q", "w", "e"], "hackan": ["q", "w", "e"],
 	"sir_bonk": ["q", "e", "w"], "honk_lord": ["q", "e", "w"], "gizmo": ["q", "w", "e"],
 	"ember": ["q", "w", "e"], "mender": ["q", "w", "e"], "clorinde": ["e", "q", "w"], "nad": ["q", "w", "e"],
+	"pokemage": ["q", "w", "e"],
 }
 const ROLE_START := {"mage": ["dorans_ring", "health_potion", "health_potion"], "marksman": ["dorans_blade", "health_potion"],
 	"bruiser": ["dorans_shield", "health_potion"]}

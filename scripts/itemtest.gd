@@ -8,6 +8,7 @@ extends Node
 ##   attack:S       A basic-attacks the enemy for S seconds      enemy_attack:S  the enemy attacks A
 ##   cast:q         A casts q at the enemy (cooldown/mana reset)  enemy_cast:q    the enemy casts q at A
 ##   cast_now:q     like cast, without waiting afterwards         heal:X          A is healed for X (no source)
+##   press:r        the key press itself: the "cast" command a player sends (stops channels, opens recasts)
 ##   try:q          A casts q without resetting its cooldown (prints whether it worked)   pos   print A's and B's positions
 ##   side:D         A jumps D units sideways (perpendicular to the line to the enemy)
 ##   behind         spawn a training dummy behind the enemy (seen from A)
@@ -140,6 +141,11 @@ func _ready() -> void:
 				a.mana = a.stats.max_mana
 				print("[itemtest] cast %s -> %s" % [arg, str(a.cast(arg, b.global_position, b.net_id))])
 				await _wait(1.5 if what == "cast" else 0.05)
+			"press":
+				# The real key press: the "cast" command a player sends (kits' command hooks see it, e.g. a channel's stop).
+				a.command("cast", [arg, b.global_position, b.net_id])
+				print("[itemtest] press %s" % arg)
+				await _wait(0.05)
 			"cast_self", "cast_ally":
 				var who2: Champion = ally if what == "cast_ally" and ally != null else a
 				a.cooldowns[arg] = 0.0
