@@ -8,7 +8,7 @@ extends RefCounted
 ## focus. Brick bots are left alone (they play randomly on purpose).
 
 const THINK := 0.2
-const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan"]
+const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan", "spearmint"]
 
 static var _state := {}   # champion net_id -> {t, hp: [[time, hp]...], ...}
 
@@ -46,6 +46,8 @@ static func tick(ch: Champion, delta: float) -> void:
 	while hist.size() > 1 and float(hist[0][0]) < now - 1.5:
 		hist.pop_front()
 	s.t = float(s.t) - delta
+	if ch.char_id == "spearmint" and ch.charging != null:
+		_spearmint_release(ch, s)   # his E is held: let go as soon as the range reaches the target
 	if s.t > 0.0 or ch.casting != null or ch.forced != null:
 		return
 	s.t = THINK
@@ -58,6 +60,7 @@ static func tick(ch: Champion, delta: float) -> void:
 		"shadowsniper": _shadowsniper(ch, s)
 		"wynn": _wynn(ch, s)
 		"hackan": _hackan(ch, s)
+		"spearmint": _spearmint(ch, s)
 		"scion": _sion(ch, s)
 		"sniff": _sniff(ch, s)
 
@@ -424,3 +427,46 @@ static func _hackan(ch: Champion, s: Dictionary) -> void:
 			return
 	if ready(ch, "e") and d <= 640.0 and (free or ch.hp > ch.stats.max_hp * 0.4 or low(f, 0.3)):
 		cast_gated(ch, "e", f.global_position, f.net_id)
+
+
+## Spearmint: E is a charged throw (hold, release) and R a 2 s standing charge, neither of which the generic logic can
+## read. E: at a champion he is fighting in 500-1050 (nothing between them), released once the range covers the
+## distance. R: at a low champion within its range, or any champion he is fighting within 1200 who can't dodge it.
+static func _spearmint(ch: Champion, s: Dictionary) -> void:
+	ch.disabled_slots["e"] = true
+	ch.disabled_slots["r"] = true
+	var f := focus(ch)
+	if f == null:
+		return
+	var d: float = f.global_position.distance_to(ch.global_position)
+	# Q: the spearhead (the last 100 of the 400 box, plus the 300 dash) is the prize: stab from 330-700 away.
+	if fighting(ch) and ready(ch, "q") and d >= 250.0 and d <= 700.0 and ch.mana >= 50.0:
+		ch.disabled_slots["q"] = true
+		if cast_gated(ch, "q", f.global_position, f.net_id):
+			return
+	if fighting(ch) and ready(ch, "e") and d >= 250.0 and d <= 1050.0 and ch.mana >= 70.0:
+		var blocked := false
+		for u in ch.world.query_line(ch.global_position, f.global_position, 35.0, ch.team, "enemies"):
+			if u != f and u.global_position.distance_to(ch.global_position) < d - 20.0:
+				blocked = true
+				break
+		if not blocked and cast_gated(ch, "e", f.global_position, f.net_id):
+			s["e_to"] = f.net_id
+			return
+	var rng: float = [2000.0, 3000.0, 30000.0][clampi(int(ch.ranks.get("r", 1)), 1, 3) - 1]
+	if ready(ch, "r") and ch.mana >= 100.0 and d <= minf(rng, 6000.0) and (low(f, 0.3) or (fighting(ch) and d <= 1200.0
+			and (f.has_status("stun") or f.has_status("slow") or low(f, 0.5)))):
+		cast_gated(ch, "r", f.global_position, f.net_id)
+
+
+static func _spearmint_release(ch: Champion, s: Dictionary) -> void:
+	if str(ch.charging.slot) != "e":
+		return
+	var t = ch.world.entities.get(int(s.get("e_to", 0)))
+	if not (t is Unit) or t.dead:
+		ch.release_charge(ch.aim_point)
+		return
+	var need: float = t.global_position.distance_to(ch.global_position) + 40.0
+	var reach := 500.0 + 600.0 * float(ch.charge_amount)
+	if reach >= need or float(ch.charge_amount) >= 1.0:
+		ch.release_charge(t.global_position)

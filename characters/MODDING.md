@@ -1461,3 +1461,30 @@ Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1
   camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
 - Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
   ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
+
+## Spearmint's kit (parts any character can use)
+
+Spearmint (SpearmintKit, `scripts/combat/spearmint_kit.gd`; drawn "menthol frost" effects `scripts/vfx/spearmint_fx.gd`;
+scripted tests `characters/spearmint/TEST.md`).
+
+- `spear_stab` {distance, speed, length, width, sweet, end_lag, sweet_effects, effects}: a stab-dash. A box `length`
+  long and `width` wide moves with the caster for the whole dash; each enemy is hit once, by the part that touches it
+  first: the last `sweet` units run `sweet_effects`, the rest runs `effects`. Then `busy` for `end_lag`.
+- `flat_speed` {amount, to, fall, hold}: flat move speed (not percent) that falls evenly from `amount` to `to` over
+  `fall` seconds and stays at `to` for `hold` more (through the item_stats hook, so League's soft caps apply).
+- `spear_throw` {speed, width, range, effects, end_effects, pierce, hold, end_lag, look, cursor, global_sound, fx, end_fx}:
+  a thrown weapon. `"cursor": true` aims at the player's cursor at the moment it fires (needs `rules.track_cursor`;
+  bots and `world.test_aim` work too). `hold` keeps the caster busy while it flies.
+- `rope_pull` {delay, distance, duration, stun, end_lag}: after `delay`, the target is yanked `distance` toward the
+  caster (through him to his other side when it was closer), then stunned `stun` on arrival.
+- `spearmint_vfx` {fx, at, r, dur, ...}: one of SpearmintFx's effects (w_whirl, w_hit, r_hit, spear_end, r_end).
+- `"rules": {"poking": {"base": [lvl 1, lvl 21], "ratios": {"bonus_hp", "bonus_ad", "ap"}, "shield_time", "death_range"}}`:
+  every ability hit on an enemy champion heals and adds the same to one stacking shield (no cap) that lasts until
+  `shield_time` after the last gain; an enemy champion dying within `death_range` (or anywhere after a kill/assist)
+  gives double. Counters `sm_poke`, `sm_shield`, `sm_procs`.
+- `"rules": {"charge_timeout": {"slot", "time", "refund"}}`: a charged slot held longer than `time` is cancelled and
+  refunds `refund` of its mana and cooldown (set the charge block's `auto` above `time`).
+- Projectile looks `sm_spear` (a spear with its rope trailing back to the thrower) and `sm_spear_r` (frost comet).
+- The itemtest step `release:<slot>` also lets go of a charged ability.
+- Bots: CharBot `_spearmint` stabs from 250-700, throws E at a champion with nothing in between and lets go once the
+  range covers it, and fires R at a low or crowd-controlled champion. BotKit reads `sweet_effects` too.

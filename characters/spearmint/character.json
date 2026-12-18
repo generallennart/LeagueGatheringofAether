@@ -1,0 +1,338 @@
+{
+ "name": "Spearmint",
+ "title": "The Long Reach",
+ "description": "A supportive spear fighter who pokes, pulls and stuns from the edge of melee range. Every ability that hits an enemy champion heals and shields him, so he stays in the fight by landing his spear. Q stabs and dashes, W whirls and speeds him up, E throws the spear on its rope and pulls the first enemy in, and R hurls it across the map.",
+ "color": "#5cf0e0",
+ "gameplay_radius": 65,
+ "rules": {
+  "role": "fighter",
+  "class": "bruiser",
+  "linear_growth": true,
+  "track_cursor": true,
+  "poking": {
+   "base": [
+    10,
+    40
+   ],
+   "ratios": {
+    "bonus_hp": 0.015,
+    "bonus_ad": 0.03,
+    "ap": 0.1
+   },
+   "shield_time": 5,
+   "death_range": 1500,
+   "self_only": true
+  },
+  "charge_timeout": {
+   "slot": "e",
+   "time": 4,
+   "refund": 0.5
+  },
+  "windup_style": {
+   "color": "#5cf0e0",
+   "thin": true,
+   "attacks": true
+  },
+  "builds": {
+   "Long Reach": [
+    "black_cleaver",
+    "plated_steelcaps",
+    "steraks_gage",
+    "eclipse",
+    "deaths_dance",
+    "guardian_angel"
+   ]
+  }
+ },
+ "stats": {
+  "max_hp": 580,
+  "hp_regen": 1.4,
+  "max_mana": 340,
+  "mana_regen": 1.6,
+  "attack_damage": 60,
+  "ability_power": 0,
+  "attack_speed": 0.6,
+  "attack_range": 275,
+  "armor": 30,
+  "magic_resist": 30,
+  "move_speed": 340
+ },
+ "per_level": {
+  "max_hp": 98,
+  "hp_regen": 0.12,
+  "max_mana": 45,
+  "mana_regen": 0.14,
+  "attack_damage": 3.2,
+  "bonus_attack_speed": 0.022,
+  "armor": 4.3,
+  "magic_resist": 1.8,
+  "ability_power": 0
+ },
+ "attack": {
+  "ranged": false,
+  "hit_vfx": "none",
+  "color": "#5cf0e0",
+  "hitstop": 0.035,
+  "punch": 2
+ },
+ "passive": {
+  "name": "Poking",
+  "icon": "icons/passive.png",
+  "short_description": "Each ability hit on an enemy champion heals Spearmint for {(10 + 30 * clamp((level - 1) / 20.0, 0, 1)) + 0.015 * bonus_hp + 0.03 * bonus_ad + 0.1 * ap} and shields him for the same amount. Enemy champions dying near him give double.",
+  "description": "Each time one of Spearmint's abilities hits an enemy champion, he heals for 10 - 40 (by level) (+1.5% bonus HP) (+3% bonus AD) (+10% AP) and gains a shield of the same amount. The shields add up and last until 5s after the last one.\nWhen an enemy champion dies within 1500 units, or anywhere if he took part in the kill, he gains double that amount."
+ },
+ "abilities": {
+  "q": {
+   "name": "Stabby",
+   "icon": "icons/q.png",
+   "short_description": "Spearmint stabs and dashes forward. The spearhead deals {[90, 135, 180, 225, 270][rank - 1] + 0.6 * bonus_ad} physical damage and stuns. The rest of the spear deals half and slows.",
+   "description": "Cost: 50 mana. Cooldown: 8 / 7.5 / 7 / 6.5 / 6s.\nSpearmint stabs and dashes 300 units forward. Each enemy is hit once.\nSpearhead: 90 / 135 / 180 / 225 / 270 (+60% bonus AD) physical damage and a 0.8s stun.\nRest of the spear: half the damage and a 20 / 22.5 / 25 / 27.5 / 30% slow for 0.8s.",
+   "cost": 50,
+   "cooldown": [
+    8,
+    7.5,
+    7,
+    6.5,
+    6
+   ],
+   "targeting": "direction",
+   "range": 700,
+   "cast_time": 0.2,
+   "anim": "cast_q",
+   "indicator": {
+    "shape": "line",
+    "width": 100,
+    "length": 700
+   },
+   "effects": [
+    {
+     "type": "spear_stab",
+     "distance": 300,
+     "speed": 1500,
+     "length": 400,
+     "width": 100,
+     "sweet": 100,
+     "end_lag": 0.1,
+     "sweet_effects": [
+      {
+       "type": "damage",
+       "damage_type": "physical",
+       "amount": "[90, 135, 180, 225, 270][rank - 1] + 0.6 * bonus_ad",
+       "vfx": "none"
+      },
+      {
+       "type": "stun",
+       "duration": 0.8
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "damage_type": "physical",
+       "amount": "0.5 * ([90, 135, 180, 225, 270][rank - 1] + 0.6 * bonus_ad)",
+       "vfx": "none"
+      },
+      {
+       "type": "slow",
+       "amount": [
+        0.2,
+        0.225,
+        0.25,
+        0.275,
+        0.3
+       ],
+       "duration": 0.8
+      }
+     ]
+    }
+   ]
+  },
+  "w": {
+   "name": "Slashy",
+   "icon": "icons/w.png",
+   "short_description": "Spearmint whirls his spear, dealing {[30, 45, 60, 75, 90][rank - 1] + 0.4 * bonus_ad + 0.04 * bonus_hp} physical damage and knocking enemies back. He gains a burst of move speed.",
+   "description": "Cost: 60 mana. Cooldown: 16 / 15.5 / 15 / 14.5 / 14s.\nSpearmint whirls his spear around while moving. Enemies within 350 units take 30 / 45 / 60 / 75 / 90 (+40% bonus AD) (+4% bonus HP) physical damage and are knocked back slightly.\nHe gains 300 / 325 / 350 / 375 / 400 move speed, which falls to 100 over 2s and stays at 100 for 3s more.",
+   "cost": 60,
+   "cooldown": [
+    16,
+    15.5,
+    15,
+    14.5,
+    14
+   ],
+   "targeting": "self",
+   "range": 350,
+   "cast_time": 0,
+   "anim": "cast_w",
+   "indicator": {
+    "shape": "circle",
+    "radius": 350
+   },
+   "effects": [
+    {
+     "type": "spearmint_vfx",
+     "fx": "w_whirl",
+     "at": "self",
+     "r": 350,
+     "dur": 5
+    },
+    {
+     "type": "flat_speed",
+     "amount": [
+      300,
+      325,
+      350,
+      375,
+      400
+     ],
+     "to": 100,
+     "fall": 2,
+     "hold": 3
+    },
+    {
+     "type": "area",
+     "at": "self",
+     "radius": 350,
+     "show": false,
+     "effects": [
+      {
+       "type": "damage",
+       "damage_type": "physical",
+       "amount": "[30, 45, 60, 75, 90][rank - 1] + 0.4 * bonus_ad + 0.04 * bonus_hp",
+       "vfx": "none"
+      },
+      {
+       "type": "knockback",
+       "distance": 150,
+       "duration": 0.2,
+       "from": "origin"
+      },
+      {
+       "type": "spearmint_vfx",
+       "fx": "w_hit",
+       "at": "target"
+      }
+     ]
+    }
+   ]
+  },
+  "e": {
+   "name": "Impaley",
+   "icon": "icons/e.png",
+   "short_description": "Hold and release to throw the spear. The first enemy hit takes {[30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad} physical damage, is stunned and is pulled toward Spearmint.",
+   "description": "Cost: 70 mana. Cooldown: 13 / 12.5 / 12 / 11.5 / 11s. Range: 500 to 1100.\nHold to raise the spear, slowed by 20%, and release to throw. The range reaches its maximum after 0.75s. Holding for more than 4s cancels it and refunds half the mana and cooldown.\nThe first enemy hit takes 30 / 50 / 70 / 90 / 110 (+100% bonus AD) physical damage and is stunned for 0.3s. Spearmint then pulls it 500 units toward him and stuns it for another 0.2s. A close enemy flips over to his other side.",
+   "cost": 70,
+   "cooldown": [
+    13,
+    12.5,
+    12,
+    11.5,
+    11
+   ],
+   "targeting": "direction",
+   "range": "500 + 600 * charge",
+   "cast_time": 0,
+   "anim": "cast_e_recast",
+   "charge": {
+    "min": 0,
+    "max": 0.75,
+    "auto": 4.5,
+    "slow": 0.2,
+    "anim_set": "aim",
+    "cancel_refund": 0.5
+   },
+   "indicator": {
+    "shape": "line",
+    "width": 70
+   },
+   "effects": [
+    {
+     "type": "spear_throw",
+     "speed": 2200,
+     "width": 70,
+     "range": "500 + 600 * charge",
+     "fx": "e_throw",
+     "look": "sm_spear",
+     "end_lag": 0.05,
+     "end_fx": "spear_end",
+     "effects": [
+      {
+       "type": "damage",
+       "damage_type": "physical",
+       "amount": "[30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad",
+       "vfx": "none"
+      },
+      {
+       "type": "stun",
+       "duration": 0.3
+      },
+      {
+       "type": "rope_pull",
+       "delay": 0.3,
+       "distance": 500,
+       "duration": 0.4,
+       "stun": 0.2,
+       "end_lag": 0.1
+      }
+     ]
+    }
+   ]
+  },
+  "r": {
+   "name": "Evisceratey",
+   "icon": "icons/r.png",
+   "short_description": "Spearmint charges up and throws his spear across a huge distance. It passes through everything and deals {[250, 400, 550][rank - 1] + 0.8 * bonus_ad + 0.9 * ap} physical damage, plus more to wounded enemies.",
+   "description": "Cost: 100 mana. Cooldown: 200 / 160 / 120s. Range: 2000 / 3000 / global.\nSpearmint stands still and charges for 2s, then throws his spear toward the cursor. It flies very fast and passes through everything. Enemies hit take 250 / 400 / 550 (+80% bonus AD) (+90% AP) physical damage plus 10 / 15 / 20% of their missing health as true damage (at most 600 against monsters).\nEveryone hears the throw.",
+   "cost": 100,
+   "cooldown": [
+    200,
+    160,
+    120
+   ],
+   "targeting": "direction",
+   "range": "[2000, 3000, 30000][rank - 1]",
+   "cast_time": 2,
+   "anim": "cast_r",
+   "indicator": {
+    "shape": "line",
+    "width": 120
+   },
+   "effects": [
+    {
+     "type": "spear_throw",
+     "speed": 4000,
+     "width": 120,
+     "range": "[2000, 3000, 30000][rank - 1]",
+     "cursor": true,
+     "pierce": true,
+     "hold": false,
+     "end_lag": 0.3,
+     "fx": "r_throw",
+     "look": "sm_spear_r",
+     "global_sound": true,
+     "always": true,
+     "end_fx": "r_end",
+     "effects": [
+      {
+       "type": "damage",
+       "damage_type": "true",
+       "amount": "min([0.10, 0.15, 0.20][rank - 1] * t_missing_hp, 600) if t_monster else [0.10, 0.15, 0.20][rank - 1] * t_missing_hp",
+       "vfx": "none"
+      },
+      {
+       "type": "damage",
+       "damage_type": "physical",
+       "amount": "[250, 400, 550][rank - 1] + 0.8 * bonus_ad + 0.9 * ap",
+       "vfx": "none"
+      },
+      {
+       "type": "spearmint_vfx",
+       "fx": "r_hit",
+       "at": "target"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
