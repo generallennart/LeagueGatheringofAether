@@ -4,6 +4,218 @@
  "description": "A small, semi-evil, very pleased-with-himself mage whose staff ends in a pointing fist. He counts as melee, but pokes from ranged distance. Everything he does is a poke: his attacks and abilities mark enemies, and a different ability makes the mark explode for a slice of their max health. Poke over burst.",
  "color": "#2a8f8a",
  "gameplay_radius": 65,
+ "sprite": {
+  "directions": 16,
+  "scale": 0.9106,
+  "offset": [
+   0,
+   0
+  ],
+  "filter": "linear",
+  "blend": 0.04,
+  "animations": {
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 618,
+     "frame_height": 514,
+     "frames": 12,
+     "fps": 20,
+     "anchor": [
+      309.0,
+      342.1
+     ],
+     "strike": 4,
+     "hit": 6
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 630,
+     "frame_height": 511,
+     "frames": 12,
+     "fps": 20,
+     "anchor": [
+      315.0,
+      324.1
+     ],
+     "strike": 4,
+     "hit": 6
+    }
+   ],
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 606,
+    "frame_height": 493,
+    "frames": 10,
+    "fps": 20,
+    "anchor": [
+     303.0,
+     350.1
+    ],
+    "hit": 4
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 610,
+    "frame_height": 501,
+    "frames": 14,
+    "fps": 20,
+    "anchor": [
+     305.0,
+     352.1
+    ],
+    "hit": 5
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 600,
+    "frame_height": 486,
+    "frames": 8,
+    "fps": 20,
+    "anchor": [
+     300.0,
+     335.1
+    ],
+    "hit": 0
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 504,
+    "frame_height": 399,
+    "frames": 14,
+    "fps": 20,
+    "anchor": [
+     252.0,
+     328.1
+    ],
+    "hit": 5
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 676,
+    "frame_height": 576,
+    "frames": 18,
+    "fps": 12,
+    "anchor": [
+     338.0,
+     325.1
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 590,
+    "frame_height": 552,
+    "frames": 16,
+    "fps": 12,
+    "anchor": [
+     295.0,
+     340.1
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 160,
+    "frame_height": 293,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     80.0,
+     257.1
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 160,
+    "frame_height": 291,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     80.0,
+     257.1
+    ]
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 206,
+    "frame_height": 306,
+    "frames": 12,
+    "fps": 8,
+    "anchor": [
+     103.0,
+     273.1
+    ]
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 324,
+    "frame_height": 349,
+    "frames": 16,
+    "fps": 18,
+    "anchor": [
+     162.0,
+     307.1
+    ],
+    "speed": 330
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 154,
+    "frame_height": 296,
+    "frames": 10,
+    "fps": 10,
+    "anchor": [
+     77.0,
+     254.1
+    ]
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 492,
+    "frame_height": 379,
+    "frames": 12,
+    "fps": 10,
+    "anchor": [
+     246.0,
+     325.1
+    ]
+   },
+   "idle@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 598,
+    "frame_height": 469,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     299.0,
+     313.1
+    ]
+   },
+   "fidget@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 598,
+    "frame_height": 469,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     299.0,
+     313.1
+    ],
+    "loop": false
+   },
+   "hurt@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 598,
+    "frame_height": 469,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     299.0,
+     313.1
+    ],
+    "loop": false
+   }
+  }
+ },
  "rules": {
   "role": "mage",
   "class": "mage",
