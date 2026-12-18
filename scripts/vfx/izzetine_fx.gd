@@ -61,6 +61,38 @@ static func play(w: World, d: Dictionary) -> void:
 
 static func register_looks() -> void:
 	Kits.add_look("izz_shot", func(p: Projectile, n: Node2D, lit: bool) -> void: draw_shot(p, n, lit))
+	Kits.add_look("izz_bolt", func(p: Projectile, n: Node2D, lit: bool) -> void: draw_bolt(p, n, lit))
+
+
+## Basic attack: colorless = a silver spark dart; red = a fire bolt with a white-yellow crackle; blue = an ice shard.
+## The colour is read from the caster once (her synced counter) and kept for the flight.
+static func draw_bolt(p: Projectile, n: Node2D, lit: bool) -> void:
+	if not p.look_state.has("kind"):
+		var src = p.world.entities.get(int(p.look_state.get("src", 0))) if p.world != null else null
+		p.look_state["kind"] = int(src.counters.get("izz_color", 0.0)) if src is Champion else 0
+	var kind := int(p.look_state.kind)
+	var tl := minf(70.0, p.global_position.distance_to(p.origin))
+	if not lit:
+		if tl > 2.0:
+			n.draw_line(Vector2(-tl, 0), Vector2.ZERO, Color(INK, 0.35), 7.0, true)
+		return
+	var col := base(kind)
+	soft(n, Vector2.ZERO, 20.0, Color(col, 0.55))
+	if tl > 2.0:
+		n.draw_line(Vector2(-tl, 0), Vector2.ZERO, Color(col, 0.45), 6.0, true)
+		n.draw_line(Vector2(-tl * 0.6, 0), Vector2.ZERO, Color(hot(kind), 0.9), 2.0, true)
+	match kind:
+		1:
+			bolt_line(n, Vector2(-tl * 0.8, 0), Vector2(4, 0), 5.0, p.net_id, Color(RED_HOT, 0.95), 1.4)
+			n.draw_circle(Vector2.ZERO, 5.0, RED)
+			n.draw_circle(Vector2(1, 0), 2.6, RED_HOT)
+		2:
+			var pts := PackedVector2Array([Vector2(9, 0), Vector2(0, -4), Vector2(-7, 0), Vector2(0, 4)])
+			n.draw_colored_polygon(pts, BLUE)
+			n.draw_colored_polygon(PackedVector2Array([Vector2(7, 0), Vector2(0, -2), Vector2(-3, 0), Vector2(0, 2)]), BLUE_HOT)
+		_:
+			n.draw_circle(Vector2.ZERO, 4.0, SILVER)
+			n.draw_circle(Vector2(1, -1), 2.0, Color.WHITE)
 
 
 # ------------------------------------------------------------------ helpers ---

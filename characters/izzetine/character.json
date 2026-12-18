@@ -38,7 +38,7 @@
             "attack_speed": 0.625, "attack_range": 525, "armor": 21, "magic_resist": 30, "move_speed": 335},
   "per_level": {"max_hp": 98, "hp_regen": 0.12, "max_mana": 35, "mana_regen": 0.16, "attack_damage": 3,
                 "bonus_attack_speed": 0.015, "armor": 4.7, "magic_resist": 1.3, "ability_power": 0},
-  "attack": {"ranged": true, "projectile_speed": 1700, "projectile_color": "#d8dde6", "projectile_size": 7},
+  "attack": {"ranged": true, "projectile_speed": 1700, "projectile_color": "#d8dde6", "projectile_size": 7, "look": "izz_bolt"},
   "passive": {
     "name": "'Controlled' Chaos",
     "short_description": "W turns Izzetine red or blue, and the next Q or E is cast in that color. Blue attacks reach further and slow. Red attacks deal {20 + 5 * level} bonus magic damage and burn.\nEvery E leaves a puddle. A Q that touches a puddle makes it pop:\n- Colorless: a small burst of damage.\n- Blue: a stun, and nearby blue puddles pop too.\n- Red: a burn, and the puddle fires the Q again at nearby enemies.",
