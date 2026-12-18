@@ -1,0 +1,148 @@
+// Izzerator Izzetine the Unstable - spec: CHARS/izzetine/spec.txt (final 2026-12-18, level 21).
+// Kit: scripts/combat/izzetine_kit.gd (IzzetineKit, rules block "izzetine"). Numbers live here; the kit reads them.
+{
+  "name": "Izzerator Izzetine the Unstable", "title": "The Unstable",
+  "description": "A reckless spell-engineer who wears her magic as two sloshing tanks of liquid mana. W turns her red or blue for one spell; every E leaves a puddle, and Q sets puddles off in chain reactions.",
+  "color": "#4a8fe0",
+  "gameplay_radius": 65,
+  "rules": {
+    "role": "mage",
+    "class": "mage",
+    "builds": {
+      "Spell-slinger": ["ludens_tempest", "sorcerers_shoes", "shadowflame", "zhonyas_hourglass", "rabadons_deathcap", "void_staff"],
+      "Chain reaction (more casts)": ["archangels_staff", "ionian_boots_of_lucidity", "cosmic_drive", "rylais_crystal_scepter", "rabadons_deathcap", "void_staff"]
+    },
+    "izzetine": {
+      "color_time": 6.0,
+      "colors": {"red": "#ff5a14", "blue": "#2fb8ff", "none": "#d8dde6"},
+      "attack_red": {"bonus": "20 + 5 * level", "burn": "0.10 * ap", "burn_time": 2.0},
+      "attack_blue": {"range": 50, "slow": 0.10, "slow_time": 0.45},
+      "w": {"dash": 250, "dash_speed": 1400, "lock": 0.5, "window": 2.0,
+            "refund": [0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+            "tapout": {"mana": 40, "hp": 0.05, "hp_time": 1.5, "ms": 0.30, "ms_time": 1.5},
+            "endturn": {"channel": 2.25, "mana": 0.12, "hp": 0.08},
+            "drawgo": {"ms": 0.20, "time": 3.0, "mana": 0.08}},
+      "puddle": {"time": 7.0, "radius": 225, "radius_none": 150, "pop": 350, "pop_none": 250,
+                 "none_damage": "[30, 45, 60, 75, 90][rank - 1] + 0.20 * ap",
+                 "blue_stun": 1.0, "blue_slow": 0.20, "blue_slow_time": 3.0, "chain_range": 600,
+                 "multi_stun": 2.0, "multi_slow": 0.30, "multi_slow_time": 5.0, "multi_ms": 0.30, "multi_ms_time": 3.0,
+                 "red_burn": "[15, 20, 25, 30, 35][rank - 1] + 0.10 * ap", "red_burn_time": 3.0, "refire_delay": 0.25,
+                 "blue_stand_slow": 0.20,
+                 "red_stand_burn": "[15, 22, 29, 36, 43][rank - 1] + 0.08 * ap",
+                 "shock_seek": 800, "scour_count": 7, "scour_max_per_champ": 4, "bolt_count": 2},
+      "storm": {"max": 10, "ms": [0.01, 0.02, 0.03], "ah": [2, 4, 6], "expire": 10.0, "channel": 1.0,
+                "channel_slow": 0.66, "window": 3.0, "copy_mult": 0.20, "scatter": 350, "stun": 3.0}
+    }
+  },
+  "stats": {"max_hp": 560, "hp_regen": 1.2, "max_mana": 480, "mana_regen": 1.6, "attack_damage": 52, "ability_power": 0,
+            "attack_speed": 0.625, "attack_range": 525, "armor": 21, "magic_resist": 30, "move_speed": 335},
+  "per_level": {"max_hp": 98, "hp_regen": 0.12, "max_mana": 35, "mana_regen": 0.16, "attack_damage": 3,
+                "bonus_attack_speed": 0.015, "armor": 4.7, "magic_resist": 1.3, "ability_power": 0},
+  "attack": {"ranged": true, "projectile_speed": 1700, "projectile_color": "#d8dde6", "projectile_size": 7},
+  "passive": {
+    "name": "'Controlled' Chaos",
+    "short_description": "W turns Izzetine red or blue, and the next Q or E is cast in that color. Blue attacks reach further and slow. Red attacks deal {20 + 5 * level} bonus magic damage and burn.\nEvery E leaves a puddle. A Q that touches a puddle makes it pop:\n- Colorless: a small burst of damage.\n- Blue: a stun, and nearby blue puddles pop too.\n- Red: a burn, and the puddle fires the Q again at nearby enemies.",
+    "description": "Colors: W turns Izzetine red or blue for 6s. The next Q or E is cast in that color and uses the color up.\nAttacks: while blue, basic attacks have 50 more range and slow by 10% for 0.45s. While red, they deal 20 (+5 per level) bonus magic damage and burn for 10% AP over 2s. The burn does not stack and is refreshed by each attack.\nPuddles: every E leaves a puddle of its color for 7s. A puddle pops when any Q touches it, and then it is gone.\n- Colorless puddle: it pops for 30 / 45 / 60 / 75 / 90 (+20% AP) magic damage. The Q flies on.\n- Blue puddle: the Q stops here. Enemies around the puddle take the Q's damage, are stunned for 1s and are then slowed by 20% for 3s. Blue puddles nearby pop as well. An enemy caught by 2 or more of them is stunned for 2s and slowed by 30% for 5s instead, and Izzetine gains 30% move speed for 3s.\n- Red puddle: the Q stops here. Enemies around the puddle burn for 15 / 20 / 25 / 30 / 35 (+10% AP) magic damage per second for 3s. Burns stack. The puddle then fires the Q again at nearby targets: 1 Shock, 7 Thought Scour missiles or 2 Lightning Bolts."
+  },
+  "abilities": {
+    "q": {
+      "name": "Shock", "cast_fx": false,
+      "short_description": "A slow projectile that deals {[70, 105, 140, 175, 210][rank - 1] + 0.55 * ap} magic damage to the first enemy hit.",
+      "description": "No color - Shock. Izzetine fires a slow projectile. The first enemy it hits takes 70 / 105 / 140 / 175 / 210 (+55% AP) magic damage.\n\nBlue - Thought Scour (range 900): seven curving missiles strike an area, 20 / 30 / 40 / 50 / 60 (+12% AP) each and a 50% slow fading over 1s.\nRed - Lightning Bolt (range 1300): after a 0.5s channel, lightning strikes a long line for 90 / 135 / 180 / 225 / 270 (+80% AP).",
+      "cost": [40, 45, 50, 55, 60], "cooldown": [6, 5.5, 5, 4.5, 4],
+      "targeting": "direction", "range": 800,
+      "indicator": {"shape": "line", "width": 80},
+      "effects": [{"type": "izz_shock", "speed": 900, "width": 80, "range": 800,
+                   "damage": "[70, 105, 140, 175, 210][rank - 1] + 0.55 * ap"}],
+      "variants": {
+        "blue": {
+          "name": "Thought Scour", "targeting": "point", "range": 900, "anim": "cast_q_blue",
+          "indicator": {"shape": "circle", "radius": 100},
+          "short_description": "Seven curving missiles strike an area. Each deals {[20, 30, 40, 50, 60][rank - 1] + 0.12 * ap} magic damage and slows.",
+          "description": "Blue - Thought Scour. Izzetine picks an area. Seven missiles fly there one after another on curved paths. Each one lands in a small area for 20 / 30 / 40 / 50 / 60 (+12% AP) magic damage and slows by 50%, fading over 1s.\nAn enemy standing in a missile's path blocks it and is hit by it.\n\nNo color - Shock (range 800): 70 / 105 / 140 / 175 / 210 (+55% AP) to the first enemy hit.\nRed - Lightning Bolt (range 1300): a 0.5s channel, then 90 / 135 / 180 / 225 / 270 (+80% AP) in a long line.",
+          "effects": [{"type": "izz_scour", "count": 7, "interval": 0.1, "speed": 1500, "radius": 100,
+                       "damage": "[20, 30, 40, 50, 60][rank - 1] + 0.12 * ap", "slow": 0.5, "slow_time": 1.0}]
+        },
+        "red": {
+          "name": "Lightning Bolt", "targeting": "direction", "range": 1300, "cast_time": 0.5, "show_windup": false,
+          "anim": "cast_q_red", "indicator": {"shape": "line", "width": 145},
+          "start_effects": [{"type": "vfx", "kind": "line_warn", "length": 1300, "width": 145, "dur": 0.5, "color": "#ff5a14"}],
+          "short_description": "After a short channel, lightning strikes a long line for {[90, 135, 180, 225, 270][rank - 1] + 0.8 * ap} magic damage.",
+          "description": "Red - Lightning Bolt. After a 0.5s channel, lightning strikes a long line (1300 x 145). Every enemy in it takes 90 / 135 / 180 / 225 / 270 (+80% AP) magic damage.\n\nNo color - Shock (range 800): 70 / 105 / 140 / 175 / 210 (+55% AP) to the first enemy hit.\nBlue - Thought Scour (range 900): seven curving missiles, 20 / 30 / 40 / 50 / 60 (+12% AP) each, 50% slow.",
+          "effects": [{"type": "izz_bolt", "length": 1300, "width": 145,
+                       "damage": "[90, 135, 180, 225, 270][rank - 1] + 0.8 * ap"}]
+        },
+        "pick": {
+          "name": "Tap-Out", "targeting": "self", "range": 0, "cost": 0, "cooldown": 0, "press_cast": true,
+          "cast_fx": false, "buffer": 0, "while_cc": true,
+          "short_description": "Turn red and gain speed, at the cost of health and mana.",
+          "description": "Tap-Out: Izzetine becomes red. She loses 40 mana and 5% of max HP over 1.5s and gains 30% move speed for 1.5s.",
+          "effects": []
+        }
+      }
+    },
+    "w": {
+      "name": "Expressive Iteration", "cast_fx": false,
+      "max_rank": 6, "unlock_levels": [1, 1, 3, 5, 7, 9],
+      "short_description": "Izzetine dashes and then picks one of three:\n- Tap-Out (Q): turn red and gain speed, at the cost of health and mana.\n- End Turn (W): stand still to regain health and mana.\n- Draw-Go (E): turn blue, gain speed and regain mana.\nHitting with a red or blue Q or E refunds {[50, 60, 70, 80, 90, 100][rank - 1]}% of this cooldown.",
+      "description": "Izzetine dashes a short way and cannot attack or cast for 0.5s. For 2s the Q, W and E keys become three choices. If none is picked, the cast is wasted.\n- Q, Tap-Out: turn red. Pay 40 mana and 5% of max HP, and gain 30% move speed for 1.5s.\n- W, End Turn: stand still and channel for 2.25s to regain 12% of max mana and 8% of max HP. If the channel is interrupted, Izzetine gains nothing. This gives no color.\n- E, Draw-Go: turn blue. Gain 20% move speed and regain 8% of max mana over 3s.\nRefund: when a red or blue Q or E hits a champion, a large monster or a large minion, 50 / 60 / 70 / 80 / 90 / 100% of this cooldown is refunded (once per cast).\nThis ability has 6 ranks, and the first one is free at level 1.",
+      "cost": 0, "cooldown": [15, 14, 13, 12, 11, 10],
+      "targeting": "direction", "range": 250,
+      "indicator": {"shape": "dash", "length": 250, "radius": 65},
+      "effects": [{"type": "izz_w"}],
+      "variants": {
+        "pick": {
+          "name": "End Turn", "targeting": "self", "range": 0, "cost": 0, "cooldown": 0, "press_cast": true,
+          "cast_fx": false, "buffer": 0, "while_cc": true,
+          "short_description": "Stand still for 2.25s to regain health and mana. No color.",
+          "description": "End Turn: Izzetine channels for 2.25s and cannot move. If the channel finishes, she regains 12% of max mana and 8% of max HP. If it is cancelled or she is stunned, she gains nothing.",
+          "effects": []
+        }
+      }
+    },
+    "e": {
+      "name": "Stifle", "cast_fx": false,
+      "short_description": "A field that pops after a moment for {[30, 45, 60, 75, 90][rank - 1] + 0.25 * ap} magic damage and silences. Leaves a colorless puddle.",
+      "description": "No color - Stifle. Izzetine places a field (225 radius). After 0.6s it pops: enemies inside take 30 / 45 / 60 / 75 / 90 (+25% AP) magic damage and are silenced for 0.5s. It leaves a small colorless puddle for 7s.\n\nBlue - Counterspell (range 650): instant, cancels the target's cast, 60 / 95 / 130 / 165 / 200 (+45% AP), suppress 0.25s + silence 0.5s, leaves a blue puddle.\nRed - Reiterate (range 850, cheaper): a fireball for 70 / 110 / 150 / 190 / 230 (+55% AP) and a 15% slow, leaves a red puddle.",
+      "cost": [60, 65, 70, 75, 80], "cooldown": [12, 11.5, 11, 10.5, 10],
+      "targeting": "point", "range": 850,
+      "indicator": {"shape": "circle", "radius": 225},
+      "effects": [{"type": "izz_stifle", "radius": 225, "delay": 0.6,
+                   "damage": "[30, 45, 60, 75, 90][rank - 1] + 0.25 * ap", "silence": 0.5}],
+      "variants": {
+        "blue": {
+          "name": "Counterspell", "targeting": "unit", "range": 650, "anim": "cast_e_blue",
+          "target_if": "t_champion or t_monster or t_minion",
+          "short_description": "Instantly cancels an enemy's cast, deals {[60, 95, 130, 165, 200][rank - 1] + 0.45 * ap} magic damage and silences it. Leaves a blue puddle that slows.",
+          "description": "Blue - Counterspell. Instant, on one enemy. It cancels whatever that enemy is channeling or casting, deals 60 / 95 / 130 / 165 / 200 (+45% AP) magic damage, suppresses for 0.25s and then silences for 0.5s.\nIt leaves a blue puddle under the enemy. Enemies standing in it are slowed by 20%.\n\nNo color - Stifle (range 850): a field, 30 / 45 / 60 / 75 / 90 (+25% AP), silence 0.5s, small colorless puddle.\nRed - Reiterate (range 850): a fireball, 70 / 110 / 150 / 190 / 230 (+55% AP), red puddle.",
+          "effects": [{"type": "izz_counter", "damage": "[60, 95, 130, 165, 200][rank - 1] + 0.45 * ap",
+                       "suppress": 0.25, "silence": 0.5}]
+        },
+        "red": {
+          "name": "Reiterate", "targeting": "point", "range": 850, "anim": "cast_e_red",
+          "cost": [40, 42, 45, 48, 50],
+          "indicator": {"shape": "circle", "radius": 225},
+          "short_description": "A fireball falls on an area for {[70, 110, 150, 190, 230][rank - 1] + 0.55 * ap} magic damage and a brief slow. Leaves a red puddle that burns.",
+          "description": "Red - Reiterate. A fireball falls on the chosen spot after 0.6s. Enemies within 225 take 70 / 110 / 150 / 190 / 230 (+55% AP) magic damage and are slowed by 15% for 1s.\nIt leaves a red puddle. Enemies standing in it take 15 / 22 / 29 / 36 / 43 (+8% AP) magic damage per second.\n\nNo color - Stifle (60 / 65 / 70 / 75 / 80 mana): a field, 30 / 45 / 60 / 75 / 90 (+25% AP), silence 0.5s.\nBlue - Counterspell (range 650): instant, 60 / 95 / 130 / 165 / 200 (+45% AP), suppress + silence, blue puddle.",
+          "effects": [{"type": "izz_reiterate", "radius": 225, "delay": 0.6,
+                       "damage": "[70, 110, 150, 190, 230][rank - 1] + 0.55 * ap", "slow": 0.15, "slow_time": 1.0}]
+        },
+        "pick": {
+          "name": "Draw-Go", "targeting": "self", "range": 0, "cost": 0, "cooldown": 0, "press_cast": true,
+          "cast_fx": false, "buffer": 0, "while_cc": true,
+          "short_description": "Turn blue, gain speed and regain mana.",
+          "description": "Draw-Go: Izzetine becomes blue. She gains 20% move speed for 3s and regains 8% of max mana over those 3s.",
+          "effects": []
+        }
+      }
+    },
+    "r": {
+      "name": "Storm", "cast_fx": false,
+      "short_description": "Passive: while Storm is ready, casting abilities builds up to 10 stacks of move speed and ability haste.\nActive: after a 1 second channel, Izzetine spends all stacks. The next Q or E is cast one extra time per stack, at 20% damage each. Izzetine moves faster for 3 seconds and is then stunned for 3 seconds.",
+      "description": "Passive, only while Storm is ready: every ability Izzetine casts gives a stack, up to 10. Each stack gives 1 / 2 / 3% move speed and 2 / 4 / 6 ability haste. The stacks are lost after 10s without casting.\nActive: Izzetine channels for 1s. During the channel she is slowed by 66% but cannot be interrupted or damaged. Then all stacks are spent:\n- For 3s, Izzetine has twice the move speed the stacks gave.\n- The next Q or E in those 3s is cast one extra time per stack, scattered around the spot it was aimed at. Each extra cast deals 20% damage. W is never repeated.\n- When the 3s are over, Izzetine is stunned for 3s.",
+      "cost": 100, "cooldown": [100, 85, 70],
+      "targeting": "self", "range": 0,
+      "effects": [{"type": "izz_storm"}]
+    }
+  }
+}
