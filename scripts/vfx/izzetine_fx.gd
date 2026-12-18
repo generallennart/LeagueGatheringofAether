@@ -301,6 +301,13 @@ class IzLayer extends Node2D:
 			_end(int(d.get("v", 0)), "storm_go")
 		recs.append(r)
 		_spawn(r)
+		# her body clips for the W choices (played on every peer; gameplay never waits for them)
+		var clip := {"tapout": "w_red", "drawgo": "w_blue", "endturn": "w_channel"}.get(k, "") as String
+		if clip != "":
+			var u := IzzetineFx.unit_of(world, r.get("v", 0))
+			if u != null and not u.dead:
+				u.play_clip(clip)
+				r.next_clip = 1.5
 
 	func _end(v: int, kind: String) -> void:
 		for r in recs:
@@ -404,6 +411,11 @@ class IzLayer extends Node2D:
 						var c := IzzetineFx.RED if rng.randf() < 0.5 else IzzetineFx.BLUE
 						part(p + Vector2.from_angle(a) * 70.0, Vector2.from_angle(a + PI * 0.6) * 160.0, 0.45, c, 2.6, true, 1.0)
 				"endturn":
+					if r.t >= float(r.get("next_clip", 99.0)) and r.t < r.dur - 0.3:   # keep the channel pose looping
+						r.next_clip = float(r.next_clip) + 1.5
+						var cu := IzzetineFx.unit_of(world, r.get("v", 0))
+						if cu != null and not cu.dead:
+							cu.play_clip("w_channel")
 					if rng.randf() < 0.4:
 						var p2 := pos_of(r)
 						part(p2 + Vector2(rng.randf_range(-36, 36), rng.randf_range(-8, 8)), Vector2(0, -70), 0.7,

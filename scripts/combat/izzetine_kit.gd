@@ -354,7 +354,6 @@ static func choose(ch: Champion, slot: String) -> void:
 			s.drain.append({"rate": ch.stats.max_hp * float(tp.get("hp", 0.05)) / ht, "until": now + ht})
 			Effects.run([{"type": "buff", "target": "self", "id": "izz_tapout", "duration": float(tp.get("ms_time", 1.5)),
 				"add": {"move_speed_bonus": float(tp.get("ms", 0.3))}, "quiet_fx": true}], c)
-			ch.play_clip("w_red") if ch.has_method("play_clip") else null
 			ch.world.fx("izz", {"k": "tapout", "v": ch.net_id, "p": ch.global_position})
 		"e":
 			var dg := w.get("drawgo", {}) as Dictionary
