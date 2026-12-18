@@ -1461,3 +1461,29 @@ Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1
   camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
 - Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
   ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
+
+## Poke-Mage's kit (parts any character can use)
+
+Poke-Mage (PokeMageKit, `scripts/combat/pokemage_kit.gd`; drawn effects `scripts/vfx/pokemage_fx.gd`; capture harness
+`tools/pokemage_fx/`). Scripted tests with expected numbers: `characters/pokemage/TEST.md`. Generic parts he added:
+- Effect `poke_touch` {src, detonate}: the passive "Pokey Stick" (rules `poke_marks`). Marks the target for the caster
+  with source `src` (aa, q, w, e, r...). With `"detonate": true` an existing mark of ANOTHER source explodes instead and
+  no new mark is placed (the same source never detonates its own mark). Structures and wards are never marked.
+- Rules `"poke_marks": {"duration": 4, "pct": [0.04, 0.10], "ap_pct": 0.02, "cap": 400, "cd": [40, 10], "levels": 21,
+  "detonators": ["q", "e"]}`: the explosion is magic damage of pct x target max HP (+ ap_pct per 100 AP), capped at
+  `cap` against non-champions; then that target can't be marked by this caster for `cd` seconds. pct and cd go evenly
+  from level 1 to `levels`. Counters `pm_marks` (marked units now) and `pm_booms` (explosions so far).
+- Effect `poke_push` {distance, duration, beyond}: a knockback straight away from the caster that is carried over
+  terrain; if it would end inside a wall the target lands on the first open spot further along the line (up to `beyond`
+  more units, default 900), else on the last open spot before the wall.
+- Effect `poke_beam` {link, channel, break_range, every, width, tower_mult, damage, on_hit}: one tick of a held beam (put
+  it in a `channel`'s effects). Each tick reveals the channel's target; if it died or is further than `break_range` the
+  `link` status is removed from it and the `channel` status from the caster (ends the channel). Every `every`-th tick
+  the beam damages the enemy unit on the line caster -> target nearest to the caster (champions, minions, monsters,
+  wards, living towers x `tower_mult`); terrain and fallen towers' stone bases cut the line. `on_hit` runs on the unit
+  hit (not structures/wards). `PokeMageKit.beam_end(a, b)` / `beam_victim(c, end, half_w)` are callable on clients too.
+- Effect `pm_vfx` {k, at, ...}: a PokeMageFx event on every client (GKit `kit_fx` with fx kind "pmfx").
+- Itemtest step `press:SLOT`: sends the real "cast" command (aimed at the enemy), so kit command hooks and recasts run
+  (e.g. `press:r` while channeling R = "Stop Poking"). `cast:` calls cast_now directly and skips them.
+- Sprites: rendered at 86.25 px per model metre (he is 0.75 of a normal champion) x2 supersampling, packed at 1:1 with
+  sprite scale 0.9106 (the crispness rule). His R uses `"anim_set": "beam"` (clips `idle@beam`, `fidget@beam`, `hurt@beam`).
