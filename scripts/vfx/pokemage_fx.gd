@@ -3,7 +3,7 @@ extends RefCounted
 ## Visuals for Poke-Mage (characters/pokemage): a small, smug, semi-evil mage whose very long staff ends in a white
 ## cartoon glove with a pointing finger. Every ability is a poke. Visual language (CHARS/pokemage/work/PLAN.md):
 ##   pink magic   = hot pink body #FF5FB0, white-pink core #FFE0F0, deep magenta edge #A0175A
-##   white glove  = the cartoon pointing hand, ink outline (Q projectile, W giant hand, E shove, mark icon)
+##   emoji hand   = the yellow pointing-emoji hand 👆👉👇✋ (G's direction): staff tip, Q, W giant hand, E shove, mark icon
 ##   comic pops   = short bold words ("POKE!", "YOU!") that pop and fade: the funny part
 ## Played on every client; gameplay never reads any of it.
 ##
@@ -20,10 +20,11 @@ const PINK := Color(1.0, 0.373, 0.69)        # #FF5FB0
 const CORE := Color(1.0, 0.878, 0.941)       # #FFE0F0
 const EDGE := Color(0.627, 0.09, 0.353)      # #A0175A
 const INK := Color(0.16, 0.07, 0.17)         # glove outline
-const GLOVE := Color(1.0, 1.0, 1.0)
-const GLOVE_SH := Color(0.706, 0.682, 0.8)   # #B4AECC
-const NAVY := Color(0.173, 0.227, 0.471)     # #2C3A78 cuff band
 const GOLD := Color(0.94, 0.77, 0.33)
+const HAND := Color(1.0, 0.859, 0.302)       # #FFDB4D emoji yellow
+const HAND_SH := Color(0.898, 0.604, 0.184)  # #E59A2F amber shade
+const HAND_NAIL := Color(1.0, 0.945, 0.722)  # #FFF1B8
+const HAND_INK := Color(0.55, 0.30, 0.06)    # warm brown outline
 
 const CHAR := "pokemage"
 const SQ := 0.62                # ground-plane squash for the 50 deg camera
@@ -177,39 +178,43 @@ static func capsule(n: CanvasItem, a: Vector2, b: Vector2, r: float, c: Color) -
 	n.draw_circle(b, r, c)
 
 
-## The cartoon pointing glove (finger along +x), drawn at `pos`, rotated `ang`, `s` = scale (1 = ~44 px long).
-## `fold` 0..1 curls the index finger in (a fist); `open` 0..1 spreads all fingers (the E shove palm).
+## The pointing-emoji hand (G 2026-12-18: every hand looks like 👆 👉 👇), finger along +x, drawn at `pos`, rotated
+## `ang`, `s` = scale (1 = ~44 px long). `fold` 0..1 curls the index finger in (a fist); `open` 0..1 spreads all
+## fingers into an open palm (✋, the E shove). Emoji yellow with an amber shade, a short wrist, a nail on the index.
 static func glove(n: CanvasItem, pos: Vector2, ang: float, s: float, a: float = 1.0, fold: float = 0.0,
 		open: float = 0.0) -> void:
 	var flip := -1.0 if cos(ang) < 0.0 else 1.0
 	n.draw_set_transform(pos, ang, Vector2(s, s * flip))
-	var ink := Color(INK, a)
-	var w := Color(GLOVE, a)
-	var sh := Color(GLOVE_SH, a)
-	var fl := lerpf(20.0, 6.0, fold)
-	var o := 1.8
+	var ink := Color(HAND_INK, a)
+	var w := Color(HAND, a)
+	var sh := Color(HAND_SH, a)
+	var fl := lerpf(21.0, 6.0, fold)
+	var o := 1.7
 	# outline pass
-	capsule(n, Vector2(-17, -7), Vector2(-17, 7), 4.0 + o, ink)
+	capsule(n, Vector2(-19, 0), Vector2(-12, 0), 6.5 + o, ink)
 	n.draw_circle(Vector2(-3, 1), 12.0 + o, ink)
-	capsule(n, Vector2(2, -6), Vector2(fl, -6 - open * 4.0), 4.2 + o, ink)
+	capsule(n, Vector2(2, -6), Vector2(fl, -6 - open * 4.0), 4.4 + o, ink)
 	for i in 3:
 		var fy := -1.0 + i * 5.0
 		capsule(n, Vector2(2, fy), Vector2(lerpf(7.0, 17.0, open), fy + open * (i + 1) * 3.0), 3.4 + o, ink)
-	capsule(n, Vector2(-5, -10), Vector2(3, -14 - open * 3.0), 3.6 + o, ink)
-	# fill
-	capsule(n, Vector2(-17, -7), Vector2(-17, 7), 4.0, w)
-	n.draw_line(Vector2(-17, -8), Vector2(-17, 8), Color(NAVY, a), 2.2)
+	capsule(n, Vector2(-5, -10), Vector2(3, -14 - open * 3.0), 3.7 + o, ink)
+	# fill: wrist, palm (shaded underside), curled fingers, index, thumb
+	capsule(n, Vector2(-19, 0), Vector2(-12, 0), 6.5, w)
 	n.draw_circle(Vector2(-3, 1), 12.0, w)
-	n.draw_circle(Vector2(-5, 5), 8.0, sh)
-	n.draw_circle(Vector2(-3, 0), 8.5, w)
+	n.draw_circle(Vector2(-4, 6), 8.0, sh)
+	n.draw_circle(Vector2(-3, -1), 8.5, w)
 	for i in 3:
 		var fy := -1.0 + i * 5.0
 		capsule(n, Vector2(2, fy), Vector2(lerpf(7.0, 17.0, open), fy + open * (i + 1) * 3.0), 3.4, w if i < 2 else sh)
-	capsule(n, Vector2(2, -6), Vector2(fl, -6 - open * 4.0), 4.2, w)
-	capsule(n, Vector2(-5, -10), Vector2(3, -14 - open * 3.0), 3.6, w)
-	# glove stitches on the back of the hand
-	for i in 3:
-		n.draw_line(Vector2(-9 + i * 3, -4), Vector2(-7 + i * 3, 2), Color(INK, a * 0.55), 1.0)
+		if open < 0.5:
+			n.draw_line(Vector2(3, fy + 2.6), Vector2(7, fy + 2.6), Color(HAND_INK, a * 0.45), 1.0)
+	capsule(n, Vector2(2, -6), Vector2(fl, -6 - open * 4.0), 4.4, w)
+	capsule(n, Vector2(-5, -10), Vector2(3, -14 - open * 3.0), 3.7, w)
+	# the index fingernail (emoji detail) and a small highlight
+	if fold < 0.5:
+		var tip := Vector2(fl, -6 - open * 4.0)
+		n.draw_circle(tip + Vector2(-2.2, -1.2), 2.4, Color(HAND_NAIL, a))
+	n.draw_circle(Vector2(-6, -5), 3.0, Color(1, 1, 1, a * 0.35))
 	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
