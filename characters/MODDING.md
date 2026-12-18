@@ -1461,3 +1461,12 @@ Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1
   camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
 - Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
   ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
+
+## Izzetine's kit (red / blue colours and puddles)
+`scripts/combat/izzetine_kit.gd` (IzzetineKit) reads `rules.izzetine` in `characters/izzetine/character.json`; all
+numbers live there. No engine code changed for her: she uses the generic kit hooks (`ability_variant` picks the
+colorless / blue / red version of Q and E from the counter `izz_color`, `cast_slot` turns the Q / W / E keys into the
+W choice while `izz_pick` is set, `Champion.choice_buttons` shows the same choice as HUD buttons, command `izz_pick`).
+Entities: `izz_puddle` (IzzPuddle, a coloured pool both teams see) and `izz_shot` (IzzShot, a swept projectile that
+also touches puddles). Visuals: `scripts/vfx/izzetine_fx.gd` (World.fx "izz" events, look "izz_shot").
+Scripted tests: `characters/izzetine/TEST.md`.
