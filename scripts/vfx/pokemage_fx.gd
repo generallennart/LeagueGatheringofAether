@@ -567,7 +567,8 @@ class PLayer extends Node2D:
 			var s := float(e.r) / 225.0 * 3.2
 			# finger points straight down onto the spot; the hand hangs above it
 			var tip := p + Vector2(0, -h - 6.0)
-			PokeMageFx.glove(n, tip + Vector2(0, -20.0 * s), PI * 0.5, s, a)
+			# review R1: a little see-through near the ground so the target's health bar stays readable
+			PokeMageFx.glove(n, tip + Vector2(0, -20.0 * s), PI * 0.5, s, a * lerpf(0.7, 1.0, clampf(h / 120.0, 0.0, 1.0)))
 		for e in fx:
 			var k := (t - float(e.t0)) / float(e.dur)
 			match str(e.k):
@@ -579,7 +580,7 @@ class PLayer extends Node2D:
 					var go := minf(1.0, k / 0.35)
 					var p := fr.lerp(to - (to - fr).normalized() * 18.0, go * go)
 					var a := 1.0 - clampf((k - 0.7) / 0.3, 0.0, 1.0)
-					PokeMageFx.glove(n, p, ang, 1.9 + 0.5 * (1.0 - go), a, 0.0, clampf(go * 1.4 - 0.4, 0.0, 1.0))
+					PokeMageFx.glove(n, p, ang, 2.6 + 0.6 * (1.0 - go), a, 0.0, clampf(go * 1.4 - 0.4, 0.0, 1.0))
 				"word":
 					var a := 1.0 - clampf((k - 0.65) / 0.35, 0.0, 1.0)
 					var sc := 0.6 + 0.6 * minf(1.0, k / 0.12) - 0.1 * clampf((k - 0.12) / 0.2, 0.0, 1.0)
