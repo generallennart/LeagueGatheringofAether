@@ -33,8 +33,8 @@ const F_DEBUFF := 2097152     # a stat buff applied by an enemy (shred, curses, 
 const F_SLEEP := 4194304      # asleep ("sleep" status): can't move, attack or cast; most damage wakes it
 const F_DROWSY := 8388608     # drowsy ("drowsy" status): slowed more and more, then falls asleep
 const NET_BASE := 26
-const HARD_CC := ["stun", "root", "slow", "silence", "dot", "grievous", "taunt", "drowsy", "sleep", "pin"]
-const CC_TYPES := ["stun", "root", "slow", "silence", "taunt", "drowsy", "sleep", "pin"]
+const HARD_CC := ["stun", "root", "slow", "silence", "dot", "grievous", "taunt", "drowsy", "sleep", "pin", "fear"]
+const CC_TYPES := ["stun", "root", "slow", "silence", "taunt", "drowsy", "sleep", "pin", "fear"]
 const WAKE_GRACE := 0.33     # a unit woken from "sleep" carries a "woke" mark this long (e.g. Darkrai's R may still target it)
 const TRANSITIONS := ["run_start", "run_stop", "turn", "turn_ccw"]   # optional one-shot clips around walking
 const COMBAT_TIME := 3.0
@@ -358,6 +358,18 @@ func _act(delta: float) -> void:
 		# Taunted: attack the taunter, nothing else.
 		move_goal = null
 		attack_target = taunter if valid_target(taunter) else null
+	var fearer := feared_by()
+	if fearer != null:
+		# Feared ("fear" status): walk straight away from whoever feared it; no attacks or casts.
+		attack_target = null
+		move_goal = null
+		cancel_attack_windup(true)
+		if can_move():
+			var away := fearer.global_position.direction_to(global_position)
+			if away == Vector2.ZERO:
+				away = Vector2.RIGHT
+			_move_toward(global_position + away * 140.0, delta, false)
+		return
 	if not valid_target(attack_target):
 		attack_target = null
 	if recovery_lock > 0.0:
@@ -581,6 +593,14 @@ func remove_status_id(id: String, src = null) -> void:
 		stats_dirty = true
 
 
+## The unit fearing this one (a "fear" status), or null.
+func feared_by() -> Unit:
+	for s in statuses:
+		if s.type == "fear" and is_instance_valid(s.source):
+			return s.source
+	return null
+
+
 ## The unit taunting this one (a "taunt" status), or null.
 func taunted_by() -> Unit:
 	for s in statuses:
@@ -597,14 +617,15 @@ func can_move() -> bool:
 
 func can_attack() -> bool:
 	return not dead and forced == null and stats.attack_damage > 0.0 and not has_status("stun") and not has_status("stasis") \
-		and not has_status("guard") and not has_status("busy") and not has_status("disarm") and not has_status("sleep")
+		and not has_status("guard") and not has_status("busy") and not has_status("disarm") and not has_status("sleep") \
+		and not has_status("fear")
 
 
 ## `over_attacks`: the ability may interrupt a basic attack that is about to land or recovering.
 func can_cast(over_attacks := false, during_dash := false, ignore_guard := false) -> bool:
 	return (over_attacks or not attack_action_locked()) and not dead and (forced == null or (during_dash and forced.dash)) and not has_status("stun") and not has_status("silence") \
 		and not has_status("stasis") and (ignore_guard or not has_status("guard")) and not has_status("taunt") and not has_status("busy") \
-		and not has_status("sleep") and not has_status("no_cast")
+		and not has_status("sleep") and not has_status("no_cast") and not has_status("fear")
 
 
 func trigger(_event: String, _target = null, _pos = null, _extra := {}, _only := "") -> bool:

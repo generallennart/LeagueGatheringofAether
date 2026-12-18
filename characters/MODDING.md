@@ -311,6 +311,7 @@ and math functions, but cannot access object properties or call arbitrary engine
 | `stun`, `root`, `silence` | `duration` 1 (shortened by tenacity). A stun with `"suppress": true` is a suppression: tenacity doesn't shorten it and cleanses don't remove it (Wynn's R) |
 | `pin` | `duration` 1 (tenacity): can't move, dash, blink, teleport or be knocked around, but can still attack and cast (Link's Stasis). Crowd control: cleansable, blocked by spell shields |
 | `taunt` | `duration` 0.5 (tenacity): the target must attack you, can't move otherwise or cast |
+| `fear` | `duration` 1 (tenacity): the target walks straight away from you and can't attack or cast (crowd control: cleansable, blocked by spell shields and CC immunity). The Riot Warrior's E |
 | `disarm` | `duration` 1: no basic attacks (moving and casting still work). Give it an `id` to `remove` it early (G.'s R spin) |
 | `guard` | `duration` 1: damage taken (not true damage) loses `flat` before armor/MR, then only `cut` (e.g. 0.33) of the rest gets through; can't attack or cast; slowed by `slow` (0-1) |
 | `tether` | links you to the target: `effects` every `interval` (0.1) while it stays within `range`, `on_complete` after `duration` (3) still in range, `on_break` when it leaves first. Both teams see the link. Untargetable doesn't break it |
@@ -348,7 +349,7 @@ effect, its sparks and the victim's flinch go the way the cast was aimed instead
 from: for a dash that cuts through its victims, so the effect lies along the dash). `dot` takes `live` (true:
 `amount` is worked out again on every tick, so it can use the target's health right then; `damage_type` can be
 an expression). A `dash` with `phase_terrain` (true) crosses walls; if it ends inside a wall you land on the
-nearest open ground. `dash` and `knockback` take `arc` (a height: the body visibly jumps along a curve while
+nearest open ground. `damage` also takes `self_heal` (an expression, worked out before the hit): the caster heals for that fraction of the damage dealt, on top of lifesteal and `vamp` (the Riot Warrior's passive: `"min(pow(2.0 * missing_hp / max_hp, 2.26), 3.0)"`). `dash` and `knockback` take `arc` (a height: the body visibly jumps along a curve while
 its shadow stays on the ground). `projectile` takes `"reflectable": false` (a parry - Link's shield - can block
 it but never sends it back) and `"parry": false` (the same, for kits that check it).
 
@@ -1461,3 +1462,20 @@ Sion is an engine kit (`scripts/units/sion_kit.gd`, hooks in `champion.gd`), a 1
   camera lock during R and the Q/E bypass; no source documents the bypass mechanism, it is implemented this way).
 - Zombie form: heals are 0% effective except life steal (healing boosts like `heal_received` still add their share),
   ghosted (`stats.ghost`), mana 0 at rise, 60 s at most, no summoner spells / recall / shop.
+
+### The Riot Warrior's kit (`scripts/combat/riot_kit.gd`)
+Its `"rules"` block is `"riot"` (see `characters/riotwarrior/character.json`; the numbers there are the ones the kit uses):
+- `q` {slot, tap_time 0.18, max_hold 0.8, speed 1700, through 45}: a `"press_cast"` unit ability run by the kit. A release
+  before `tap_time` bites from range (the ability's `effects` run on the target); a longer hold lunges (a homing dash that
+  follows the target's dashes, which also extend the hold) and bites on contact; still held after the bite he rides
+  along until the release or `max_hold`, then dashes `through` units past the target. Castable while rooted (a rooted
+  hold bites from where he stands), not while stunned. While it moves him, knockbacks don't land (stuns still do).
+- `w` {below 0.5, exp 1.71, cap 2.5, ms [5], as [5], angle 45, pause 0.5, ramp 3.5, as_time 1.25, active_time 8,
+  active_range 3500, miss_cd 0.3, music_below 0.25}: enemy champions under `below` HP (or marked by the active,
+  effect `riot_howl`) are marked; factor = min((2 x missing HP)^exp, cap). Move speed `ms x factor` while moving within
+  `angle` degrees of one (paused `pause` s on entering champion combat, back over `ramp` s); attack speed `as x factor`
+  for `as_time` s after each hit on one.
+- `e` {status, auto 2.75, radius 375, fear 1, slow 0.7}: `riot_e_start` / `riot_e_pop` (the recast lives while `status` does).
+- `r` {hits 5, interval 0.3, suppress 1.5}: `riot_pounce` {hit_effects}: blink behind the target, suppress it, run
+  `hit_effects` `hits` times; an E that is up fires on landing (not on the R target).
+Counters: `rw_ms`, `rw_as`, `rw_marks`, `rw_q` (0 idle, 1 hold, 2 lunge, 3 latch, 4 through), `rw_e`.
