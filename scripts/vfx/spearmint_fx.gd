@@ -412,7 +412,7 @@ class SmLayer extends Node2D:
 				_shards(at2, 40.0, dir, 10, 380.0, 0.6, 260.0, 1.0)
 				_mist(at2, 20.0, 10, 50.0, 0.9)
 			"r_sound":
-				_sound("r_throw.ogg", true, 0.0, d)
+				_sound("sounds/r_throw.ogg", true, -4.0, d)
 			"r_hit":
 				var hp5 := _chest(u) if u != null else p + Vector2(0, -50)
 				_anim("burst", 0.55, {"p": hp5, "dir": dir, "r": 70.0, "big": true})
