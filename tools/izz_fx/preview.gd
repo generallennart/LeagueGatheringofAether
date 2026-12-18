@@ -125,6 +125,9 @@ func _reset() -> void:
 	cam_at = null
 	cam_off = Vector2(0, -40)
 	c.attack_target = null
+	c.counters["izz_pick"] = 0.0            # every shot starts colorless (q / e inherited blue from aa / w)
+	IzzetineKit.set_color(c, IzzetineKit.NONE)
+	IzzetineKit._sync(c)
 	c.teleport(base)
 	c.face_angle = 0.0
 	for ch in w.champions.values():
