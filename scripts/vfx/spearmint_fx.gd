@@ -680,9 +680,9 @@ class SmLayer extends Node2D:
 					var base: Vector2 = org + s * 30.0 + h
 					var reach := clampf(t / 0.06, 0.0, 1.0)
 					tip = base.lerp(tip, reach)
-					SpearmintFx.streak(n, base, tip, 2.0, 30.0, Color(TEAL, 0.0), Color(MINT, 0.55 * fade))
-					SpearmintFx.streak(n, base.lerp(tip, 0.3), tip, 0.0, 9.0, Color(CORE, 0.0), Color(CORE, 0.95 * fade))
-					SpearmintFx.star(n, tip, 20.0 * fade + 6.0, Color(CORE, 0.9 * fade), dv.angle())
+					SpearmintFx.streak(n, base, tip, 4.0, 44.0, Color(TEAL, 0.0), Color(MINT, 0.7 * fade))
+					SpearmintFx.streak(n, base.lerp(tip, 0.3), tip, 0.0, 14.0, Color(CORE, 0.0), Color(CORE, 1.0 * fade))
+					SpearmintFx.star(n, tip, 30.0 * fade + 8.0, Color(CORE, fade), dv.angle())
 				"burst":
 					var r: float = float(a.r) * (0.4 + 0.9 * sqrt(f2))
 					var al := pow(1.0 - f2, 1.5)
@@ -714,7 +714,7 @@ class SmLayer extends Node2D:
 						var p1 := at + Vector2(cos(a1), sin(a1) * SQ) * r3 + Vector2(0, -30)
 						var i0 := at + Vector2(cos(a0), sin(a0) * SQ) * r3 * 0.55 + Vector2(0, -30)
 						var i1 := at + Vector2(cos(a1), sin(a1) * SQ) * r3 * 0.55 + Vector2(0, -30)
-						SpearmintFx.quad(n, i0, i1, p1, p0, Color(TEAL, 0.0), Color(TEAL, 0.0), Color(MINT, 0.55 * u1 * al2), Color(MINT, 0.55 * u0 * al2))
+						SpearmintFx.quad(n, i0, i1, p1, p0, Color(TEAL, 0.0), Color(TEAL, 0.0), Color(MINT, 0.8 * u1 * al2), Color(MINT, 0.8 * u0 * al2))
 					var lp := at + Vector2(cos(lead), sin(lead) * SQ) * r3 + Vector2(0, -30)
 					SpearmintFx.star(n, lp, 18.0, Color(CORE, al2), lead)
 				"impale":

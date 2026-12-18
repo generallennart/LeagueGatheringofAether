@@ -306,6 +306,7 @@ static func _throw(e: Dictionary, ctx: Dictionary) -> void:
 	if hold:
 		Effects.run([{"type": "busy", "target": "self", "id": "sm_throw", "duration": rng / speed + 0.1, "keep_orders": false}],
 			Effects.sub(c2, {"target": c}))
+		thrown_pose(c, rng / speed + 0.5)
 	Effects.run([proj], c2)
 	w.fx(FX, {"k": str(e.get("fx", "throw")), "c": cid, "p": c.global_position, "dir": dir, "len": rng, "w": width,
 		"spd": speed, "pid": pid, "always": bool(e.get("always", false))})
@@ -323,6 +324,14 @@ static func end_hold(c: Unit, lag: float) -> void:
 	if lag > 0.0:
 		Effects.run([{"type": "busy", "target": "self", "id": "sm_throw", "duration": lag, "buffer_casts": true}],
 			{"caster": c, "target": c, "team": c.team, "char": CHAR})
+	thrown_pose(c, 0.35)     # the reel-in (spearmint_fx "reel")
+
+
+## Empty-handed sprite set ("idle@thrown") while his spear is out on its rope: a hidden buff for `time` seconds.
+static func thrown_pose(c: Unit, time: float) -> void:
+	c.remove_status_id("sm_thrown")
+	c.add_status({"type": "buff", "id": "sm_thrown", "time": time, "add": {}, "mult": {}, "hidden": true,
+		"anim_set": "thrown"}, c, "sm_thrown")
 
 
 # ------------------------------------------------------------------ E: rope_pull ---
@@ -342,6 +351,7 @@ static func _pull(e: Dictionary, ctx: Dictionary) -> void:
 	c.remove_status_id("sm_throw")
 	Effects.run([{"type": "busy", "target": "self", "id": "sm_throw", "duration": delay + lag, "buffer_casts": true}],
 		Effects.sub(ctx, {"target": c}))
+	thrown_pose(c, delay + dur)
 	w.fx(FX, {"k": "e_impale", "c": c.net_id, "u": t.net_id, "p": t.global_position, "dur": delay})
 	w.schedule(delay, func() -> void:
 		if not is_instance_valid(c) or not is_instance_valid(t) or t.dead:

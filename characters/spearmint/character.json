@@ -339,5 +339,303 @@
     }
    ]
   }
+ },
+ "sprite": {
+  "directions": 16,
+  "scale": 0.9106,
+  "offset": [
+   0,
+   47.5
+  ],
+  "filter": "linear",
+  "blend": 0.04,
+  "sockets": "sockets.json",
+  "animations": {
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 600,
+     "frame_height": 480,
+     "frames": 14,
+     "fps": 22,
+     "anchor": [
+      300.0,
+      312.5
+     ],
+     "strike": 4,
+     "hit": 6,
+     "trail": {
+      "from": 4,
+      "to": 8,
+      "fade": 0.22,
+      "width": 0.5,
+      "style": "smear",
+      "color": "#bff6eecc",
+      "rim": "#5cf0e0e6",
+      "core": "#f0fffc",
+      "glow": 10
+     },
+     "aim": [
+      "sword_base",
+      "sword_tip"
+     ]
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 560,
+     "frame_height": 502,
+     "frames": 14,
+     "fps": 22,
+     "anchor": [
+      280.0,
+      354.5
+     ],
+     "strike": 4,
+     "hit": 7,
+     "trail": {
+      "from": 4,
+      "to": 9,
+      "fade": 0.28,
+      "width": 0.75,
+      "style": "smear",
+      "color": "#bff6eecc",
+      "rim": "#5cf0e0e6",
+      "core": "#f0fffc",
+      "glow": 10
+     }
+    }
+   ],
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 470,
+    "frame_height": 384,
+    "frames": 14,
+    "fps": 24,
+    "anchor": [
+     235.0,
+     323.5
+    ],
+    "hit": 3
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 600,
+    "frame_height": 488,
+    "frames": 12,
+    "fps": 20,
+    "anchor": [
+     300.0,
+     311.5
+    ],
+    "strike": 4,
+    "hit": 5,
+    "aim": [
+     "sword_base",
+     "sword_tip"
+    ],
+    "trail": {
+     "from": 4,
+     "to": 9,
+     "fade": 0.22,
+     "width": 0.5,
+     "style": "smear",
+     "color": "#bff6eecc",
+     "rim": "#5cf0e0e6",
+     "core": "#f0fffc",
+     "glow": 10
+    }
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 328,
+    "frame_height": 349,
+    "frames": 24,
+    "fps": 12,
+    "anchor": [
+     164.0,
+     296.5
+    ],
+    "hit": 23
+   },
+   "cast_r_recast": {
+    "sheet": "sprites/cast_r_recast.webp",
+    "frame_width": 578,
+    "frame_height": 443,
+    "frames": 12,
+    "fps": 20,
+    "anchor": [
+     289.0,
+     343.5
+    ],
+    "hit": 2
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 446,
+    "frame_height": 410,
+    "frames": 12,
+    "fps": 24,
+    "anchor": [
+     223.0,
+     373.5
+    ],
+    "hit": 4
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 460,
+    "frame_height": 457,
+    "frames": 20,
+    "fps": 12,
+    "anchor": [
+     230.0,
+     283.5
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 456,
+    "frame_height": 385,
+    "frames": 16,
+    "fps": 12,
+    "anchor": [
+     228.0,
+     335.5
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 326,
+    "frame_height": 318,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     163.0,
+     281.5
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 328,
+    "frame_height": 319,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     164.0,
+     282.5
+    ],
+    "loop": true
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 120,
+    "frame_height": 290,
+    "frames": 12,
+    "fps": 8,
+    "anchor": [
+     60.0,
+     253.5
+    ],
+    "loop": true
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 428,
+    "frame_height": 337,
+    "frames": 16,
+    "fps": 20,
+    "anchor": [
+     214.0,
+     276.5
+    ],
+    "loop": true,
+    "speed": 340
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 129,
+    "frame_height": 298,
+    "frames": 8,
+    "fps": 10,
+    "anchor": [
+     64.0,
+     261.5
+    ],
+    "loop": true
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 494,
+    "frame_height": 429,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     247.0,
+     354.5
+    ]
+   },
+   "idle@aim": {
+    "sheet": "sprites/idle_aim.webp",
+    "frame_width": 378,
+    "frame_height": 343,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     189.0,
+     298.5
+    ],
+    "loop": true
+   },
+   "run@aim": {
+    "sheet": "sprites/run_aim.webp",
+    "frame_width": 378,
+    "frame_height": 352,
+    "frames": 16,
+    "fps": 20,
+    "anchor": [
+     189.0,
+     298.5
+    ],
+    "loop": true,
+    "speed": 272
+   },
+   "fidget@aim": {
+    "sheet": "sprites/idle_aim.webp",
+    "frame_width": 378,
+    "frame_height": 343,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     189.0,
+     298.5
+    ]
+   },
+   "hurt@aim": {
+    "sheet": "sprites/idle_aim.webp",
+    "frame_width": 378,
+    "frame_height": 343,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     189.0,
+     298.5
+    ]
+   },
+   "idle@thrown": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 470,
+    "frame_height": 384,
+    "frames": 6,
+    "fps": 10,
+    "anchor": [
+     235.0,
+     323.5
+    ],
+    "start": 5,
+    "loop": true,
+    "pingpong": true
+   }
+  },
+  "top": 166
  }
 }
