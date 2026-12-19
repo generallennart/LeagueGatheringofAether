@@ -288,6 +288,8 @@ static func _beam(e: Dictionary, ctx: Dictionary) -> void:
 			t.remove_status_id(link, c)
 		c.remove_status_id(str(e.get("channel", "pm_r")), c)
 		return
+	# keep the staff (the r_loop sprite) aimed at the tethered target while it moves around him
+	c.face(t.global_position)
 	Effects.run([{"type": "reveal", "duration": 0.35}], Effects.sub(ctx, {"target": t}))
 	var i := int(ctx.get("i", 0))
 	var every := maxi(int(Effects.num(e.get("every"), ctx, 10.0)), 1)

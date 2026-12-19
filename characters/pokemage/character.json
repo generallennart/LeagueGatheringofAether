@@ -148,7 +148,7 @@
    "run": {
     "sheet": "sprites/run.webp",
     "frame_width": 318,
-    "frame_height": 345,
+    "frame_height": 347,
     "frames": 16,
     "fps": 18,
     "anchor": [
@@ -364,7 +364,7 @@
   "attack_damage": 53,
   "ability_power": 0,
   "attack_speed": 0.625,
-  "attack_range": 500,
+  "attack_range": 400,
   "armor": 22,
   "magic_resist": 30,
   "move_speed": 330
@@ -560,7 +560,6 @@
     {
      "type": "delay",
      "time": 1.2,
-     "if": "rank >= 5",
      "effects": [
       {
        "type": "pm_vfx",
@@ -620,7 +619,8 @@
         }
        ]
       }
-     ]
+     ],
+     "if": "rank >= 5"
     }
    ]
   },

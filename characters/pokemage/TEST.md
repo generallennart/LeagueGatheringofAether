@@ -15,7 +15,7 @@ enemy champion, so they show cast=false against the dummy; that is expected).
 ## Stats
 | Command | Expected |
 |---|---|
-| `--level=1 --steps=stats` | HP 675 (610 + 65), mana 400, AD 53, AS 0.625, range 500, armor 22, MR 30, MS 330 |
+| `--level=1 --steps=stats` | HP 675 (610 + 65), mana 400, AD 53, AS 0.625, range 400 (G 2026-12-19: about E range, center to center), armor 22, MR 30, MS 330 |
 | `--level=11 --steps=stats` | HP 1525, mana 650, AD 78.0, AS 0.73, armor 59.5, MR 40.8 |
 | `--level=21 --steps=stats` | HP 2714 (2650 + 65, rounding), mana 1000, AD 113, AS 0.87, armor 112, MR 56, verified (the designer's level 21 numbers; per-level growth was set so the engine's growth curve lands on them) |
 

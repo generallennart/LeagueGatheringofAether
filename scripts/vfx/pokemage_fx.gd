@@ -172,6 +172,25 @@ static func overhead(t: Unit) -> Vector2:
 
 # ============================================================ shape helpers ===
 
+## The telescoping staff (basic attack): dark plum rod with gold collars, nested segments thinning out.
+static func rod(n: CanvasItem, a: Vector2, b: Vector2) -> void:
+	var L := a.distance_to(b)
+	if L < 4.0:
+		return
+	var d := (b - a) / L
+	var ink := Color(0.12, 0.05, 0.10)
+	var segs := 3
+	for i in segs:
+		var f0 := float(i) / segs
+		var f1 := float(i + 1) / segs
+		var w := 5.0 - i * 1.2
+		n.draw_line(a + d * L * f0, a + d * L * f1, ink, w + 2.4)
+		n.draw_line(a + d * L * f0, a + d * L * f1, Color(0.45, 0.18, 0.32), w)
+		n.draw_line(a + d * L * f0 + d.orthogonal() * (w * 0.25), a + d * L * f1 + d.orthogonal() * (w * 0.25),
+			Color(0.75, 0.40, 0.58), 1.2)
+		n.draw_circle(a + d * L * f0, w * 0.5 + 1.6, GOLD)
+
+
 static func capsule(n: CanvasItem, a: Vector2, b: Vector2, r: float, c: Color) -> void:
 	n.draw_line(a, b, c, r * 2.0)
 	n.draw_circle(a, r, c)
@@ -264,8 +283,7 @@ static func draw_hand_projectile(p: Node2D, n: Node2D, lit: bool) -> void:
 	var dir: Vector2 = p.get("dir") if p.get("dir") is Vector2 else Vector2.RIGHT
 	var ang := dir.angle()
 	var t := Time.get_ticks_msec() * 0.001
-	var wob := sin(t * 22.0) * 0.08
-	var lift := Vector2(0, -38)
+	var lift := Vector2(0, -24)   # G: the hand must point exactly along its path (no wobble, close to the line)
 	if lit:
 		for i in 8:
 			var k := float(i) / 8.0
@@ -278,7 +296,7 @@ static func draw_hand_projectile(p: Node2D, n: Node2D, lit: bool) -> void:
 			n.draw_line(lift - dir * 26.0 + o, lift - dir * (58.0 + j * 9.0) + o, Color(CORE, 0.5), 2.0)
 	else:
 		ground_disc(n, Vector2(0, 4), 16.0, Color(0, 0, 0, 0.22), 16)
-		glove(n, lift, ang + wob, 1.25)
+		glove(n, lift, ang, 1.25)
 
 
 # ==================================================================== layer ===
@@ -367,8 +385,8 @@ class PLayer extends Node2D:
 				var u := PokeMageFx.unit(d.get("u"))
 				var p: Vector2 = d.get("p", Vector2.ZERO)
 				var hp := PokeMageFx.hitpos(u) if u != null else p + Vector2(0, -50)
-				add({"k": "boom", "p": p, "hp": hp, "dur": 0.7})
-				sparks(hp, 22, 320.0, PINK, 4.0, 0.5)
+				add({"k": "boom", "p": p, "hp": hp, "dur": 0.9})
+				sparks(hp, 34, 420.0, PINK, 4.5, 0.6)
 				sparks(hp, 10, 220.0, CORE, 3.0, 0.4)
 				Vfx.play(lit, "star", hp, 0.0, 2.2, PINK, true)
 			"hit":
@@ -434,7 +452,9 @@ class PLayer extends Node2D:
 		match s:
 			"aa":
 				if c != null:
-					add({"k": "jab", "from": PokeMageFx.at(c, "staff_tip"), "to": hp, "dur": 0.16})
+					# G: he taps the target with the stick: a telescoping rod shoots out of the staff tip and the hand taps
+					add({"k": "rod", "c": c.net_id, "u": int(d.get("u", 0)), "from": PokeMageFx.at(c, "staff_tip"), "to": hp,
+						"dur": 0.26})
 				add({"k": "tap", "p": hp, "dur": 0.25, "big": bool(d.get("big", false))})
 				sparks(hp, 7, 200.0, PINK, 3.0, 0.25)
 			"q":
@@ -536,7 +556,9 @@ class PLayer extends Node2D:
 					PokeMageFx.ground_ring(n, p, float(e.r) * (0.3 + k * 0.9), Color(PINK, 0.9 * (1.0 - k)), 6.0 * (1.0 - k) + 1.0)
 					PokeMageFx.ground_ring(n, p, float(e.r) * (0.15 + k * 0.6), Color(CORE, 0.6 * (1.0 - k)), 3.0)
 				"boom":
-					PokeMageFx.ground_ring(n, e.p, 30.0 + k * 140.0, Color(PINK, 0.8 * (1.0 - k)), 4.0)
+					PokeMageFx.ground_ring(n, e.p, 30.0 + k * 200.0, Color(PINK, 0.85 * (1.0 - k)), 6.0)
+					PokeMageFx.ground_ring(n, e.p, 20.0 + k * 120.0, Color(CORE, 0.7 * (1.0 - k)), 3.0)
+					PokeMageFx.ground_disc(n, e.p, 40.0 + k * 90.0, Color(PINK, 0.25 * (1.0 - k)))
 		for id in marks:
 			var u := PokeMageFx.unit(id)
 			if u != null:
@@ -577,6 +599,18 @@ class PLayer extends Node2D:
 		for e in fx:
 			var k := (t - float(e.t0)) / float(e.dur)
 			match str(e.k):
+				"rod":
+					# out in the first 25 %, tap held, back by the end; follows caster and target while it lasts
+					var rcu := PokeMageFx.unit(e.c)
+					var rfr: Vector2 = PokeMageFx.at(rcu, "staff_tip") if rcu != null else Vector2(e.from)
+					var rtu := PokeMageFx.unit(e.u)
+					var rto: Vector2 = PokeMageFx.hitpos(rtu) if rtu != null else Vector2(e.to)
+					var rext := minf(1.0, k / 0.12) if k < 0.6 else 1.0 - clampf((k - 0.6) / 0.4, 0.0, 1.0)
+					var rdir := (rto - rfr).normalized()
+					var rtip := rfr.lerp(rto - rdir * 14.0, rext)
+					var rdip := sin(clampf((k - 0.08) / 0.3, 0.0, 1.0) * PI) * 6.0
+					PokeMageFx.rod(n, rfr, rtip + rdir * rdip)
+					PokeMageFx.glove(n, rtip + rdir * rdip, (rto - rfr).angle(), 1.35)
 				"shove":
 					var u := PokeMageFx.unit(e.u)
 					var to: Vector2 = PokeMageFx.hitpos(u) if u != null else Vector2(e.to)
@@ -591,9 +625,18 @@ class PLayer extends Node2D:
 					var sc := 0.6 + 0.6 * minf(1.0, k / 0.12) - 0.1 * clampf((k - 0.12) / 0.2, 0.0, 1.0)
 					PokeMageFx.pop_text(n, Vector2(e.p) + Vector2(0, -22.0 * k), str(e.text), int(float(e.size) * sc), a, float(e.tilt))
 				"boom":
-					var a := 1.0 - clampf((k - 0.6) / 0.4, 0.0, 1.0)
-					var sc := 0.5 + 0.7 * minf(1.0, k / 0.1)
-					PokeMageFx.pop_text(n, Vector2(e.hp) + Vector2(0, -46.0 - 26.0 * k), "POKE!", int(26.0 * sc), a, -0.15)
+					# G: the passive pop must be obvious: ba big fingerprint bursts, ba bhand jabs in, big POKE!
+					var ba := 1.0 - clampf((k - 0.6) / 0.4, 0.0, 1.0)
+					var bhp: Vector2 = e.hp
+					PokeMageFx.whorl(n, bhp, 26.0 + 120.0 * sqrt(k), Color(PINK, 0.95 * (1.0 - k)), k * 5.0)
+					PokeMageFx.whorl(n, bhp, 18.0 + 70.0 * sqrt(k), Color(CORE, 0.9 * (1.0 - k)), -k * 4.0)
+					var bjab := minf(1.0, k / 0.12)
+					var bback := clampf((k - 0.35) / 0.3, 0.0, 1.0)
+					var bfrom := bhp + Vector2(-150.0, -60.0)
+					var bhand := bfrom.lerp(bhp + Vector2(-26.0, -8.0), bjab).lerp(bfrom, bback * bback)
+					PokeMageFx.glove(n, bhand, (bhp - bfrom).angle(), 2.2, 1.0 - bback)
+					var bsc := 0.5 + 0.9 * minf(1.0, k / 0.1)
+					PokeMageFx.pop_text(n, bhp + Vector2(0, -60.0 - 30.0 * k), "POKE!", int(40.0 * bsc), ba, -0.15)
 				"poof":
 					for i in 5:
 						var aa := i * TAU / 5.0 + 0.4
