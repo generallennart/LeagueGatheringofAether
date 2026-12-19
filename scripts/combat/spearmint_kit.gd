@@ -163,6 +163,16 @@ static func _tick(ch: Champion, _delta: float) -> void:
 		var full := float(ch.cd_total.get(slot, 0.0))
 		ch.cancel_charge(full * (1.0 - refund))
 		ch.world.fx(FX, {"k": "e_cancel", "c": ch.net_id, "p": ch.global_position})
+	# Holding E: the slow ramps from the charge block's base (20%) up by "charge_slow_extra" (15%) as it charges.
+	var cx = r.get("charge_slow_extra")
+	if cx is Dictionary and ch.charging != null and str(ch.charging.slot) == str(cx.get("slot", "e")):
+		var cs := ch.find_status("_charging")
+		if not cs.is_empty():
+			var base := clampf(Effects.num(ch.charging.ab.charge.get("slow"), ch.charging.ctx, 0.0), 0.0, 0.95)
+			var m := 1.0 - clampf(base + float(cx.get("amount", 0.15)) * clampf(float(ch.charge_amount), 0.0, 1.0), 0.0, 0.95)
+			if absf(float(cs.get("mult", {}).get("move_speed", 1.0)) - m) > 0.002:
+				cs["mult"] = {"move_speed": m}
+				ch.stats_dirty = true
 	# The flat W speed falls every frame: recompute stats while it lasts.
 	var fs: Dictionary = ch.get_meta("sm_fs", {})
 	if not fs.is_empty():
@@ -237,33 +247,56 @@ static func _stab(e: Dictionary, ctx: Dictionary) -> void:
 	var st := {"t": 0.0}
 	if not c.has_status("pin"):
 		c.start_dash(dir, dist, speed, {"phase_terrain": false, "precise_distance": true}, ctx)
-	w.fx(FX, {"k": "q_stab", "c": c.net_id, "p": c.global_position, "dir": dir, "len": length, "w": width, "sw": sweet,
+	w.fx(FX, {"k": "q_stab", "c": c.net_id, "p": c.global_position, "dir": dir, "len": length, "w": width, "sw": sweet, "sww": Effects.num(e.get("sweet_width"), ctx, width * 0.8),
 		"d": dist, "dur": dur})
+	# The shaft box rides with him for the whole dash. The spearhead (stun) counts only where it ends up: the last
+	# `sweet` units of the spear at the end of the dash, `sweet_width` wide - small, reachable thanks to the dash.
+	# Whoever the moving box touches in that far zone waits for the end of the dash to learn which part hit it.
+	var start: Vector2 = c.global_position
+	var far := dist + length - sweet
+	var sw_w := Effects.num(e.get("sweet_width"), ctx, width * 0.8)
+	var team := int(ctx.get("team", c.team))
+	var pend := {}
+	var shaft := func(u: Unit, a: Vector2) -> void:
+		hit[u.net_id] = true
+		Effects.run(e.get("effects"), Effects.sub(ctx, {"target": u, "pos": u.global_position, "origin": a}))
+		w.fx(FX, {"k": "q_hit", "c": c.net_id, "u": u.net_id, "p": u.global_position, "dir": dir, "sweet": false})
 	var check := func() -> void:
 		if not is_instance_valid(c) or c.dead:
 			return
 		var a: Vector2 = c.global_position
+		for u in w.query_line(a, a + dir * length, width * 0.5, team, "enemies"):
+			if hit.has(u.net_id) or pend.has(u.net_id) or not u.targetable():
+				continue
+			if (u.global_position - start).dot(dir) >= far - u.radius:
+				pend[u.net_id] = u
+			else:
+				shaft.call(u, a)
+	var finish := func() -> void:
+		if not is_instance_valid(c) or c.dead:
+			return
+		check.call()
+		var a: Vector2 = c.global_position
 		var tip := a + dir * length
 		var base := a + dir * maxf(length - sweet, 0.0)
-		var team := int(ctx.get("team", c.team))
-		# The spearhead first: whoever it touches this frame gets the sweet spot.
-		for u in w.query_line(base, tip, width * 0.5, team, "enemies"):
+		var sweet_ids := {}
+		for u in w.query_line(base, tip, sw_w * 0.5, team, "enemies"):
 			if hit.has(u.net_id) or not u.targetable():
 				continue
 			hit[u.net_id] = true
+			sweet_ids[u.net_id] = true
 			Effects.run(e.get("sweet_effects"), Effects.sub(ctx, {"target": u, "pos": u.global_position, "origin": a}))
 			w.fx(FX, {"k": "q_hit", "c": c.net_id, "u": u.net_id, "p": u.global_position, "dir": dir, "sweet": true})
-		for u in w.query_line(a, tip, width * 0.5, team, "enemies"):
-			if hit.has(u.net_id) or not u.targetable():
+		for id in pend:
+			var u = pend[id]
+			if sweet_ids.has(id) or hit.has(id) or not is_instance_valid(u) or u.dead or not u.targetable():
 				continue
-			hit[u.net_id] = true
-			Effects.run(e.get("effects"), Effects.sub(ctx, {"target": u, "pos": u.global_position, "origin": a}))
-			w.fx(FX, {"k": "q_hit", "c": c.net_id, "u": u.net_id, "p": u.global_position, "dir": dir, "sweet": false})
-	# The box is live for the whole dash: check every physics frame (~60 Hz) until it ends.
+			shaft.call(u, a)
 	var steps := maxi(int(ceil(dur / 0.016)), 1)
 	check.call()
-	for k in range(1, steps + 1):
+	for k in range(1, steps):
 		w.schedule(minf(0.016 * k, dur), check)
+	w.schedule(dur + 0.02, finish)
 	w.schedule(dur, func() -> void:
 		if is_instance_valid(c) and not c.dead and lag > 0.0:
 			Effects.run([{"type": "busy", "target": "self", "duration": lag, "buffer_casts": true, "keep_orders": true}],
@@ -384,6 +417,12 @@ static func _pull(e: Dictionary, ctx: Dictionary) -> void:
 		var before = t.forced
 		t.knockback(d * dist, dur, false, c, str(ctx.get("src_slot", "e")))
 		var pulled: bool = t.forced != null and not is_same(t.forced, before)
+		if pulled and bool(e.get("over_walls", true)):
+			# the rope yanks him over terrain too (the spear flies over walls); whoever lands in a wall is set on open ground
+			t.forced["phase"] = true
+			w.schedule(dur + 0.05, func() -> void:
+				if is_instance_valid(t) and not t.dead and w.map.blocked_at(t.global_position, t.pathing_radius()):
+					t.global_position = w.map.nearest_open(t.global_position))
 		w.fx(FX, {"k": "e_pull", "c": c.net_id, "u": t.net_id, "p": t.global_position, "to": t.global_position + d * dist,
 			"dur": dur, "ok": pulled})
 		if pulled:

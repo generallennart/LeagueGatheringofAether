@@ -343,7 +343,7 @@ class SmLayer extends Node2D:
 				sm[int(d.get("c", 0))] = s
 			"q_stab":
 				_anim("stab", 0.34 + float(d.get("dur", 0.2)), {"c": d.get("c", 0), "p": p, "dir": dir, "len": float(d.get("len", 400.0)),
-					"w": float(d.get("w", 100.0)), "sw": float(d.get("sw", 100.0)), "d": float(d.get("d", 300.0)), "dd": float(d.get("dur", 0.2))})
+					"w": float(d.get("w", 100.0)), "sw": float(d.get("sw", 100.0)), "sww": float(d.get("sww", 80.0)), "d": float(d.get("d", 300.0)), "dd": float(d.get("dur", 0.2))})
 				_mist(p, 10.0, 6, 30.0, 0.5, Color(MINT, 0.6))
 				# a frost scrape along the dash path
 				_anim("scrape", 1.4, {"a": p, "b": p + dir * float(d.get("d", 300.0)), "dd": float(d.get("dur", 0.2))})
@@ -572,6 +572,16 @@ class SmLayer extends Node2D:
 
 	# ----------------------------------------------------------------- draw ---
 	func _draw_ground(n: DrawNode) -> void:
+		# E held: his own range circle (current reach, plus the max reach faintly); gone when the hold ends or is cancelled
+		var me = Game.world.local_champion if Game.world != null else null
+		if me != null and is_instance_valid(me) and not me.dead and str(me.char_id) == SpearmintFx.CHAR \
+				and str(me.charge_slot) == "e":
+			var amt := clampf(float(me.charge_amount), 0.0, 1.0)
+			var rr := 500.0 + 600.0 * amt
+			var mp: Vector2 = me.global_position
+			n.draw_arc(mp, 1100.0, 0.0, TAU, 96, Color(MINT, 0.18), 2.0, true)
+			n.draw_arc(mp, rr, 0.0, TAU, 96, Color(CORE if amt >= 1.0 else MINT, 0.75), 3.0, true)
+			n.draw_arc(mp, rr, 0.0, TAU, 96, Color(MINT, 0.15), 12.0, true)
 		for dc in decals:
 			var f: float = clampf(1.0 - float(dc.t) / float(dc.life), 0.0, 1.0)
 			var al := f * f * 0.75
@@ -609,21 +619,30 @@ class SmLayer extends Node2D:
 					var st: Vector2 = a.p
 					SpearmintFx.band(n, st, st + s * reach, float(a.w) * 0.6, float(a.w) * 0.6, Color(col, 0.18 * (1.0 - f3)), Color(col, 0.10 * (1.0 - f3)))
 				"stab":
+					# the real hitbox on the ground (world space, no camera squash - same as the engine's aim lines):
+					# the shaft box riding with him, and the fixed stun zone where the spearhead ends the dash
 					var dd := maxf(float(a.dd), 0.05)
 					var cu := SpearmintFx.unit(a.c)
-					var org: Vector2 = cu.global_position if cu != null else Vector2(a.p) + Vector2(a.dir) * float(a.d) * clampf(t / dd, 0.0, 1.0)
-					var fade2 := clampf(1.0 - (t - dd) / 0.34, 0.0, 1.0)
 					var dv2: Vector2 = a.dir
-					var s2 := Vector2(dv2.x, dv2.y * SQ)
-					var tipg: Vector2 = org + s2 * float(a.len)
-					var swb: Vector2 = org + s2 * (float(a.len) - float(a.sw))
-					# the sweet spot on the ground: a pale lens at the spearhead
-					# (a mint lens, widest in the middle; a one-sided band read as a grey triangle)
-					var mid2: Vector2 = (swb + tipg) * 0.5
-					var lw: float = float(a.w) * 0.5
-					SpearmintFx.band(n, swb, mid2, 2.0, lw, Color(MINT, 0.04 * fade2), Color(MINT, 0.30 * fade2))
-					SpearmintFx.band(n, mid2, tipg, lw, 2.0, Color(MINT, 0.30 * fade2), Color(MINT, 0.04 * fade2))
-					SpearmintFx.band(n, swb.lerp(mid2, 0.4), tipg.lerp(mid2, 0.4), lw * 0.35, lw * 0.35, Color(CORE, 0.25 * fade2), Color(CORE, 0.25 * fade2))
+					var org: Vector2 = cu.global_position if cu != null else Vector2(a.p) + dv2 * float(a.d) * clampf(t / dd, 0.0, 1.0)
+					var fade2 := clampf(1.0 - (t - dd) / 0.3, 0.0, 1.0)
+					var hw: float = float(a.w) * 0.5
+					var nrm := dv2.orthogonal()
+					var tipg: Vector2 = org + dv2 * float(a.len)
+					var q0 := org + nrm * hw
+					var q1 := tipg + nrm * hw
+					var q2 := tipg - nrm * hw
+					var q3 := org - nrm * hw
+					SpearmintFx.quad(n, q0, q1, q2, q3, Color(MINT, 0.10 * fade2), Color(MINT, 0.16 * fade2), Color(MINT, 0.16 * fade2), Color(MINT, 0.10 * fade2))
+					n.draw_polyline(PackedVector2Array([q0, q1, q2, q3, q0]), Color(MINT, 0.55 * fade2), 2.0, true)
+					var p0: Vector2 = a.p
+					var zs: Vector2 = p0 + dv2 * (float(a.d) + float(a.len) - float(a.sw))
+					var ze: Vector2 = p0 + dv2 * (float(a.d) + float(a.len))
+					var zw: float = float(a.get("sww", a.w)) * 0.5
+					var zf := clampf(1.0 - (t - dd - 0.05) / 0.3, 0.0, 1.0)
+					var hot := 1.0 if t >= dd else 0.55
+					SpearmintFx.quad(n, zs + nrm * zw, ze + nrm * zw, ze - nrm * zw, zs - nrm * zw, Color(CORE, 0.22 * zf * hot), Color(CORE, 0.30 * zf * hot), Color(CORE, 0.30 * zf * hot), Color(CORE, 0.22 * zf * hot))
+					n.draw_polyline(PackedVector2Array([zs + nrm * zw, ze + nrm * zw, ze - nrm * zw, zs - nrm * zw, zs + nrm * zw]), Color(CORE, 0.85 * zf * hot), 2.5, true)
 
 	func _draw_body(n: DrawNode) -> void:
 		# crystals (opaque faces with a navy edge so they read on bright ground)
@@ -696,7 +715,7 @@ class SmLayer extends Node2D:
 					var org: Vector2 = cu.global_position if cu != null else Vector2(a.p) + Vector2(a.dir) * float(a.d) * clampf(t / dd, 0.0, 1.0)
 					var fade := clampf(1.0 - (t - dd) / 0.34, 0.0, 1.0)
 					var dv: Vector2 = a.dir
-					var s := Vector2(dv.x, dv.y * SQ)
+					var s := dv     # world space like the hitbox (no camera squash)
 					var h := Vector2(0, -SPEAR_H)
 					var tip: Vector2 = org + s * float(a.len) + h
 					var base: Vector2 = org + s * 30.0 + h

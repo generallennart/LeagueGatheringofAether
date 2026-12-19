@@ -22,7 +22,8 @@ and R cast=false there because both are held/charged; the itemtests below cover 
 ## Passive - Poking
 | Steps | Expected |
 |---|---|
-| `cmd:ranks,far:500,cast_now:q,wait:0.6,stats` | `shield:spearmint_poking 5.00s 26.137`, counters sm_procs 1 |
+| `cmd:ranks,far:650,cast_now:q,wait:0.6,pos,stats` | 0.2s startup, dash 300 (dist 650 -> 350); at the end of the dash the spearhead zone (the last 100 of the spear, 80 wide) catches him: 172.6 physical `ab:q` (273.2 before armor) and `stun 0.80s`; Q cooldown 6 |
+| `cmd:ranks,far:500,cast_now:q,wait:0.6,pos` | an enemy the moving spear reaches before the end of the dash gets the shaft only: 86.3 physical and `slow 0.80s 0.3` (dist 500 -> 200) |
 | `--level=16 --steps=cmd:ranks,far:900,assist,wait:0.5,astat` | the assist hit procs once (33.6), the kill twice (shield 100.9 = 33.6 + 67.3, stacked) |
 
 ## Q - Stabby
@@ -40,7 +41,8 @@ and R cast=false there because both are held/charged; the itemtests below cover 
 ## E - Impaley
 | Steps | Expected |
 |---|---|
-| `cmd:ranks,far:900,cast_now:e,wait:0.8,release:e,wait:0.2,pos,wait:0.3,pos,wait:0.5,pos` | held 0.8s (MS 272 = 20% slower), full range 1100: 72.9 physical (115.4) and `stun 0.30s`, then pulled 500 toward him (dist ~380), `stun 0.20s` on arrival |
+| `cmd:ranks,far:900,cast_now:e,wait:0.8,release:e,wait:0.2,pos,wait:0.3,pos,wait:0.5,pos` | held 0.8s (MS 221 = 35% slower: 20% + 15% ramping with the charge), full range 1100: 72.9 physical (115.4) and `stun 0.30s`, then pulled 500 toward him (dist ~400, the pull carries over walls), `stun 0.20s` on arrival |
+| `cmd:ranks,far:550,cast_now:e,wait:0.05,stats,release:e,wait:1.0` | damage ramps with the hold: a 0.05s hold (MS 267) hits for 41.3 (0.5 + 0.5 x charge of the full 72.9); a 0.4s hold at 900 hits for 58.3 |
 | `cmd:ranks,far:300,cast_now:e,wait:0.2,release:e,wait:1.2,pos` | an enemy 300 away flips to his other side (B x 1200 -> 679) |
 | `cmd:ranks,far:900,cast_now:e,wait:0.1,release:e,wait:1.2,pos` | a short hold (range ~580) misses an enemy 900 away |
 | `cmd:ranks,far:900,cast_now:e,wait:4.3,astat` | held over 4s: cancelled, 35 mana back, E cooldown 5.5 (half) |

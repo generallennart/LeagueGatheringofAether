@@ -42,6 +42,10 @@
     "deaths_dance",
     "guardian_angel"
    ]
+  },
+  "charge_slow_extra": {
+   "slot": "e",
+   "amount": 0.15
   }
  },
  "stats": {
@@ -86,7 +90,7 @@
    "name": "Stabby",
    "icon": "icons/q.png",
    "short_description": "Spearmint stabs and dashes forward. The spearhead deals {[90, 135, 180, 225, 270][rank - 1] + 0.6 * bonus_ad} physical damage and stuns. The rest of the spear deals half and slows.",
-   "description": "Cost: 50 mana. Cooldown: 8 / 7.5 / 7 / 6.5 / 6s.\nSpearmint stabs and dashes 300 units forward. Each enemy is hit once.\nSpearhead: 90 / 135 / 180 / 225 / 270 (+60% bonus AD) physical damage and a 0.8s stun.\nRest of the spear: half the damage and a 20 / 22.5 / 25 / 27.5 / 30% slow for 0.8s.",
+   "description": "Cost: 50 mana. Cooldown: 8 / 7.5 / 7 / 6.5 / 6s.\nSpearmint stabs and dashes 300 units forward. Each enemy is hit once.\nSpearhead (the tip where the dash ends, 100 x 80): 90 / 135 / 180 / 225 / 270 (+60% bonus AD) physical damage and a 0.8s stun.\nRest of the spear: half the damage and a 20 / 22.5 / 25 / 27.5 / 30% slow for 0.8s.",
    "cost": 50,
    "cooldown": [
     8,
@@ -143,7 +147,8 @@
        ],
        "duration": 0.8
       }
-     ]
+     ],
+     "sweet_width": 80
     }
    ]
   },
@@ -151,7 +156,7 @@
    "name": "Slashy",
    "icon": "icons/w.png",
    "short_description": "Spearmint whirls his spear, dealing {[30, 45, 60, 75, 90][rank - 1] + 0.4 * bonus_ad + 0.04 * bonus_hp} physical damage and knocking enemies back. He gains a burst of move speed.",
-   "description": "Cost: 60 mana. Cooldown: 16 / 15.5 / 15 / 14.5 / 14s.\nSpearmint whirls his spear around while moving. Enemies within 350 units take 30 / 45 / 60 / 75 / 90 (+40% bonus AD) (+4% bonus HP) physical damage and are knocked back slightly.\nHe gains 300 / 325 / 350 / 375 / 400 move speed, which falls to 100 over 2s and stays at 100 for 3s more.",
+   "description": "Cost: 60 mana. Cooldown: 16 / 15.5 / 15 / 14.5 / 14s.\nSpearmint whirls his spear around while moving. Enemies within 350 units take 30 / 45 / 60 / 75 / 90 (+40% bonus AD) (+4% bonus HP) physical damage and are knocked back slightly.\nResets his basic attack timer. He gains 300 / 325 / 350 / 375 / 400 move speed, which falls to 100 over 2s and stays at 100 for 3s more.",
    "cost": 60,
    "cooldown": [
     16,
@@ -213,14 +218,17 @@
        "at": "target"
       }
      ]
+    },
+    {
+     "type": "attack_reset"
     }
    ]
   },
   "e": {
    "name": "Impaley",
    "icon": "icons/e.png",
-   "short_description": "Hold and release to throw the spear. The first enemy hit takes {[30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad} physical damage, is stunned and is pulled toward Spearmint.",
-   "description": "Cost: 70 mana. Cooldown: 13 / 12.5 / 12 / 11.5 / 11s. Range: 500 to 1100.\nHold to raise the spear, slowed by 20%, and release to throw. The range reaches its maximum after 0.75s. Holding for more than 4s cancels it and refunds half the mana and cooldown.\nThe first enemy hit takes 30 / 50 / 70 / 90 / 110 (+100% bonus AD) physical damage and is stunned for 0.3s. Spearmint then pulls it 500 units toward him and stuns it for another 0.2s. A close enemy flips over to his other side.",
+   "short_description": "Hold and release to throw the spear. The first enemy hit takes up to {[30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad} physical damage, is stunned and is pulled toward Spearmint.",
+   "description": "Cost: 70 mana. Cooldown: 13 / 12.5 / 12 / 11.5 / 11s. Range: 500 to 1100.\nHold to raise the spear, slowed by 20% rising to 35% as it charges, and release to throw. The spear flies over walls. The range reaches its maximum after 0.75s. Holding for more than 4s cancels it and refunds half the mana and cooldown.\nThe first enemy hit takes 30 / 50 / 70 / 90 / 110 (+100% bonus AD) physical damage (half at the shortest hold, rising to full at maximum range) and is stunned for 0.3s. Spearmint then pulls it 500 units toward him and stuns it for another 0.2s. A close enemy flips over to his other side.",
    "cost": 70,
    "cooldown": [
     13,
@@ -259,7 +267,7 @@
       {
        "type": "damage",
        "damage_type": "physical",
-       "amount": "[30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad",
+       "amount": "(0.5 + 0.5 * charge) * ([30, 50, 70, 90, 110][rank - 1] + 1.0 * bonus_ad)",
        "vfx": "none"
       },
       {
@@ -272,7 +280,8 @@
        "distance": 500,
        "duration": 0.4,
        "stun": 0.2,
-       "end_lag": 0.1
+       "end_lag": 0.1,
+       "over_walls": true
       }
      ]
     }
@@ -352,6 +361,34 @@
   "sockets": "sockets.json",
   "animations": {
    "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 600,
+     "frame_height": 480,
+     "frames": 14,
+     "fps": 22,
+     "anchor": [
+      300.0,
+      312.5
+     ],
+     "strike": 4,
+     "hit": 6,
+     "trail": {
+      "from": 4,
+      "to": 8,
+      "fade": 0.22,
+      "width": 0.5,
+      "style": "smear",
+      "color": "#bff6eecc",
+      "rim": "#5cf0e0e6",
+      "core": "#f0fffc",
+      "glow": 10
+     },
+     "aim": [
+      "sword_base",
+      "sword_tip"
+     ]
+    },
     {
      "sheet": "sprites/attack.webp",
      "frame_width": 600,
