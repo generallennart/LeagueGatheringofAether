@@ -639,13 +639,14 @@
     "sheet": "sprites/cast_e.webp",
     "frame_width": 470,
     "frame_height": 384,
-    "frames": 12,
+    "frames": 9,
     "fps": 24,
     "anchor": [
      235.0,
      323.5
     ],
-    "hit": 3
+    "hit": 0,
+    "start": 3
    }
   },
   "top": 166
