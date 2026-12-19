@@ -1487,3 +1487,13 @@ Poke-Mage (PokeMageKit, `scripts/combat/pokemage_kit.gd`; drawn effects `scripts
   (e.g. `press:r` while channeling R = "Stop Poking"). `cast:` calls cast_now directly and skips them.
 - Sprites: rendered at 86.25 px per model metre (he is 0.75 of a normal champion) x2 supersampling, packed at 1:1 with
   sprite scale 0.9106 (the crispness rule). His R uses `"anim_set": "beam"` (clips `idle@beam`, `fidget@beam`, `hurt@beam`).
+
+## Voice lines (any character)
+Put clips in `characters/<id>/voice/` and add `rules.voice` (handled by scripts/combat/voice_kit.gd):
+`{"lines": {slot: ["voice/x.ogg", ...]}, "volume": -2, "min_gap": 1.5, "gap": {slot: seconds}, "chance": {slot: 0-1},
+"laugh_chance": 0.25, "hurt_frac": 0.10}`.
+Slots: select, move, attack (orders, owner only), q/w/e/r (only real casts, never a press on cooldown), kill
+(or laugh with laugh_chance), death, respawn, hurt (one tick lost >= hurt_frac of max HP), recall, taunt/laugh
+(command "voice"), cough (idle). min_gap is the gap between any two lines; gap/chance are per slot (defaults:
+move/attack 4 s at 30 %, recall 20 s, hurt 15 s, taunt 3 s, cough 40 s). Kill, death and respawn always play.
+Example of a quiet setup: characters/pokemage/character.json (min_gap 5, abilities 14 s at 35-60 %, no move lines).

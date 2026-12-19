@@ -280,6 +280,76 @@
     "void_staff",
     "zhonyas_hourglass"
    ]
+  },
+  "voice": {
+   "lines": {
+    "select": [
+     "voice/heh_heh_heee.ogg"
+    ],
+    "q": [
+     "voice/ha.ogg",
+     "voice/hyah.ogg"
+    ],
+    "w": [
+     "voice/weeheee.ogg",
+     "voice/jahuii.ogg"
+    ],
+    "e": [
+     "voice/take_that.ogg",
+     "voice/weah.ogg"
+    ],
+    "r": [
+     "voice/oh_yeaaaa.ogg",
+     "voice/aw_yeah.ogg"
+    ],
+    "kill": [
+     "voice/so_good.ogg",
+     "voice/aw_yeah.ogg",
+     "voice/take_that.ogg"
+    ],
+    "laugh": [
+     "voice/hahaa.ogg",
+     "voice/heh_heh_heee.ogg"
+    ],
+    "death": [
+     "voice/aww_too_bad_cheaters.ogg",
+     "voice/owww_cheater.ogg"
+    ],
+    "respawn": [
+     "voice/im_back.ogg"
+    ],
+    "hurt": [
+     "voice/owie.ogg"
+    ],
+    "recall": [
+     "voice/heh_heh_heee.ogg"
+    ],
+    "taunt": [
+     "voice/hahaa.ogg",
+     "voice/heh_heh_heee.ogg",
+     "voice/oh_yeaaaa.ogg"
+    ]
+   },
+   "volume": -2,
+   "laugh_chance": 0.3,
+   "min_gap": 5.0,
+   "hurt_frac": 0.15,
+   "gap": {
+    "q": 14.0,
+    "w": 14.0,
+    "e": 14.0,
+    "r": 0.0,
+    "hurt": 25.0,
+    "recall": 40.0,
+    "taunt": 6.0
+   },
+   "chance": {
+    "q": 0.35,
+    "w": 0.5,
+    "e": 0.6,
+    "r": 1.0,
+    "hurt": 0.6
+   }
   }
  },
  "stats": {

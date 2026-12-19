@@ -43,3 +43,8 @@ enemy champion, so they show cast=false against the dummy; that is expected).
 | `cmd:ranks,far:1200,ehp:0.02,cast_now:r,wait:1.3` | the first tick kills Sir Bonk and the channel ends ("target") |
 
 Bots: `--aitest=cast --char=pokemage --enemy=sir_bonk` casts all four (CharBot `_pokemage` runs R).
+
+## Voice (placeholder clips by G, 2026-12-19)
+`--itemtest= --level=11 --steps=wait:7,press:q,press:q,press:q,wait:6,press:w,press:w,wait:6,press:e,press:e,wait:6,hurtt:600,wait:6,hurtt:99999,wait:60`
+prints `[voice]` lines: select at 1 s, hurt (owie), death, respawn (im back). Ability lines are by chance.
+Spam test (60 rounds of press:q,wait:0.5,press:w,press:e at level 18): 3 ability lines in 60 s, verified.
