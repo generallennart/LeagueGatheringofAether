@@ -169,6 +169,15 @@ static func _tick(ch: Champion, _delta: float) -> void:
 		ch.stats_dirty = true
 		if ch.world.time > float(fs.get("end", 0.0)):
 			ch.remove_meta("sm_fs")
+	# R wind-up: the spear goes where the cursor is at release, so the 2 s arrow (and his facing) follow the cursor
+	if ch.casting is Dictionary and str(ch.casting.ctx.get("src_slot", "")) == "r" and not ch.is_bot \
+			and ch.cursor_pos.is_finite() and ch.windup_dir != Vector2.ZERO:
+		var to: Vector2 = ch.cursor_pos - ch.global_position
+		if to.length() > 5.0:
+			var rng := ch.windup_marker.length()
+			ch.windup_dir = to.normalized()
+			ch.windup_marker = ch.windup_dir * rng
+			ch.face(ch.global_position + ch.windup_dir * 10.0)
 	var s := ch.find_status(SHIELD_ID)
 	ch.counters["sm_shield"] = float(s.get("amount", 0.0)) if not s.is_empty() else 0.0
 	_send_state(ch)
@@ -286,6 +295,15 @@ static func _throw(e: Dictionary, ctx: Dictionary) -> void:
 		var to: Vector2 = c.cursor_pos - c.global_position
 		if to.length() > 5.0:
 			dir = to.normalized()
+	# bots: lead the target they picked when they started the cast (CharBot sets meta sm_r_target)
+	if bool(e.get("cursor", false)) and c is Champion and c.is_bot and c.has_meta("sm_r_target"):
+		var bt = w.entities.get(int(c.get_meta("sm_r_target")))
+		c.remove_meta("sm_r_target")
+		if bt is Unit and not bt.dead:
+			var spd0 := maxf(Effects.num(e.get("speed"), ctx, 2200.0), 100.0)
+			var lead: Vector2 = bt.global_position + bt.velocity * (c.global_position.distance_to(bt.global_position) / spd0)
+			if lead.distance_to(c.global_position) > 5.0:
+				dir = (lead - c.global_position).normalized()
 	if w.test_aim is Vector2 and w.test_aim.is_finite() and bool(e.get("cursor", false)):
 		var to2: Vector2 = w.test_aim - c.global_position
 		if to2.length() > 5.0:
@@ -351,7 +369,10 @@ static func _pull(e: Dictionary, ctx: Dictionary) -> void:
 	c.remove_status_id("sm_throw")
 	Effects.run([{"type": "busy", "target": "self", "id": "sm_throw", "duration": delay + lag, "buffer_casts": true}],
 		Effects.sub(ctx, {"target": c}))
-	thrown_pose(c, delay + dur)
+	# empty-handed until the impale/pull ropes have faded (spearmint_fx "impale" lasts delay + 0.5, "pull" dur + 0.15)
+	thrown_pose(c, delay + dur + 0.2)
+	# the spear's own end (on_end after this hit) must not start a reel-in rope or cut that pose short
+	c.set_meta("sm_impaled_until", w.time + 0.2)
 	w.fx(FX, {"k": "e_impale", "c": c.net_id, "u": t.net_id, "p": t.global_position, "dur": delay})
 	w.schedule(delay, func() -> void:
 		if not is_instance_valid(c) or not is_instance_valid(t) or t.dead:
@@ -381,6 +402,9 @@ static func vfx(e: Dictionary, ctx: Dictionary) -> void:
 	if w == null:
 		return
 	var c = ctx.get("caster")
+	if str(e.get("fx", "")) == "spear_end" and is_instance_valid(c) and c is Unit \
+			and float(c.get_meta("sm_impaled_until", -1.0)) >= w.time:
+		return
 	var at := str(e.get("at", "self"))
 	var p := Effects._pos(at, ctx)
 	var d := {"k": str(e.get("fx", "")), "p": p, "dir": ctx.get("dir", Vector2.RIGHT)}

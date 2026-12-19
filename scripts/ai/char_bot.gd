@@ -454,8 +454,11 @@ static func _spearmint(ch: Champion, s: Dictionary) -> void:
 			s["e_to"] = f.net_id
 			return
 	var rng: float = [2000.0, 3000.0, 30000.0][clampi(int(ch.ranks.get("r", 1)), 1, 3) - 1]
-	if ready(ch, "r") and ch.mana >= 100.0 and d <= minf(rng, 6000.0) and (low(f, 0.3) or (fighting(ch) and d <= 1200.0
-			and (f.has_status("stun") or f.has_status("slow") or low(f, 0.5)))):
+	# 2 s wind-up: only worth it on a low target or one that is close and committed to the fight; the throw
+	# leads the target (SpearmintKit._throw reads sm_r_target)
+	if ready(ch, "r") and ch.mana >= 100.0 and d <= minf(rng, 3000.0) and (low(f, 0.25) or (fighting(ch) and d <= 700.0
+			and low(f, 0.5))):
+		ch.set_meta("sm_r_target", f.net_id)
 		cast_gated(ch, "r", f.global_position, f.net_id)
 
 

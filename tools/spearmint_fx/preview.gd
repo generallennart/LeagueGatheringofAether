@@ -61,7 +61,7 @@ func _ready() -> void:
 		match name:
 			"aa": await _aa()
 			"q": await _q(560.0)
-			"qs": await _q(200.0)
+			"qs": await _q(120.0)
 			"w": await _w()
 			"e": await _e(900.0)
 			"ef": await _e(300.0)

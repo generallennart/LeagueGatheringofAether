@@ -523,6 +523,23 @@ class SmLayer extends Node2D:
 				var a2 := rng.randf() * TAU
 				_add("mote", tip + Vector2.from_angle(a2) * rng.randf_range(18, 34), 0.0, -Vector2.from_angle(a2) * rng.randf_range(60, 120),
 					0.0, 0.3, 1.6 + amt * 1.6, CORE if amt > 0.95 else MINT, {"drag": 0.5})
+			# R wind-up (his cast_r clip, any client): frost gathers on the spearhead, more and whiter as it builds
+			if su is Champion and su.shown_clip is Dictionary and str(su.shown_clip.get("name", "")) == "cast_r" \
+					and su.sprite != null:
+				var pr := clampf(float(su.sprite.frame) / maxf(float(su.shown_clip.frames) - 1.0, 1.0), 0.0, 1.0)
+				if rng.randf() < delta * (20.0 + 70.0 * pr):
+					var tipr := _tip(su, Vector2.from_angle(su.face_angle))
+					var ar := rng.randf() * TAU
+					var rr := rng.randf_range(20, 40 + 30 * pr)
+					_add("mote", tipr + Vector2.from_angle(ar) * rr, 0.0, -Vector2.from_angle(ar) * rr * 2.6,
+						0.0, 0.38, 1.6 + pr * 2.4, CORE if pr > 0.6 and rng.randf() < 0.6 else MINT, {"drag": 0.4})
+				if rng.randf() < delta * 40.0:
+					# a white-hot frost core on the spearhead that swells over the 2 s
+					_add("mote", _tip(su, Vector2.from_angle(su.face_angle)), 0.0, Vector2.ZERO, 0.0, 0.08, 2.0 + 4.5 * pr,
+						CORE if pr > 0.5 else MINT, {"drag": 0.0})
+				if pr > 0.3 and rng.randf() < delta * 10.0 * pr:
+					var ar2 := rng.randf() * TAU
+					_add("spark", _tip(su, Vector2.from_angle(su.face_angle)), 0.0, Vector2.from_angle(ar2) * 160.0, 0.0, 0.18, 1.4, CORE, {"drag": 3.0, "g": 0.0})
 		body.queue_redraw()
 		ground.queue_redraw()
 		glow.queue_redraw()
@@ -540,12 +557,12 @@ class SmLayer extends Node2D:
 				var mv: Vector2 = (pos - Vector2(a.last))
 				a.last = pos
 				# faster early (W speed falls over 2 s): more wisps while it is fast
-				var every := 26.0 if a.t < 2.0 else 46.0
+				var every := 14.0 if a.t < 2.0 else 30.0
 				if a.acc > every and moved > 0.5:
 					a.acc = 0.0
 					var back := -mv.normalized()
 					var side := back.orthogonal() * rng.randf_range(-14, 14)
-					_add("spark", pos + side, rng.randf_range(20, 90), back * rng.randf_range(60, 140), 0.0, 0.35, 1.6,
+					_add("spark", pos + side, rng.randf_range(20, 90), back * rng.randf_range(60, 140), 0.0, 0.5, 2.8,
 						MINT if rng.randf() < 0.7 else CORE, {"drag": 2.0, "g": 0.0, "wisp": true})
 			"pull":
 				var u := SpearmintFx.unit(a.u)
@@ -601,7 +618,12 @@ class SmLayer extends Node2D:
 					var tipg: Vector2 = org + s2 * float(a.len)
 					var swb: Vector2 = org + s2 * (float(a.len) - float(a.sw))
 					# the sweet spot on the ground: a pale lens at the spearhead
-					SpearmintFx.band(n, swb, tipg, float(a.w) * 0.55, 2.0, Color(FROST, 0.35 * fade2), Color(FROST, 0.05 * fade2))
+					# (a mint lens, widest in the middle; a one-sided band read as a grey triangle)
+					var mid2: Vector2 = (swb + tipg) * 0.5
+					var lw: float = float(a.w) * 0.5
+					SpearmintFx.band(n, swb, mid2, 2.0, lw, Color(MINT, 0.04 * fade2), Color(MINT, 0.30 * fade2))
+					SpearmintFx.band(n, mid2, tipg, lw, 2.0, Color(MINT, 0.30 * fade2), Color(MINT, 0.04 * fade2))
+					SpearmintFx.band(n, swb.lerp(mid2, 0.4), tipg.lerp(mid2, 0.4), lw * 0.35, lw * 0.35, Color(CORE, 0.25 * fade2), Color(CORE, 0.25 * fade2))
 
 	func _draw_body(n: DrawNode) -> void:
 		# crystals (opaque faces with a navy edge so they read on bright ground)
@@ -662,7 +684,7 @@ class SmLayer extends Node2D:
 					var v: Vector2 = Vector2(q.v.x, q.v.y - float(q.vz))
 					var L := clampf(v.length() * 0.045, 3.0, 26.0)
 					if q.has("wisp"):
-						L = 18.0
+						L = 60.0 * f + 14.0
 					SpearmintFx.streak(n, sp - v.normalized() * L, sp, 0.0, float(q.s) * 2.0, Color(col, 0.0), Color(col, 0.95 * f))
 		for a in anims:
 			var t: float = a.t
