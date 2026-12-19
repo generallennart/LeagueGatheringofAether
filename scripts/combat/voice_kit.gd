@@ -20,10 +20,11 @@ static func register() -> void:
 	Kits.add_fx("voice", func(w: World, d: Dictionary) -> void: _play(w, d))
 	Kits.add_command("voice", func(ch: Champion, args: Array) -> void:
 		var slot := str(args[0]) if args.size() > 0 else "taunt"
-		if slot == "taunt" and randf() < 0.3:
+		if slot == "taunt" and randf() < 0.3 and _cfg(ch).get("lines", {}).has("ban"):
 			slot = "ban"   # no ban phase in this game: the ban line is a taunt variant
 		if slot in ["taunt", "laugh", "ban"]:
-			say(ch, slot, false))
+			# rules.voice.spam lists slots that play on every press (no gaps), e.g. Poke-Mage's taunt
+			say(ch, slot, slot in _cfg(ch).get("spam", [])))
 
 
 static func install(ch: Champion) -> void:
@@ -102,6 +103,8 @@ static func say(ch: Champion, slot: String, force: bool) -> void:
 		"vol": float(cfg.get("volume", -2.0)), "always": true}
 	if slot in OWNER_ONLY:
 		d.m = ch.net_id
+	if slot == "taunt":
+		d.emote = "taunt"
 	if Game.debug_log:
 		print("[voice] t=%.2f %s says %s (%s)" % [now, ch.display_name, slot, d.f])
 	ch.world.fx("voice", d)
@@ -153,6 +156,8 @@ static func _play(w: World, d: Dictionary) -> void:
 		return
 	var u = w.entities.get(int(d.get("v", 0)))
 	var pos: Vector2 = u.global_position if u is Node2D else Vector2(d.get("p", Vector2.ZERO))
+	if d.has("emote") and u is Unit:
+		u.emote(str(d.emote))
 	w._play_sound({"char": str(d.get("ch", "")), "file": str(d.get("f", "")), "pos": pos, "volume": float(d.get("vol", 0.0))})
 
 

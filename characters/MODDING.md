@@ -1494,6 +1494,6 @@ Put clips in `characters/<id>/voice/` and add `rules.voice` (handled by scripts/
 "laugh_chance": 0.25, "hurt_frac": 0.10}`.
 Slots: select, move, attack (orders, owner only), q/w/e/r (only real casts, never a press on cooldown), kill
 (or laugh with laugh_chance), death, respawn, hurt (one tick lost >= hurt_frac of max HP), recall, taunt/laugh
-(command "voice"), cough (idle). min_gap is the gap between any two lines; gap/chance are per slot (defaults:
+(command "voice"; the Taunt key, default J, sends ["taunt"] and plays the "taunt" clip if the character has one; slots listed in "spam" play on every press, no gaps), cough (idle). min_gap is the gap between any two lines; gap/chance are per slot (defaults:
 move/attack 4 s at 30 %, recall 20 s, hurt 15 s, taunt 3 s, cough 40 s). Kill, death and respawn always play.
 Example of a quiet setup: characters/pokemage/character.json (min_gap 5, abilities 14 s at 35-60 %, no move lines).

@@ -2210,6 +2210,14 @@ func _process(delta: float) -> void:
 
 ## Visual reaction to a hit (played on every client by the hit FX). `knock`: px the sprite is shoved at least
 ## (an attack's "knock").
+## Plays a one-shot emote clip (e.g. "taunt") while standing idle; each call restarts it. Visual only.
+func emote(clip: String) -> void:
+	if sprite != null and not dead and anim == ANIM_IDLE and not _act_on and _clips(clip) != null:
+		_oneshot = clip
+		_clip_state = ""
+		_clip_t = 0.0
+
+
 func hit_react(ang: float, amount: float, knock := 0.0) -> void:
 	flash = 0.1
 	squash = 1.0
@@ -2595,7 +2603,7 @@ func _state_frame(state: String, c: Dictionary, delta: float) -> int:
 			return int(_move_phase * n) % n
 		"death":
 			return mini(int(_clip_t * c.fps), n - 1)
-		"spawn", "hurt", "fidget", "run_start", "run_stop", "turn", "turn_ccw":
+		"spawn", "hurt", "fidget", "run_start", "run_stop", "turn", "turn_ccw", "taunt":
 			var f := int(_clip_t * c.fps)
 			return f if f < n else -1
 	return _loop_frame(c, _clip_t)

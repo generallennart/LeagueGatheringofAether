@@ -48,3 +48,4 @@ Bots: `--aitest=cast --char=pokemage --enemy=sir_bonk` casts all four (CharBot `
 `--itemtest= --level=11 --steps=wait:7,press:q,press:q,press:q,wait:6,press:w,press:w,wait:6,press:e,press:e,wait:6,hurtt:600,wait:6,hurtt:99999,wait:60`
 prints `[voice]` lines: select at 1 s, hurt (owie), death, respawn (im back). Ability lines are by chance.
 Spam test (60 rounds of press:q,wait:0.5,press:w,press:e at level 18): 3 ability lines in 60 s, verified.
+Taunt (J key, or `cmd:voice`): plays "hahaa" + the taunt animation on every press, no cooldown (G 2026-12-19), verified 3 presses in 0.2 s.

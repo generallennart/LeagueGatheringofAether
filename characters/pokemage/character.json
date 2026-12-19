@@ -288,19 +288,23 @@
     ],
     "q": [
      "voice/ha.ogg",
-     "voice/hyah.ogg"
+     "voice/hyah.ogg",
+     "voice/heh_heh_heee.ogg"
     ],
     "w": [
      "voice/weeheee.ogg",
-     "voice/jahuii.ogg"
+     "voice/jahuii.ogg",
+     "voice/hahaa.ogg"
     ],
     "e": [
      "voice/take_that.ogg",
-     "voice/weah.ogg"
+     "voice/weah.ogg",
+     "voice/heh_heh_heee.ogg"
     ],
     "r": [
      "voice/oh_yeaaaa.ogg",
-     "voice/aw_yeah.ogg"
+     "voice/aw_yeah.ogg",
+     "voice/hahaa.ogg"
     ],
     "kill": [
      "voice/so_good.ogg",
@@ -325,9 +329,7 @@
      "voice/heh_heh_heee.ogg"
     ],
     "taunt": [
-     "voice/hahaa.ogg",
-     "voice/heh_heh_heee.ogg",
-     "voice/oh_yeaaaa.ogg"
+     "voice/hahaa.ogg"
     ]
    },
    "volume": -2,
@@ -340,8 +342,7 @@
     "e": 14.0,
     "r": 0.0,
     "hurt": 25.0,
-    "recall": 40.0,
-    "taunt": 6.0
+    "recall": 40.0
    },
    "chance": {
     "q": 0.35,
@@ -349,7 +350,10 @@
     "e": 0.6,
     "r": 1.0,
     "hurt": 0.6
-   }
+   },
+   "spam": [
+    "taunt"
+   ]
   }
  },
  "stats": {

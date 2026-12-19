@@ -29,6 +29,7 @@ const ACTIONS := [
 	["target_champions", "Target champions only", "QuoteLeft|AsciiCircum", "QuoteLeft|AsciiCircum", "QuoteLeft|AsciiCircum"],
 	["stop", "Stop", "S", "", ""],
 	["recall", "Recall", "B", "B", "B"],
+	["taunt", "Taunt (voice line + taunt animation)", "J", "J", "J"],
 	["shop", "Shop", "P", "P", "P"],
 	["camera_lock", "Lock / unlock camera", "Y|Z", "Y|Z", ""],
 	["camera_center", "Center camera (hold)", "Space", "", ""],
