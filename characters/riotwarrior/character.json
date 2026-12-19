@@ -4,6 +4,241 @@
  "description": "Melee hunter. A bloodied red and black wolf beast that tracks wounded enemies, runs them down and heals off them. Uncapped attack speed; the lower his health, the more his attacks heal him.",
  "color": "#b3121d",
  "gameplay_radius": 65,
+ "sprite": {
+  "directions": 16,
+  "scale": 0.9106,
+  "offset": [
+   0,
+   0
+  ],
+  "filter": "linear",
+  "blend": 0.04,
+  "sockets": "sockets.json",
+  "animations": {
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 306,
+     "frame_height": 264,
+     "frames": 12,
+     "fps": 22,
+     "anchor": [
+      153.0,
+      211.5
+     ],
+     "strike": 3,
+     "hit": 5
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 306,
+     "frame_height": 264,
+     "frames": 12,
+     "fps": 22,
+     "anchor": [
+      153.0,
+      211.5
+     ],
+     "strike": 3,
+     "hit": 5
+    }
+   ],
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 228,
+    "frame_height": 233,
+    "frames": 10,
+    "fps": 16,
+    "anchor": [
+     114.0,
+     188.5
+    ],
+    "hit": 4
+   },
+   "cast_e_pop": {
+    "sheet": "sprites/cast_e_pop.webp",
+    "frame_width": 288,
+    "frame_height": 246,
+    "frames": 10,
+    "fps": 18,
+    "anchor": [
+     144.0,
+     201.5
+    ],
+    "hit": 3
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 298,
+    "frame_height": 281,
+    "frames": 10,
+    "fps": 20,
+    "anchor": [
+     149.0,
+     201.5
+    ],
+    "hit": 3
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 313,
+    "frame_height": 314,
+    "frames": 30,
+    "fps": 20,
+    "anchor": [
+     156.5,
+     224.0
+    ],
+    "hit": 3
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 264,
+    "frame_height": 248,
+    "frames": 16,
+    "fps": 12,
+    "anchor": [
+     132.0,
+     197.5
+    ],
+    "hit": 6
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 488,
+    "frame_height": 405,
+    "frames": 18,
+    "fps": 12,
+    "anchor": [
+     244.0,
+     236.5
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 202,
+    "frame_height": 246,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     101.0,
+     199.5
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 233,
+    "frame_height": 249,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     116.5,
+     189.0
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 204,
+    "frame_height": 237,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     102.0,
+     190.5
+    ]
+   },
+   "q_hold": {
+    "sheet": "sprites/q_hold.webp",
+    "frame_width": 237,
+    "frame_height": 222,
+    "frames": 8,
+    "fps": 12,
+    "anchor": [
+     118.5,
+     168.0
+    ]
+   },
+   "q_lunge": {
+    "sheet": "sprites/q_lunge.webp",
+    "frame_width": 330,
+    "frame_height": 257,
+    "frames": 6,
+    "fps": 18,
+    "anchor": [
+     165.0,
+     191.5
+    ]
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 253,
+    "frame_height": 245,
+    "frames": 12,
+    "fps": 8,
+    "anchor": [
+     126.5,
+     168.0
+    ]
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 328,
+    "frame_height": 263,
+    "frames": 12,
+    "fps": 18,
+    "anchor": [
+     164.0,
+     171.5
+    ],
+    "speed": 600.0
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 229,
+    "frame_height": 238,
+    "frames": 10,
+    "fps": 10,
+    "anchor": [
+     114.5,
+     186.0
+    ]
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 221,
+    "frame_height": 243,
+    "frames": 12,
+    "fps": 10,
+    "anchor": [
+     110.5,
+     198.0
+    ]
+   },
+   "walk": {
+    "sheet": "sprites/walk.webp",
+    "frame_width": 212,
+    "frame_height": 258,
+    "frames": 12,
+    "fps": 22,
+    "anchor": [
+     106.0,
+     186.5
+    ],
+    "speed": 330.0
+   },
+   "q_through": {
+    "sheet": "sprites/q_lunge.webp",
+    "frame_width": 330,
+    "frame_height": 257,
+    "frames": 6,
+    "fps": 18,
+    "anchor": [
+     165.0,
+     191.5
+    ]
+   }
+  }
+ },
  "stats": {
   "max_hp": 560,
   "hp_regen": 0.7,

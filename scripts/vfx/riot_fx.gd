@@ -106,8 +106,11 @@ static func band(n: CanvasItem, a: Vector2, b: Vector2, w0: float, w1: float, c0
 ## A tapered, slightly curved claw stroke from a to b (thick in the middle, pointed at both ends).
 static func claw(n: CanvasItem, a: Vector2, b: Vector2, w: float, bend: float, col: Color) -> void:
 	var dv := b - a
-	if dv.length_squared() < 1.0:
+	var L := dv.length()
+	if L < 4.0 or w < 0.8:
 		return
+	# a short stroke must not bend more than it is long (the outline would cross itself)
+	bend *= minf(1.0, L / 40.0)
 	var s := dv.normalized().orthogonal()
 	var seg := 8
 	var left := PackedVector2Array()
@@ -134,8 +137,8 @@ static func rake(n: CanvasItem, c: Vector2, ang: float, len: float, gap: float, 
 		var st := c - x * l * 0.5 + y * o * gap - x * 6.0 * o
 		var en := st + x * l * clampf(grow, 0.0, 1.0)
 		claw(n, st, en, 13.0, 6.0, Color(INK, 0.9 * alpha))
-		claw(n, st, en, 8.5, 6.0, Color(BLOOD_DK if not gold else BLOOD, alpha))
-		claw(n, st, en, 3.0, 6.0, Color(BLOOD_LT, 0.9 * alpha))
+		claw(n, st, en, 8.5, 6.0, Color(BLOOD_DK if not gold else BLOOD.darkened(0.15), alpha))
+		claw(n, st, en, 3.0, 6.0, Color(BLOOD_LT.darkened(0.15), 0.9 * alpha))
 
 
 ## A ground ellipse ring between radii r0 and r1.
