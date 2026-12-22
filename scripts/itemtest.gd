@@ -392,6 +392,8 @@ func _ready() -> void:
 				var rl := arg.split("/")
 				var rdx := float(rl[1]) if rl.size() > 1 else 0.0
 				a.command("slot_release", [rl[0], b.global_position + Vector2(rdx, 0)])
+				if a.charging != null and str(a.charging.slot) == rl[0]:   # a charged ability ("charge" block): let go of it
+					a.command("charge_release", [rl[0], b.global_position + Vector2(rdx, 0)])
 				print("[itemtest] release %s at enemy %+.0f" % [rl[0], rdx])
 				await _wait(0.1)
 			"minions":

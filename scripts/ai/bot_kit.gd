@@ -70,7 +70,7 @@ const CLASSES := {"ava": "bruiser", "clorinde": "bruiser", "ember": "mage", "g":
 	"scion": "tank", "sir_bonk": "bruiser", "sniff": "mage", "zeri": "marksman", "wynn": "support", "lilly": "mage", "darkrai": "assassin", "leg": "bruiser"}
 ## Which basic ability to max first (R is always taken when possible).
 const SKILL_ORDER := {
-	"scion": ["q", "w", "e"], "hackan": ["q", "w", "e"],
+	"scion": ["q", "w", "e"], "hackan": ["q", "w", "e"], "spearmint": ["q", "e", "w"],
 	"sir_bonk": ["q", "e", "w"], "honk_lord": ["q", "e", "w"], "gizmo": ["q", "w", "e"],
 	"ember": ["q", "w", "e"], "mender": ["q", "w", "e"], "clorinde": ["e", "q", "w"], "nad": ["q", "w", "e"],
 	"pokemage": ["q", "w", "e"],
@@ -86,7 +86,7 @@ static var _uid := 0
 static var _memo := {}
 const MEMO_TTL := 0.5
 ## Effect lists a kit's own effect type may run (read by _walk for effects it doesn't know).
-const CUSTOM_LISTS := ["effects", "on_hit", "on_end", "on_explode", "on_shot", "on_land", "on_complete", "on_tick"]
+const CUSTOM_LISTS := ["effects", "on_hit", "on_end", "on_explode", "on_shot", "on_land", "on_complete", "on_tick", "sweet_effects"]
 
 
 # --------------------------------------------------------------- analysis ---
