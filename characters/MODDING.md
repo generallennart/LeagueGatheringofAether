@@ -1542,3 +1542,12 @@ scripted tests `characters/spearmint/TEST.md`).
 - The itemtest step `release:<slot>` also lets go of a charged ability.
 - Bots: CharBot `_spearmint` stabs from 250-700, throws E at a champion with nothing in between and lets go once the
   range covers it, and fires R at a low or crowd-controlled champion. BotKit reads `sweet_effects` too.
+
+## Izzetine's kit (red / blue colours and puddles)
+`scripts/combat/izzetine_kit.gd` (IzzetineKit) reads `rules.izzetine` in `characters/izzetine/character.json`; all
+numbers live there. No engine code changed for her: she uses the generic kit hooks (`ability_variant` picks the
+colorless / blue / red version of Q and E from the counter `izz_color`, `cast_slot` turns the Q / W / E keys into the
+W choice while `izz_pick` is set, `Champion.choice_buttons` shows the same choice as HUD buttons, command `izz_pick`).
+Entities: `izz_puddle` (IzzPuddle, a coloured pool both teams see) and `izz_shot` (IzzShot, a swept projectile that
+also touches puddles). Visuals: `scripts/vfx/izzetine_fx.gd` (World.fx "izz" events, look "izz_shot").
+Scripted tests: `characters/izzetine/TEST.md`.
