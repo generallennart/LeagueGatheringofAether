@@ -1479,3 +1479,39 @@ Its `"rules"` block is `"riot"` (see `characters/riotwarrior/character.json`; th
 - `r` {hits 5, interval 0.3, suppress 1.5}: `riot_pounce` {hit_effects}: blink behind the target, suppress it, run
   `hit_effects` `hits` times; an E that is up fires on landing (not on the R target).
 Counters: `rw_ms`, `rw_as`, `rw_marks`, `rw_q` (0 idle, 1 hold, 2 lunge, 3 latch, 4 through), `rw_e`.
+
+## Poke-Mage's kit (parts any character can use)
+
+Poke-Mage (PokeMageKit, `scripts/combat/pokemage_kit.gd`; drawn effects `scripts/vfx/pokemage_fx.gd`; capture harness
+`tools/pokemage_fx/`). Scripted tests with expected numbers: `characters/pokemage/TEST.md`. Generic parts he added:
+- Effect `poke_touch` {src, detonate}: the passive "Pokey Stick" (rules `poke_marks`). Marks the target for the caster
+  with source `src` (aa, q, w, e, r...). With `"detonate": true` an existing mark of ANOTHER source explodes instead and
+  no new mark is placed (the same source never detonates its own mark). Structures and wards are never marked.
+- Rules `"poke_marks": {"duration": 4, "pct": [0.04, 0.10], "ap_pct": 0.02, "cap": 400, "cd": [40, 10], "levels": 21,
+  "detonators": ["q", "e"]}`: the explosion is magic damage of pct x target max HP (+ ap_pct per 100 AP), capped at
+  `cap` against non-champions; then that target can't be marked by this caster for `cd` seconds. pct and cd go evenly
+  from level 1 to `levels`. Counters `pm_marks` (marked units now) and `pm_booms` (explosions so far).
+- Effect `poke_push` {distance, duration, beyond}: a knockback straight away from the caster that is carried over
+  terrain; if it would end inside a wall the target lands on the first open spot further along the line (up to `beyond`
+  more units, default 900), else on the last open spot before the wall.
+- Effect `poke_beam` {link, channel, break_range, every, width, tower_mult, damage, on_hit}: one tick of a held beam (put
+  it in a `channel`'s effects). Each tick reveals the channel's target; if it died or is further than `break_range` the
+  `link` status is removed from it and the `channel` status from the caster (ends the channel). Every `every`-th tick
+  the beam damages the enemy unit on the line caster -> target nearest to the caster (champions, minions, monsters,
+  wards, living towers x `tower_mult`); terrain and fallen towers' stone bases cut the line. `on_hit` runs on the unit
+  hit (not structures/wards). `PokeMageKit.beam_end(a, b)` / `beam_victim(c, end, half_w)` are callable on clients too.
+- Effect `pm_vfx` {k, at, ...}: a PokeMageFx event on every client (GKit `kit_fx` with fx kind "pmfx").
+- Itemtest step `press:SLOT`: sends the real "cast" command (aimed at the enemy), so kit command hooks and recasts run
+  (e.g. `press:r` while channeling R = "Stop Poking"). `cast:` calls cast_now directly and skips them.
+- Sprites: rendered at 86.25 px per model metre (he is 0.75 of a normal champion) x2 supersampling, packed at 1:1 with
+  sprite scale 0.9106 (the crispness rule). His R uses `"anim_set": "beam"` (clips `idle@beam`, `fidget@beam`, `hurt@beam`).
+
+## Voice lines (any character)
+Put clips in `characters/<id>/voice/` and add `rules.voice` (handled by scripts/combat/voice_kit.gd):
+`{"lines": {slot: ["voice/x.ogg", ...]}, "volume": -2, "min_gap": 1.5, "gap": {slot: seconds}, "chance": {slot: 0-1},
+"laugh_chance": 0.25, "hurt_frac": 0.10}`.
+Slots: select, move, attack (orders, owner only), q/w/e/r (only real casts, never a press on cooldown), kill
+(or laugh with laugh_chance), death, respawn, hurt (one tick lost >= hurt_frac of max HP), recall, taunt/laugh
+(command "voice"; the Taunt key, default J, sends ["taunt"] and plays the "taunt" clip if the character has one; slots listed in "spam" play on every press, no gaps), cough (idle). min_gap is the gap between any two lines; gap/chance are per slot (defaults:
+move/attack 4 s at 30 %, recall 20 s, hurt 15 s, taunt 3 s, cough 40 s). Kill, death and respawn always play.
+Example of a quiet setup: characters/pokemage/character.json (min_gap 5, abilities 14 s at 35-60 %, no move lines).

@@ -4,11 +4,14 @@ extends RefCounted
 ##   "voice": {"lines": {slot: ["voice/x.ogg", ...]}, "volume": -2, "chance": {"move": 0.3}, "gap": {"move": 4.0}}
 ## Slots it plays (all optional): select (first seconds of the game), move / attack (orders, throttled, only the
 ## owner hears them), q / w / e / r (on cast), kill (champion kill; "laugh" instead with laugh_chance),
-## death, recall (recall start), taunt (command "voice" ["taunt"] or ["laugh"]), cough (idle 12-25 s without orders).
+## death, respawn (back alive), hurt (one tick took >= "hurt_frac" of max HP, default 0.10), recall (recall start),
+## taunt (command "voice" ["taunt"] or ["laugh"]), cough (idle 12-25 s without orders).
+## Spam guard: only real casts speak (a press on cooldown never reaches cast_done); recall and taunt keys obey
+## their slot gap, so mashing them stays quiet. "min_gap" (default 1.5 s) is the gap between any two lines.
 ## The host decides and sends fx "voice"; every client plays it at the champion (2D falloff).
 
 const META := "voice_state"
-const DEF_GAP := {"move": 4.0, "attack": 4.0, "cough": 40.0}
+const DEF_GAP := {"move": 4.0, "attack": 4.0, "cough": 40.0, "recall": 20.0, "hurt": 15.0, "taunt": 3.0, "laugh": 3.0, "ban": 3.0}
 const DEF_CHANCE := {"move": 0.3, "attack": 0.3}
 const OWNER_ONLY := ["select", "move", "attack"]
 
@@ -17,10 +20,11 @@ static func register() -> void:
 	Kits.add_fx("voice", func(w: World, d: Dictionary) -> void: _play(w, d))
 	Kits.add_command("voice", func(ch: Champion, args: Array) -> void:
 		var slot := str(args[0]) if args.size() > 0 else "taunt"
-		if slot == "taunt" and randf() < 0.3:
+		if slot == "taunt" and randf() < 0.3 and _cfg(ch).get("lines", {}).has("ban"):
 			slot = "ban"   # no ban phase in this game: the ban line is a taunt variant
 		if slot in ["taunt", "laugh", "ban"]:
-			say(ch, slot, true))
+			# rules.voice.spam lists slots that play on every press (no gaps), e.g. Poke-Mage's taunt
+			say(ch, slot, slot in _cfg(ch).get("spam", [])))
 
 
 static func install(ch: Champion) -> void:
@@ -40,6 +44,14 @@ static func install(ch: Champion) -> void:
 		if victim is Champion:
 			var lc := float(_cfg(c).get("laugh_chance", 0.25))
 			say(c, "laugh" if randf() < lc else "kill", true)
+	# Own death: the tick hook does not run while dead, so watch deaths directly (the tick sees the respawn).
+	var prev_died = ch.hooks.get("unit_died")
+	ch.hooks["unit_died"] = func(c: Champion, u, killer) -> void:
+		if prev_died is Callable and prev_died.is_valid():
+			prev_died.call(c, u, killer)
+		if u == c:
+			_st(c).dead = true
+			say(c, "death", true)
 	var prev_cast = ch.hooks.get("cast_done")
 	ch.hooks["cast_done"] = func(c: Champion, slot: String) -> void:
 		if prev_cast is Callable:
@@ -60,7 +72,7 @@ static func _cfg(ch: Unit) -> Dictionary:
 static func _st(ch: Champion) -> Dictionary:
 	if not ch.has_meta(META):
 		ch.set_meta(META, {"last": -99.0, "slot_t": {}, "order_t": 0.0, "dead": false, "recall": false, "selected": false,
-			"idle_at": randf_range(12.0, 25.0)})
+			"idle_at": randf_range(12.0, 25.0), "hp": -1.0})
 	return ch.get_meta(META)
 
 
@@ -91,6 +103,8 @@ static func say(ch: Champion, slot: String, force: bool) -> void:
 		"vol": float(cfg.get("volume", -2.0)), "always": true}
 	if slot in OWNER_ONLY:
 		d.m = ch.net_id
+	if slot == "taunt":
+		d.emote = "taunt"
 	if Game.debug_log:
 		print("[voice] t=%.2f %s says %s (%s)" % [now, ch.display_name, slot, d.f])
 	ch.world.fx("voice", d)
@@ -119,12 +133,18 @@ static func _tick(ch: Champion) -> void:
 		st.dead = ch.dead
 		if ch.dead:
 			say(ch, "death", true)
+		elif now > 5.0:
+			say(ch, "respawn", true)
 		st.order_t = now
+	var hp := float(ch.hp)
+	if not ch.dead and float(st.hp) - hp >= float(_cfg(ch).get("hurt_frac", 0.10)) * float(ch.stats.max_hp):
+		say(ch, "hurt", false)
+	st.hp = hp
 	var rec: bool = ch.recall_timer > 0.0
 	if rec != bool(st.recall):
 		st.recall = rec
 		if rec:
-			say(ch, "recall", true)
+			say(ch, "recall", false)
 	if not ch.dead and not ch.is_bot and now - float(st.order_t) > float(st.idle_at):
 		st.order_t = now
 		st.idle_at = randf_range(12.0, 25.0)
@@ -136,6 +156,8 @@ static func _play(w: World, d: Dictionary) -> void:
 		return
 	var u = w.entities.get(int(d.get("v", 0)))
 	var pos: Vector2 = u.global_position if u is Node2D else Vector2(d.get("p", Vector2.ZERO))
+	if d.has("emote") and u is Unit:
+		u.emote(str(d.emote))
 	w._play_sound({"char": str(d.get("ch", "")), "file": str(d.get("f", "")), "pos": pos, "volume": float(d.get("vol", 0.0))})
 
 

@@ -1,0 +1,807 @@
+{
+ "name": "Poke-Mage",
+ "title": "The Point Being",
+ "description": "A small, semi-evil, very pleased-with-himself mage whose staff ends in a pointing fist. He counts as melee, but pokes from ranged distance. Everything he does is a poke: his attacks and abilities mark enemies, and a different ability makes the mark explode for a slice of their max health. Poke over burst.",
+ "color": "#2a8f8a",
+ "gameplay_radius": 65,
+ "sprite": {
+  "directions": 16,
+  "scale": 0.9106,
+  "offset": [
+   0,
+   0
+  ],
+  "filter": "linear",
+  "blend": 0.04,
+  "animations": {
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 610,
+     "frame_height": 508,
+     "frames": 12,
+     "fps": 20,
+     "anchor": [
+      305.0,
+      338.1
+     ],
+     "strike": 4,
+     "hit": 6
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 622,
+     "frame_height": 503,
+     "frames": 12,
+     "fps": 20,
+     "anchor": [
+      311.0,
+      320.1
+     ],
+     "strike": 4,
+     "hit": 6
+    }
+   ],
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 598,
+    "frame_height": 487,
+    "frames": 10,
+    "fps": 20,
+    "anchor": [
+     299.0,
+     346.1
+    ],
+    "hit": 4
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 602,
+    "frame_height": 494,
+    "frames": 14,
+    "fps": 20,
+    "anchor": [
+     301.0,
+     348.1
+    ],
+    "hit": 5
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 592,
+    "frame_height": 479,
+    "frames": 8,
+    "fps": 20,
+    "anchor": [
+     296.0,
+     331.1
+    ],
+    "hit": 0
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 496,
+    "frame_height": 393,
+    "frames": 14,
+    "fps": 20,
+    "anchor": [
+     248.0,
+     324.1
+    ],
+    "hit": 5
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 668,
+    "frame_height": 569,
+    "frames": 18,
+    "fps": 12,
+    "anchor": [
+     334.0,
+     321.1
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 582,
+    "frame_height": 545,
+    "frames": 16,
+    "fps": 12,
+    "anchor": [
+     291.0,
+     336.1
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 160,
+    "frame_height": 290,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     80.0,
+     254.1
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 160,
+    "frame_height": 288,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     80.0,
+     254.1
+    ]
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 202,
+    "frame_height": 302,
+    "frames": 12,
+    "fps": 8,
+    "anchor": [
+     101.0,
+     269.1
+    ]
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 318,
+    "frame_height": 347,
+    "frames": 16,
+    "fps": 18,
+    "anchor": [
+     159.0,
+     303.1
+    ],
+    "speed": 330
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 154,
+    "frame_height": 293,
+    "frames": 10,
+    "fps": 10,
+    "anchor": [
+     77.0,
+     251.1
+    ]
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 486,
+    "frame_height": 374,
+    "frames": 12,
+    "fps": 10,
+    "anchor": [
+     243.0,
+     321.1
+    ]
+   },
+   "idle@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 590,
+    "frame_height": 464,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     295.0,
+     310.1
+    ]
+   },
+   "fidget@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 590,
+    "frame_height": 464,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     295.0,
+     310.1
+    ],
+    "loop": false
+   },
+   "hurt@beam": {
+    "sheet": "sprites/r_loop.webp",
+    "frame_width": 590,
+    "frame_height": 464,
+    "frames": 12,
+    "fps": 12,
+    "anchor": [
+     295.0,
+     310.1
+    ],
+    "loop": false
+   }
+  }
+ },
+ "rules": {
+  "role": "mage",
+  "class": "mage",
+  "poke_marks": {
+   "duration": 4,
+   "pct": [
+    0.04,
+    0.1
+   ],
+   "ap_pct": 0.02,
+   "cap": 400,
+   "cd": [
+    40,
+    10
+   ],
+   "levels": 21,
+   "detonators": [
+    "q",
+    "e"
+   ]
+  },
+  "fx_events": {
+   "fx": "pmfx",
+   "hits": true,
+   "hitstop": {
+    "aa": [
+     0.02,
+     1.0
+    ],
+    "q": [
+     0.03,
+     2.0
+    ],
+    "w": [
+     0.05,
+     3.0
+    ],
+    "e": [
+     0.06,
+     4.0
+    ],
+    "r": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "windup_style": {
+   "color": "#ff5fb0",
+   "thin": true
+  },
+  "merge_numbers": true,
+  "bot_gate": {
+   "r": "mana > 0.35 * max_mana"
+  },
+  "builds": {
+   "Poke Mage": [
+    "ludens_tempest",
+    "sorcerers_shoes",
+    "horizon_focus",
+    "rabadons_deathcap",
+    "void_staff",
+    "zhonyas_hourglass"
+   ]
+  },
+  "voice": {
+   "lines": {
+    "select": [
+     "voice/heh_heh_heee.ogg"
+    ],
+    "q": [
+     "voice/ha.ogg",
+     "voice/hyah.ogg",
+     "voice/heh_heh_heee.ogg"
+    ],
+    "w": [
+     "voice/weeheee.ogg",
+     "voice/jahuii.ogg",
+     "voice/hahaa.ogg"
+    ],
+    "e": [
+     "voice/take_that.ogg",
+     "voice/weah.ogg",
+     "voice/heh_heh_heee.ogg"
+    ],
+    "r": [
+     "voice/oh_yeaaaa.ogg",
+     "voice/aw_yeah.ogg",
+     "voice/hahaa.ogg"
+    ],
+    "kill": [
+     "voice/so_good.ogg",
+     "voice/aw_yeah.ogg",
+     "voice/take_that.ogg"
+    ],
+    "laugh": [
+     "voice/hahaa.ogg",
+     "voice/heh_heh_heee.ogg"
+    ],
+    "death": [
+     "voice/aww_too_bad_cheaters.ogg",
+     "voice/owww_cheater.ogg"
+    ],
+    "respawn": [
+     "voice/im_back.ogg"
+    ],
+    "hurt": [
+     "voice/owie.ogg"
+    ],
+    "recall": [
+     "voice/heh_heh_heee.ogg"
+    ],
+    "taunt": [
+     "voice/hahaa.ogg"
+    ]
+   },
+   "volume": -2,
+   "laugh_chance": 0.3,
+   "min_gap": 5.0,
+   "hurt_frac": 0.15,
+   "gap": {
+    "q": 14.0,
+    "w": 14.0,
+    "e": 14.0,
+    "r": 0.0,
+    "hurt": 25.0,
+    "recall": 40.0
+   },
+   "chance": {
+    "q": 0.35,
+    "w": 0.5,
+    "e": 0.6,
+    "r": 1.0,
+    "hurt": 0.6
+   },
+   "spam": [
+    "taunt"
+   ]
+  }
+ },
+ "stats": {
+  "max_hp": 610,
+  "hp_regen": 1.2,
+  "max_mana": 400,
+  "mana_regen": 1.6,
+  "attack_damage": 53,
+  "ability_power": 0,
+  "attack_speed": 0.625,
+  "attack_range": 400,
+  "armor": 22,
+  "magic_resist": 30,
+  "move_speed": 330
+ },
+ "per_level": {
+  "max_hp": 96.9121,
+  "hp_regen": 0.114,
+  "max_mana": 28.5036,
+  "mana_regen": 0.152,
+  "attack_damage": 2.8504,
+  "bonus_attack_speed": 0.019,
+  "armor": 4.2755,
+  "magic_resist": 1.2352,
+  "ability_power": 0
+ },
+ "attack": {
+  "ranged": false,
+  "hit_vfx": "none",
+  "color": "#ff5fb0",
+  "windup_ratio": 0.3,
+  "hitstop": 0.03,
+  "punch": 1
+ },
+ "passive": {
+  "name": "Pokey Stick",
+  "icon": "icons/passive.png",
+  "short_description": "Attacks and abilities mark enemies. Hitting a marked enemy with a different ability makes the mark explode for {round(((0.04 + 0.06 * clamp((level - 1) / 20.0, 0, 1)) + 0.02 * ap / 100.0) * 1000) / 10.0}% of its max health as magic damage.",
+  "description": "Poke-Mage's attacks and abilities mark enemies for 4s. Hitting a marked enemy with Q or E makes the mark explode for 4 - 10% (by level) (+2% per 100 AP) of its max HP as magic damage (at most 400 against minions and monsters).\nA mark cannot be detonated by the same ability that placed it. An enemy cannot be marked again for 40 - 10s (by level) after its mark explodes (now {round((40 - 30 * clamp((level - 1) / 20.0, 0, 1)))}s).",
+  "triggers": [
+   {
+    "on": "attack",
+    "effects": [
+     {
+      "type": "poke_touch",
+      "src": "a"
+     }
+    ]
+   }
+  ]
+ },
+ "abilities": {
+  "q": {
+   "name": "There",
+   "icon": "icons/q.png",
+   "short_description": "Poke-Mage throws a pointing hand that passes through enemies, dealing {[80, 190, 300, 410, 520][rank - 1] + 0.5 * ap} magic damage.",
+   "description": "Poke-Mage throws a pointing hand that passes through enemies, dealing 80 / 190 / 300 / 410 / 520 (+50% AP) magic damage to each.",
+   "cost": [
+    50,
+    55,
+    60,
+    65,
+    70
+   ],
+   "cooldown": [
+    9,
+    8.25,
+    7.5,
+    6.75,
+    6
+   ],
+   "targeting": "direction",
+   "range": 1500,
+   "cast_time": 0.25,
+   "indicator": {
+    "shape": "line",
+    "width": 70
+   },
+   "effects": [
+    {
+     "type": "pm_vfx",
+     "k": "q_cast",
+     "at": "self"
+    },
+    {
+     "type": "projectile",
+     "speed": 1600,
+     "range": 1500,
+     "radius": 35,
+     "pierce": true,
+     "look": "pm_hand",
+     "offset": 40,
+     "on_hit": [
+      {
+       "type": "damage",
+       "damage_type": "magic",
+       "amount": "[80, 190, 300, 410, 520][rank - 1] + 0.5 * ap",
+       "vfx": "none",
+       "color": "#ff5fb0"
+      },
+      {
+       "type": "poke_touch",
+       "src": "q",
+       "detonate": true
+      }
+     ],
+     "on_end": [
+      {
+       "type": "pm_vfx",
+       "k": "q_end",
+       "at": "pos"
+      }
+     ]
+    }
+   ]
+  },
+  "w": {
+   "name": "Tap Tap",
+   "icon": "icons/w.png",
+   "short_description": "A giant hand taps an area far away {'three times' if rank >= 5 else 'twice'}, dealing {[60, 90, 120, 150, 180][rank - 1] + 0.35 * ap} magic damage per tap.",
+   "description": "A giant hand taps the target area twice, each tap dealing 60 / 90 / 120 / 150 / 180 (+35% AP) magic damage. At rank 5 it taps three times (Tap Tap Tap).\nTaps mark enemies but never make marks explode. Poke-Mage sees the target area. Radius 225.",
+   "cost": [
+    70,
+    75,
+    80,
+    85,
+    90
+   ],
+   "cooldown": [
+    16,
+    15,
+    14,
+    13,
+    12
+   ],
+   "targeting": "point",
+   "range": [
+    2000,
+    3500,
+    6000,
+    9500,
+    9500
+   ],
+   "cast_time": 0.25,
+   "approach": false,
+   "indicator": {
+    "shape": "circle",
+    "radius": 225
+   },
+   "effects": [
+    {
+     "type": "vfx",
+     "kind": "telegraph",
+     "at": "pos",
+     "radius": 225,
+     "dur": 1.6,
+     "color": "#ff5fb0"
+    },
+    {
+     "type": "sight",
+     "at": "pos",
+     "radius": 350,
+     "duration": 2.1
+    },
+    {
+     "type": "pm_vfx",
+     "k": "w_cast",
+     "at": "pos",
+     "r": 225,
+     "taps": "3 if rank >= 5 else 2"
+    },
+    {
+     "type": "delay",
+     "time": 0.8,
+     "effects": [
+      {
+       "type": "pm_vfx",
+       "k": "w_tap",
+       "at": "pos",
+       "r": 225,
+       "n": 1
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 225,
+       "show": false,
+       "effects": [
+        {
+         "type": "damage",
+         "damage_type": "magic",
+         "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.35 * ap",
+         "vfx": "none",
+         "color": "#ff5fb0"
+        },
+        {
+         "type": "poke_touch",
+         "src": "w"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "delay",
+     "time": 1.2,
+     "effects": [
+      {
+       "type": "pm_vfx",
+       "k": "w_tap",
+       "at": "pos",
+       "r": 225,
+       "n": 2
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 225,
+       "show": false,
+       "effects": [
+        {
+         "type": "damage",
+         "damage_type": "magic",
+         "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.35 * ap",
+         "vfx": "none",
+         "color": "#ff5fb0"
+        },
+        {
+         "type": "poke_touch",
+         "src": "w"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "delay",
+     "time": 1.6,
+     "effects": [
+      {
+       "type": "pm_vfx",
+       "k": "w_tap",
+       "at": "pos",
+       "r": 225,
+       "n": 3
+      },
+      {
+       "type": "area",
+       "at": "pos",
+       "radius": 225,
+       "show": false,
+       "effects": [
+        {
+         "type": "damage",
+         "damage_type": "magic",
+         "amount": "[60, 90, 120, 150, 180][rank - 1] + 0.35 * ap",
+         "vfx": "none",
+         "color": "#ff5fb0"
+        },
+        {
+         "type": "poke_touch",
+         "src": "w"
+        }
+       ]
+      }
+     ],
+     "if": "rank >= 5"
+    }
+   ]
+  },
+  "e": {
+   "name": "You",
+   "icon": "icons/e.png",
+   "short_description": "Poke-Mage pushes an enemy champion away, even over walls, stunning and then slowing it.",
+   "description": "Poke-Mage pushes an enemy champion 500 units away over 0.4s, dealing 60 (+30% AP) magic damage. It is stunned during the push and for 0.1 / 0.2 / 0.3 / 0.4 / 0.5s after, then slowed by 10 / 13.75 / 17.5 / 21.25 / 25% for 1.1 / 1.2 / 1.3 / 1.4 / 1.5s. The push goes over walls.",
+   "cost": 70,
+   "cooldown": [
+    15,
+    14.5,
+    14,
+    13.5,
+    13
+   ],
+   "targeting": "unit",
+   "range": 550,
+   "cast_time": 0.2,
+   "requires": "t_champion",
+   "target_if": "t_champion",
+   "effects": [
+    {
+     "type": "pm_vfx",
+     "k": "e_cast",
+     "at": "target"
+    },
+    {
+     "type": "damage",
+     "damage_type": "magic",
+     "amount": "60 + 0.3 * ap",
+     "vfx": "none",
+     "color": "#ff5fb0"
+    },
+    {
+     "type": "poke_touch",
+     "src": "e",
+     "detonate": true
+    },
+    {
+     "type": "stun",
+     "id": "pm_e_stun",
+     "duration": "0.4 + [0.1, 0.2, 0.3, 0.4, 0.5][rank - 1]"
+    },
+    {
+     "type": "poke_push",
+     "distance": 500,
+     "duration": 0.4
+    },
+    {
+     "type": "delay",
+     "time": "0.4 + [0.1, 0.2, 0.3, 0.4, 0.5][rank - 1]",
+     "effects": [
+      {
+       "type": "slow",
+       "id": "pm_e_slow",
+       "amount": [
+        0.1,
+        0.1375,
+        0.175,
+        0.2125,
+        0.25
+       ],
+       "duration": [
+        1.1,
+        1.2,
+        1.3,
+        1.4,
+        1.5
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "r": {
+   "name": "Poke",
+   "icon": "icons/r.png",
+   "short_description": "Poke-Mage tethers an enemy champion and stands still, dealing {[40, 60, 80][rank - 1] + 0.2 * ap} magic damage every second to whoever is closest on the beam. Drains mana.",
+   "description": "Cost: 30 mana per second. Cooldown: 30 / 20 / 10s, starting when the tether ends. Range: 1500.\nPoke-Mage tethers an enemy champion and stands still, dealing 40 / 60 / 80 (+20% AP) magic damage per second to the closest enemy on the beam (towers take half). Walls cut the beam. Ticks mark enemies but never make marks explode. The target is revealed.\nLasts until recast, the target is more than 2000 units away, or he runs out of mana.",
+   "cost": 0,
+   "cooldown": [
+    30,
+    20,
+    10
+   ],
+   "targeting": "unit",
+   "range": 1500,
+   "cast_time": 0,
+   "requires": "t_champion",
+   "target_if": "t_champion",
+   "effects": [
+    {
+     "type": "buff",
+     "id": "pm_r_link",
+     "duration": 100000,
+     "hidden": true,
+     "quiet_fx": true
+    },
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "pm_r_pose",
+     "duration": 100000,
+     "anim_set": "beam",
+     "hidden": true,
+     "quiet_fx": true
+    },
+    {
+     "type": "pm_vfx",
+     "k": "beam_on",
+     "at": "target"
+    },
+    {
+     "type": "channel",
+     "id": "pm_r",
+     "interval": 0.1,
+     "first_tick": true,
+     "tick_cost": 3,
+     "hold": "pm_r_link",
+     "bot_stop": "mana < 0.12 * max_mana or hp < 0.25 * max_hp",
+     "effects": [
+      {
+       "type": "poke_beam",
+       "link": "pm_r_link",
+       "channel": "pm_r",
+       "break_range": 2000,
+       "every": 10,
+       "width": 30,
+       "tower_mult": 0.5,
+       "damage": "[40, 60, 80][rank - 1] + 0.2 * ap",
+       "on_hit": [
+        {
+         "type": "poke_touch",
+         "src": "r"
+        }
+       ]
+      }
+     ],
+     "on_end": [
+      {
+       "type": "remove",
+       "id": "pm_r_link"
+      },
+      {
+       "type": "remove",
+       "target": "self",
+       "id": "pm_r_pose"
+      },
+      {
+       "type": "pm_vfx",
+       "k": "beam_off",
+       "at": "self"
+      },
+      {
+       "type": "busy",
+       "target": "self",
+       "id": "pm_r_stop",
+       "duration": 0.1,
+       "keep_orders": true,
+       "buffer_casts": true
+      }
+     ]
+    }
+   ],
+   "recast": {
+    "name": "Stop Poking",
+    "icon": "icons/r.png",
+    "short_description": "Stop the beam.",
+    "description": "Stop the beam. After 0.1s Poke-Mage can act again; the cooldown starts now.",
+    "status": "pm_r",
+    "targeting": "self",
+    "cooldown": 0.1,
+    "effects": [
+     {
+      "type": "remove",
+      "target": "self",
+      "id": "pm_r"
+     }
+    ]
+   }
+  }
+ }
+}

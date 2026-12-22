@@ -1794,6 +1794,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			send_command("stop")
 		"recall":
 			send_command("recall")
+		"taunt":
+			send_command("voice", ["taunt"])
 		"shop":
 			hud.toggle_shop()
 		"camera_lock":
