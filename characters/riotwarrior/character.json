@@ -1,0 +1,541 @@
+{
+ "name": "The Riot Warrior",
+ "title": "The Blood Hound",
+ "description": "Melee hunter. A bloodied red and black wolf beast that tracks wounded enemies, runs them down and heals off them. Uncapped attack speed; the lower his health, the more his attacks heal him.",
+ "color": "#b3121d",
+ "gameplay_radius": 65,
+ "sprite": {
+  "directions": 16,
+  "scale": 0.9106,
+  "offset": [
+   0,
+   0
+  ],
+  "filter": "linear",
+  "blend": 0.04,
+  "sockets": "sockets.json",
+  "animations": {
+   "attack": [
+    {
+     "sheet": "sprites/attack.webp",
+     "frame_width": 306,
+     "frame_height": 264,
+     "frames": 12,
+     "fps": 22,
+     "anchor": [
+      153.0,
+      211.5
+     ],
+     "strike": 3,
+     "hit": 5
+    },
+    {
+     "sheet": "sprites/attack2.webp",
+     "frame_width": 306,
+     "frame_height": 264,
+     "frames": 12,
+     "fps": 22,
+     "anchor": [
+      153.0,
+      211.5
+     ],
+     "strike": 3,
+     "hit": 5
+    }
+   ],
+   "cast_e": {
+    "sheet": "sprites/cast_e.webp",
+    "frame_width": 228,
+    "frame_height": 233,
+    "frames": 10,
+    "fps": 16,
+    "anchor": [
+     114.0,
+     188.5
+    ],
+    "hit": 4
+   },
+   "cast_e_pop": {
+    "sheet": "sprites/cast_e_pop.webp",
+    "frame_width": 288,
+    "frame_height": 246,
+    "frames": 10,
+    "fps": 18,
+    "anchor": [
+     144.0,
+     201.5
+    ],
+    "hit": 3
+   },
+   "cast_q": {
+    "sheet": "sprites/cast_q.webp",
+    "frame_width": 298,
+    "frame_height": 281,
+    "frames": 10,
+    "fps": 20,
+    "anchor": [
+     149.0,
+     201.5
+    ],
+    "hit": 3
+   },
+   "cast_r": {
+    "sheet": "sprites/cast_r.webp",
+    "frame_width": 313,
+    "frame_height": 314,
+    "frames": 30,
+    "fps": 20,
+    "anchor": [
+     156.5,
+     224.0
+    ],
+    "hit": 3
+   },
+   "cast_w": {
+    "sheet": "sprites/cast_w.webp",
+    "frame_width": 264,
+    "frame_height": 248,
+    "frames": 16,
+    "fps": 12,
+    "anchor": [
+     132.0,
+     197.5
+    ],
+    "hit": 6
+   },
+   "death": {
+    "sheet": "sprites/death.webp",
+    "frame_width": 488,
+    "frame_height": 405,
+    "frames": 18,
+    "fps": 12,
+    "anchor": [
+     244.0,
+     236.5
+    ]
+   },
+   "fidget": {
+    "sheet": "sprites/fidget.webp",
+    "frame_width": 202,
+    "frame_height": 246,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     101.0,
+     199.5
+    ]
+   },
+   "hurt": {
+    "sheet": "sprites/hurt.webp",
+    "frame_width": 233,
+    "frame_height": 249,
+    "frames": 6,
+    "fps": 20,
+    "anchor": [
+     116.5,
+     189.0
+    ]
+   },
+   "idle": {
+    "sheet": "sprites/idle.webp",
+    "frame_width": 204,
+    "frame_height": 237,
+    "frames": 16,
+    "fps": 10,
+    "anchor": [
+     102.0,
+     190.5
+    ]
+   },
+   "q_hold": {
+    "sheet": "sprites/q_hold.webp",
+    "frame_width": 237,
+    "frame_height": 222,
+    "frames": 8,
+    "fps": 12,
+    "anchor": [
+     118.5,
+     168.0
+    ]
+   },
+   "q_lunge": {
+    "sheet": "sprites/q_lunge.webp",
+    "frame_width": 330,
+    "frame_height": 257,
+    "frames": 6,
+    "fps": 18,
+    "anchor": [
+     165.0,
+     191.5
+    ]
+   },
+   "recall": {
+    "sheet": "sprites/recall.webp",
+    "frame_width": 253,
+    "frame_height": 245,
+    "frames": 12,
+    "fps": 8,
+    "anchor": [
+     126.5,
+     168.0
+    ]
+   },
+   "run": {
+    "sheet": "sprites/run.webp",
+    "frame_width": 328,
+    "frame_height": 263,
+    "frames": 12,
+    "fps": 18,
+    "anchor": [
+     164.0,
+     171.5
+    ],
+    "speed": 600.0
+   },
+   "stun": {
+    "sheet": "sprites/stun.webp",
+    "frame_width": 229,
+    "frame_height": 238,
+    "frames": 10,
+    "fps": 10,
+    "anchor": [
+     114.5,
+     186.0
+    ]
+   },
+   "taunt": {
+    "sheet": "sprites/taunt.webp",
+    "frame_width": 221,
+    "frame_height": 243,
+    "frames": 12,
+    "fps": 10,
+    "anchor": [
+     110.5,
+     198.0
+    ]
+   },
+   "walk": {
+    "sheet": "sprites/walk.webp",
+    "frame_width": 212,
+    "frame_height": 258,
+    "frames": 12,
+    "fps": 22,
+    "anchor": [
+     106.0,
+     186.5
+    ],
+    "speed": 330.0
+   },
+   "q_through": {
+    "sheet": "sprites/q_lunge.webp",
+    "frame_width": 330,
+    "frame_height": 257,
+    "frames": 6,
+    "fps": 18,
+    "anchor": [
+     165.0,
+     191.5
+    ]
+   }
+  }
+ },
+ "stats": {
+  "max_hp": 560,
+  "hp_regen": 0.7,
+  "max_mana": 250,
+  "mana_regen": 1.4,
+  "attack_damage": 58,
+  "ability_power": 0,
+  "attack_speed": 0.665,
+  "attack_speed_cap": 10.0,
+  "attack_range": 125,
+  "armor": 30,
+  "magic_resist": 29,
+  "move_speed": 330
+ },
+ "per_level": {
+  "max_hp": 88,
+  "hp_regen": 0.12,
+  "max_mana": 30,
+  "mana_regen": 0.1,
+  "attack_damage": 2.2,
+  "bonus_attack_speed": 0.026,
+  "armor": 4,
+  "magic_resist": 1.8,
+  "move_speed": 0,
+  "ability_power": 0
+ },
+ "attack": {
+  "ranged": false,
+  "color": "#b3121d",
+  "hitstop": 0.04,
+  "punch": 2,
+  "hit_vfx": "none",
+  "lunge": {
+   "max": 40,
+   "max_vertical": 60,
+   "bite": 10
+  }
+ },
+ "passive": {
+  "name": "Chosen by Riot",
+  "icon": "icons/passive.png",
+  "short_description": "Uncapped attack speed. Attacks deal {7 + 3.25 * (level - 1) + 0.17 * bonus_ad + 0.12 * ap} bonus magic damage and heal him, more the lower his HP.",
+  "description": "The Riot Warrior has uncapped attack speed (hard cap 10 attacks per second). His attacks deal 7 - 72 (by level) (+17% bonus AD) (+12% AP) bonus magic damage on hit: {7 + 3.25 * (level - 1) + 0.17 * bonus_ad + 0.12 * ap} now.\nHe heals off it: nothing at full HP, 100% of it at half HP, up to 300% when nearly dead (heal = damage x (2 x missing HP)^2.26, at most x3). Right now: {100 * min(pow(2.0 * missing_hp / max(max_hp, 1.0), 2.26), 3.0)}%.",
+  "triggers": [
+   {
+    "on": "attack",
+    "effects": [
+     {
+      "type": "damage",
+      "amount": "7 + 3.25 * (level - 1) + 0.17 * bonus_ad + 0.12 * ap",
+      "damage_type": "magic",
+      "self_heal": "min(pow(2.0 * missing_hp / max(max_hp, 1.0), 2.26), 3.0)",
+      "vfx": "none"
+     },
+     {
+      "type": "riot_vfx",
+      "fx": "p_hit",
+      "at": "target",
+      "heal": "min(pow(2.0 * missing_hp / max(max_hp, 1.0), 2.26), 3.0)"
+     }
+    ]
+   }
+  ]
+ },
+ "abilities": {
+  "q": {
+   "name": "Chomp",
+   "icon": "icons/q.png",
+   "short_description": "Tap to bite an enemy from range, hold to lunge at or through it. Deals {100 * [0.05, 0.06, 0.07, 0.08, 0.09][rank - 1]}% of its max HP + {1.2 * ad + ap} magic damage and heals him.",
+   "description": "Cost: 80 / 85 / 90 / 95 / 100 mana. Cooldown: 9 / 8.5 / 8 / 7.5 / 7s. Range: 420.\nTap to bite an enemy from range. Hold to lunge to it, or hold longer to lunge through it. The lunge follows enemies that dash.\nDeals 5 / 6 / 7 / 8 / 9% of the target's max HP (+120% AD) (+100% AP) magic damage and applies on-hit effects (at most 150 / 165 / 180 / 195 / 210 against monsters, plus ratios). Heals for 20 / 32.5 / 45 / 57.5 / 70% of the damage.\nCan be cast while rooted (a rooted hold bites from where he stands). Once held, crowd control does not stop the lunge.",
+   "cost": [
+    80,
+    85,
+    90,
+    95,
+    100
+   ],
+   "cooldown": [
+    9,
+    8.5,
+    8,
+    7.5,
+    7
+   ],
+   "targeting": "unit",
+   "range": 420,
+   "press_cast": true,
+   "cast_fx": false,
+   "buffer": 0,
+   "effects": [
+    {
+     "type": "damage",
+     "amount": "(min([0.05, 0.06, 0.07, 0.08, 0.09][rank - 1] * t_max_hp, [150, 165, 180, 195, 210][rank - 1]) if t_monster else [0.05, 0.06, 0.07, 0.08, 0.09][rank - 1] * t_max_hp) + 1.2 * ad + ap",
+     "damage_type": "magic",
+     "self_heal": "[0.2, 0.325, 0.45, 0.575, 0.7][rank - 1]",
+     "vfx": "none",
+     "hitstop": 0.06
+    },
+    {
+     "type": "fire_event",
+     "event": "attack"
+    }
+   ]
+  },
+  "w": {
+   "name": "Awoo",
+   "icon": "icons/w.png",
+   "short_description": "He senses wounded enemy champions and gains move speed toward them and attack speed against them. Active: marks the closest enemy champion.",
+   "description": "Cost: 55 mana. Cooldown: 90 / 80 / 70 / 60 / 50s.\nPassive: enemy champions below 50% HP leave a blood trail he senses anywhere. Moving toward one gives up to 35 / 42.5 / 50 / 57.5 / 65% move speed, more the lower their HP. Attacking one gives up to 70 / 80 / 90 / 100 / 110% attack speed the same way (for 1.25s, refreshed by each hit, lost when he attacks something else). Champion combat pauses the move speed for 0.5s, then it builds back up over 3.5s. The bonuses stop growing at about 15% HP left (up to 162.5% move speed and 275% attack speed).\nActive: the closest enemy champion within 3500 units bleeds for 8s as if at half HP. If nobody is in range the cooldown is 30% shorter.",
+   "cost": 55,
+   "cooldown": [
+    90,
+    80,
+    70,
+    60,
+    50
+   ],
+   "targeting": "self",
+   "range": 3500,
+   "cast_fx": false,
+   "indicator": {
+    "shape": "self",
+    "radius": 3500
+   },
+   "effects": [
+    {
+     "type": "riot_howl"
+    }
+   ]
+  },
+  "e": {
+   "name": "Rawr!",
+   "icon": "icons/e.png",
+   "short_description": "After a moment, fears and slows nearby enemies.",
+   "description": "Cost: 40 mana. Cooldown: 15 / 14 / 13 / 12 / 11s.\nHe winds up a roar. After 1s he can recast it; after 2.75s it fires on its own. When it fires, enemies within 375 units are feared for 1s and slowed by 70%. Casting R while it is up fires it the moment he lands (not on the R target).",
+   "cost": 40,
+   "cooldown": [
+    15,
+    14,
+    13,
+    12,
+    11
+   ],
+   "targeting": "self",
+   "range": 375,
+   "cast_fx": false,
+   "indicator": {
+    "shape": "self",
+    "radius": 375
+   },
+   "effects": [
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "riot_e",
+     "duration": 3.0,
+     "quiet_fx": true,
+     "add": {}
+    },
+    {
+     "type": "riot_e_start"
+    }
+   ],
+   "recast": {
+    "name": "Rawr!",
+    "status": "riot_e",
+    "cooldown": 1.0,
+    "targeting": "self",
+    "range": 375,
+    "cast_fx": false,
+    "short_description": "Roar now: fears and slows nearby enemies.",
+    "description": "Fires the roar now: enemies within 375 units are feared for 1s and slowed by 70%.",
+    "indicator": {
+     "shape": "self",
+     "radius": 375
+    },
+    "effects": [
+     {
+      "type": "riot_e_pop"
+     }
+    ]
+   }
+  },
+  "r": {
+   "name": "I know where you live",
+   "icon": "icons/r.png",
+   "short_description": "He blinks behind an enemy champion, suppresses it and hits it 5 times for {[180, 300, 420][rank - 1] + 2.0 * bonus_ad} magic damage, healing himself.",
+   "description": "Cost: 100 mana. Cooldown: 130 / 110 / 90s. Range: twice his move speed, at least 650 (now {max(650.0, 2.0 * ms)}).\nHe blinks behind an enemy champion and suppresses it for 1.5s, hitting it 5 times for a total of 180 / 300 / 420 (+200% bonus AD) magic damage. Each hit applies on-hit effects and heals him for 30% of the damage. It is a dash: not while rooted.",
+   "cost": 100,
+   "cooldown": [
+    130,
+    110,
+    90
+   ],
+   "targeting": "unit",
+   "target_if": "t_champion",
+   "range": "max(650.0, 2.0 * ms)",
+   "requires": "not has('root') and not has('pin')",
+   "cast_fx": false,
+   "effects": [
+    {
+     "type": "riot_pounce",
+     "hit_effects": [
+      {
+       "type": "damage",
+       "amount": "([180, 300, 420][rank - 1] + 2.0 * bonus_ad) / 5.0",
+       "damage_type": "magic",
+       "self_heal": 0.3,
+       "vfx": "none",
+       "hitstop": 0.035
+      },
+      {
+       "type": "fire_event",
+       "event": "attack"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "rules": {
+  "role": "bruiser",
+  "class": "bruiser",
+  "riot": {
+   "q": {
+    "slot": "q",
+    "tap_time": 0.18,
+    "max_hold": 0.8,
+    "speed": 1700,
+    "through": 45
+   },
+   "w": {
+    "slot": "w",
+    "below": 0.5,
+    "exp": 1.71,
+    "cap": 2.5,
+    "ms": [
+     0.35,
+     0.425,
+     0.5,
+     0.575,
+     0.65
+    ],
+    "as": [
+     0.7,
+     0.8,
+     0.9,
+     1.0,
+     1.1
+    ],
+    "angle": 45,
+    "pause": 0.5,
+    "ramp": 3.5,
+    "as_time": 1.25,
+    "active_time": 8,
+    "active_range": 3500,
+    "miss_cd": 0.3,
+    "music_below": 0.25
+   },
+   "e": {
+    "slot": "e",
+    "status": "riot_e",
+    "auto": 2.75,
+    "radius": 375,
+    "fear": 1.0,
+    "slow": 0.7
+   },
+   "r": {
+    "slot": "r",
+    "hits": 5,
+    "interval": 0.3,
+    "suppress": 1.5
+   }
+  },
+  "windup_style": {
+   "color": "#d0202c",
+   "thin": true,
+   "attacks": true
+  },
+  "hit_flash": 1.3,
+  "builds": {
+   "Blood Hound": [
+    "blade_of_the_ruined_king",
+    "plated_steelcaps",
+    "titanic_hydra",
+    "steraks_gage",
+    "spirit_visage",
+    "deaths_dance"
+   ],
+   "Frenzy": [
+    "blade_of_the_ruined_king",
+    "mercurys_treads",
+    "guinsoos_rageblade",
+    "wits_end",
+    "kraken_slayer",
+    "steraks_gage"
+   ]
+  }
+ }
+}

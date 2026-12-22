@@ -735,7 +735,12 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 					hit.dot = true
 				if bool(e.get("no_wake", false)):   # doesn't wake a sleeping target (Darkrai's passive)
 					hit.no_wake = true
+				# "self_heal": the caster heals for this fraction of the damage dealt, on top of lifesteal and vamp
+				# (worked out before the hit, so it can read the caster's missing HP; the Riot Warrior's passive).
+				var self_heal := num(e.self_heal, ctx, 0.0) if e.has("self_heal") and c else 0.0
 				var dealt := u.take_damage(amt, c, damage_type(e.get("damage_type"), ctx), hit)
+				if dealt > 0.0 and self_heal > 0.0 and is_instance_valid(c) and not c.dead and not u.is_structure:
+					c.heal(dealt * self_heal, c, false)
 				# "hitstop": a short cosmetic freeze of the attacker and the victim on a landed hit.
 				if dealt > 0.0 and e.has("hitstop") and c:
 					w.fx("hitstop", {"v": [c.net_id, u.net_id], "d": num(e.hitstop, ctx, 0.05), "p": u.global_position})
@@ -1067,6 +1072,13 @@ static func _one(e: Dictionary, ctx: Dictionary) -> void:
 				_add(u, {"type": "taunt", "time": _cc_time(u, e, ctx, 0.5)}, e, ctx)
 				_cc_event("taunt", u, ctx)
 				w.fx("text", {"pos": u.global_position + Vector2(0, -60), "text": "Taunted!", "color": Color(1.0, 0.45, 0.35), "size": 18})
+		"fear":
+			# Feared: walks away from the caster, can't attack or cast, for `duration` (tenacity shortens it).
+			var u := _unit(e, ctx)
+			var c := _caster(ctx)
+			if u and c and u != c and not u.is_structure and u.team != c.team and not _blocked(u, ctx):
+				_add(u, {"type": "fear", "time": _cc_time(u, e, ctx, 1.0)}, e, ctx)
+				_cc_event("fear", u, ctx)
 		"tether":
 			Tether.effect_run(e, ctx)
 		"disarm":

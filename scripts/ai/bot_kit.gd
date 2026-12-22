@@ -180,9 +180,9 @@ static func _walk(list, p: Dictionary, st: Dictionary, depth: int) -> void:
 						"mults": s.mults + [e.get("duration", 3.0)], "conds": s.conds, "dflt": 20.0})
 					p.dot = true
 					_mark(p, s, false)
-			"stun", "root", "silence", "taunt", "pin":
-				# A pin (Stasis) holds the target in place like a root.
-				var cct: String = "stun" if type == "taunt" else ("root" if type == "pin" else type)
+			"stun", "root", "silence", "taunt", "pin", "fear":
+				# A pin (Stasis) holds the target in place like a root; taunts and fears take control like a stun.
+				var cct: String = "stun" if type in ["taunt", "fear"] else ("root" if type == "pin" else type)
 				if foe:
 					p.cc[cct] = maxf(float(p.cc.get(cct, 0.0)), _n(e.get("duration"), 1.0))
 					_mark(p, s, true)
