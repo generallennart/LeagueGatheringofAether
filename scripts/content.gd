@@ -76,7 +76,7 @@ const NESTED_KEYS := ["effects", "on_hit", "on_end", "on_expire", "on_death", "o
 ## Optional basic-attack keys evaluated when the attack happens (numbers or expressions).
 const ATTACK_EXTRA_KEYS := ["damage", "damage_type", "pierce", "pierce_range", "pierce_width", "pierce_silent", "pierce_line", "leap", "leap_speed", "look"]
 ## Optional basic-attack keys for how an attack feels (plain values, see MODDING.md "How a basic attack feels").
-const ATTACK_FEEL_KEYS := ["windup_ratio", "lunge", "hitstop", "knock", "impact", "punch"]
+const ATTACK_FEEL_KEYS := ["windup_ratio", "windup_time", "lunge", "hitstop", "knock", "impact", "punch"]
 const ITEM_RARITIES := ["basic", "epic", "legendary", "mythic", "boots", "starter", "consumable", "jungle", "transform"]
 
 
@@ -470,12 +470,13 @@ static func build_character(pack: Dictionary, errors: PackedStringArray):
 	return def
 
 
-## The attack "feel" keys (plain values): windup_ratio (share of the attack period spent winding up),
+## The attack "feel" keys (plain values): windup_ratio (share of the attack period spent winding up), windup_time
+## (fixed seconds instead),
 ## lunge (a number, or {max, max_vertical, bite}: the sprite leans toward the target so the weapon meets it),
 ## hitstop (s both sprites freeze on a hit), knock (px the victim's sprite is shoved), impact (vfx style
 ## at the contact point, e.g. "contact") and punch (px the attacker's camera is punched toward the hit).
 static func _attack_feel(raw: Dictionary, out: Dictionary, id: String, errors: PackedStringArray) -> void:
-	for k in ["windup_ratio", "hitstop", "knock", "punch"]:
+	for k in ["windup_ratio", "windup_time", "hitstop", "knock", "punch"]:
 		if raw.has(k):
 			if raw[k] is float or raw[k] is int:
 				out[k] = maxf(float(raw[k]), 0.0)

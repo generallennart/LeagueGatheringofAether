@@ -1,0 +1,374 @@
+{
+ "name": "Scuba",
+ "title": "The Deep Diver",
+ "description": "Melee support tank. A heavy diver with a harpoon gun who drags himself and his enemies together, shrugs off small hits and wins slow fights.",
+ "color": "#f2b81f",
+ "gameplay_radius": 65,
+ "stats": {
+  "max_hp": 640,
+  "hp_regen": 1.7,
+  "max_mana": 320,
+  "mana_regen": 1.4,
+  "attack_damage": 58,
+  "ability_power": 0,
+  "attack_speed": 0.625,
+  "attack_range": 125,
+  "armor": 42,
+  "magic_resist": 32,
+  "move_speed": 335
+ },
+ "per_level": {
+  "max_hp": 104,
+  "hp_regen": 0.16,
+  "max_mana": 40,
+  "mana_regen": 0.14,
+  "attack_damage": 3,
+  "bonus_attack_speed": 0.025,
+  "armor": 5,
+  "magic_resist": 2.1,
+  "move_speed": 0,
+  "ability_power": 0
+ },
+ "attack": {
+  "ranged": false,
+  "color": "#bfe9ff",
+  "hit_vfx": "none",
+  "hitstop": 0.04,
+  "punch": 2,
+  "lunge": {
+   "max": 34,
+   "max_vertical": 50,
+   "bite": 10
+  },
+  "on_hit": [
+   {
+    "type": "scuba_vfx",
+    "fx": "aa_hit",
+    "at": "target",
+    "if": "not has('scuba_q')"
+   }
+  ]
+ },
+ "passive": {
+  "name": "Diving Equipment",
+  "icon": "icons/passive.png",
+  "short_description": "Scuba takes {10 + 2.25 * (level - 1)} less damage from every hit.",
+  "description": "Scuba takes 10 - 55 (by level) less damage from every instance of damage, after armor and MR: {10 + 2.25 * (level - 1)} now.\nThis works on physical, magic and true damage and on every tick of damage over time.",
+  "triggers": []
+ },
+ "abilities": {
+  "q": {
+   "name": "Puncture",
+   "icon": "icons/q.png",
+   "short_description": "Scuba's next attack lunges in, deals {[20, 45, 70, 95, 120][rank - 1] + 0.3 * ap} bonus magic damage and stuns.",
+   "description": "Cost: 30 mana. Cooldown: 7 / 6.5 / 6 / 5.5 / 5s.\nScuba's next attack within 5s comes out instantly, has 300 range and dashes him in if needed. It deals 20 / 45 / 70 / 95 / 120 (+30% AP) bonus magic damage and stuns for 0.5 / 0.55 / 0.6 / 0.65 / 0.7s. Resets his attack.",
+   "cost": 30,
+   "cooldown": [
+    7,
+    6.5,
+    6,
+    5.5,
+    5
+   ],
+   "targeting": "self",
+   "range": 300,
+   "cast_fx": false,
+   "cancels_attacks": false,
+   "indicator": {
+    "shape": "self",
+    "radius": 365
+   },
+   "effects": [
+    {
+     "type": "attack_reset"
+    },
+    {
+     "type": "scuba_vfx",
+     "fx": "q_load",
+     "at": "self"
+    },
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "scuba_q",
+     "duration": 5,
+     "quiet_fx": true,
+     "anim_set": "jab",
+     "add": {
+      "attack_range": 175
+     },
+     "attack": {
+      "windup_time": 0.1,
+      "hitstop": 0.07,
+      "punch": 4
+     },
+     "triggers": [
+      {
+       "on": "attack",
+       "consume": true,
+       "effects": [
+        {
+         "type": "as_ability",
+         "slot": "q",
+         "effects": [
+          {
+           "type": "scuba_vfx",
+           "fx": "q_hit",
+           "at": "target"
+          },
+          {
+           "type": "damage",
+           "amount": "[20, 45, 70, 95, 120][rank - 1] + 0.3 * ap",
+           "damage_type": "magic",
+           "vfx": "none",
+           "if": "not t_structure"
+          },
+          {
+           "type": "stun",
+           "duration": "[0.5, 0.55, 0.6, 0.65, 0.7][rank - 1]",
+           "if": "not t_structure"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "w": {
+   "name": "Harpoon Shot",
+   "icon": "icons/w.png",
+   "short_description": "Scuba fires a harpoon that pulls him to walls, or pulls him and an enemy together, dealing {[70, 110, 150, 190, 230][rank - 1] + 0.5 * ap} magic damage and stunning it.",
+   "description": "Cost: 60 / 65 / 70 / 75 / 80 mana. Cooldown: 16 / 15 / 14 / 13 / 12s. Range: 650.\nScuba fires a harpoon. If it hits terrain, he pulls himself there. If it hits an enemy, it takes 70 / 110 / 150 / 190 / 230 (+50% AP) magic damage and is stunned while Scuba and the enemy are pulled together.",
+   "cost": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "cooldown": [
+    16,
+    15,
+    14,
+    13,
+    12
+   ],
+   "targeting": "direction",
+   "range": 650,
+   "cast_time": 0.25,
+   "cast_fx": false,
+   "indicator": {
+    "shape": "line",
+    "width": 100,
+    "length": 650
+   },
+   "effects": [
+    {
+     "type": "harpoon",
+     "range": 650,
+     "speed": 1800,
+     "width": 100,
+     "wall_width": 40,
+     "end_radius": 150,
+     "reel_speed": 1500,
+     "drag": 240,
+     "gap": 40,
+     "stun": 0.4,
+     "effects": [
+      {
+       "type": "damage",
+       "amount": "[70, 110, 150, 190, 230][rank - 1] + 0.5 * ap",
+       "damage_type": "magic",
+       "vfx": "none",
+       "hitstop": 0.05
+      }
+     ]
+    }
+   ]
+  },
+  "e": {
+   "name": "Experienced Diver",
+   "icon": "icons/e.png",
+   "short_description": "Scuba gains a {[50, 80, 110, 140, 170][rank - 1] + 0.25 * bonus_armor + 0.25 * bonus_mr} shield, and his attacks deal bonus magic damage and make enemies bleed.",
+   "description": "Cost: 50 mana. Cooldown: 14 / 13 / 12 / 11 / 10s.\nScuba gains a 50 / 80 / 110 / 140 / 170 (+25% bonus armor) (+25% bonus MR) shield for 7s. For 7s his attacks deal 10 / 18 / 26 / 34 / 42 (+6% bonus armor) (+6% bonus MR) bonus magic damage and make the target bleed for 6 / 9 / 12 / 15 / 18 (+1.5% bonus armor) (+1.5% bonus MR) (+5% AP) magic damage per second for 2s. Each attack adds 2s, up to 12s. Resets his attack.",
+   "cost": 50,
+   "cooldown": [
+    14,
+    13,
+    12,
+    11,
+    10
+   ],
+   "targeting": "self",
+   "range": 0,
+   "cast_fx": false,
+   "effects": [
+    {
+     "type": "attack_reset"
+    },
+    {
+     "type": "scuba_vfx",
+     "fx": "e_on",
+     "at": "self"
+    },
+    {
+     "type": "shield",
+     "target": "self",
+     "id": "scuba_e",
+     "amount": "[50, 80, 110, 140, 170][rank - 1] + 0.25 * bonus_armor + 0.25 * bonus_mr",
+     "duration": 7,
+     "quiet": true
+    },
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "scuba_e_buff",
+     "duration": 7,
+     "quiet_fx": true,
+     "add": {},
+     "triggers": [
+      {
+       "on": "attack",
+       "effects": [
+        {
+         "type": "as_ability",
+         "slot": "e",
+         "effects": [
+          {
+           "type": "damage",
+           "amount": "[10, 18, 26, 34, 42][rank - 1] + 0.06 * bonus_armor + 0.06 * bonus_mr",
+           "damage_type": "magic",
+           "vfx": "none",
+           "if": "not t_structure"
+          },
+          {
+           "type": "stacking_dot",
+           "id": "scuba_bleed",
+           "amount": "[6, 9, 12, 15, 18][rank - 1] + 0.015 * bonus_armor + 0.015 * bonus_mr + 0.05 * ap",
+           "add": 2,
+           "max": 12,
+           "interval": 0.5,
+           "damage_type": "magic",
+           "color": "#d8455a"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "r": {
+   "name": "A Big One",
+   "icon": "icons/r.png",
+   "short_description": "Scuba charges forward, pulling enemies onto his path, dealing {[150, 275, 400][rank - 1] + 0.6 * ap} magic damage and stunning them.",
+   "description": "Cost: 100 mana. Cooldown: 130 / 110 / 90s. Range: 1000.\nAfter a short charge, Scuba dashes forward, pulling every enemy he hits onto his path. They take 150 / 275 / 400 (+60% AP) magic damage and are stunned for 1s. He is unstoppable during the dash, and stops at terrain.",
+   "cost": 100,
+   "cooldown": [
+    130,
+    110,
+    90
+   ],
+   "targeting": "direction",
+   "range": 1000,
+   "cast_time": 0.5,
+   "move_while_casting": true,
+   "show_windup": false,
+   "cast_fx": false,
+   "indicator": {
+    "shape": "line",
+    "width": 250,
+    "length": 1000
+   },
+   "start_effects": [
+    {
+     "type": "buff",
+     "target": "self",
+     "id": "scuba_r_slow",
+     "duration": 0.5,
+     "quiet_fx": true,
+     "hidden": true,
+     "multiply": {
+      "move_speed": 0.5
+     }
+    },
+    {
+     "type": "disarm",
+     "target": "self",
+     "id": "scuba_r_disarm",
+     "duration": 0.55
+    },
+    {
+     "type": "scuba_vfx",
+     "fx": "r_charge",
+     "at": "self",
+     "dur": 0.5,
+     "len": 1000,
+     "w": 250,
+     "always": true
+    }
+   ],
+   "effects": [
+    {
+     "type": "undertow",
+     "distance": 1000,
+     "speed": 1600,
+     "width": 250,
+     "pull_time": 0.15,
+     "stun": 1.0,
+     "effects": [
+      {
+       "type": "damage",
+       "amount": "[150, 275, 400][rank - 1] + 0.6 * ap",
+       "damage_type": "magic",
+       "vfx": "none",
+       "hitstop": 0.05
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "rules": {
+  "role": "bruiser",
+  "class": "tank",
+  "linear_growth": true,
+  "flat_block": [
+   10,
+   55
+  ],
+  "attack_lunge": {
+   "buff": "scuba_q",
+   "melee": 125,
+   "speed": 1800
+  },
+  "bubble": "scuba_e",
+  "windup_style": {
+   "color": "#7fd0ff",
+   "thin": true,
+   "attacks": true
+  },
+  "hit_flash": 1.35,
+  "builds": {
+   "Deep Tank": [
+    "locket_of_the_iron_solari",
+    "plated_steelcaps",
+    "thornmail",
+    "force_of_nature",
+    "gargoyle_stoneplate",
+    "knights_vow"
+   ],
+   "Heavy Water": [
+    "iceborn_gauntlet",
+    "mercurys_treads",
+    "abyssal_mask",
+    "zekes_convergence",
+    "frozen_heart",
+    "jaksho_the_protean"
+   ]
+  }
+ }
+}

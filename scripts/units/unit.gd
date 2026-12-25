@@ -522,6 +522,9 @@ func body_box() -> Array:
 
 func attack_windup_ratio() -> float:
 	# attack "windup_ratio": the share of the attack period spent winding up (a snappier or heavier swing).
+	# "windup_time": a fixed windup in seconds, whatever the attack speed (Scuba's Q).
+	if attack_def.has("windup_time"):
+		return float(attack_def.windup_time) * maxf(stats.attack_speed, 0.05)
 	if attack_def.has("windup_ratio"):
 		return float(attack_def.windup_ratio)
 	return 0.32 if is_champion else 0.40
@@ -1055,6 +1058,10 @@ func take_damage(amount: float, source = null, dtype := "physical", hit := {}) -
 			amount *= float(guard.get("cut", 1.0))
 		if hooks.has("guard_hit"):
 			hooks.guard_hit.call(self, src, hit)
+	# A character kit's "mitigated" hook has the last word on every instance (also raw and true damage), after
+	# armor/MR and every modifier but before shields (Scuba's flat reduction).
+	if hooks.has("mitigated") and amount > 0.0:
+		amount = float(hooks.mitigated.call(self, src, amount, dtype, hit))
 	if amount <= 0.0 or dead:
 		return 0.0
 	var dealt := amount

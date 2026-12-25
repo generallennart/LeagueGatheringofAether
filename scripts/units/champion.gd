@@ -2763,7 +2763,8 @@ func _act(delta: float) -> void:
 		elif sion.action == SionKit.LEAP:
 			sion.leap_tick(delta)
 		return
-	if (casting != null and not _zeri_nova_casting()) or recall_timer > 0.0 or has_status("stasis"):
+	# "move_while_casting" on an ability: he can walk during its cast_time (Scuba's R charge).
+	if (casting != null and not _zeri_nova_casting() and not bool(casting.ab.get("move_while_casting", false))) or recall_timer > 0.0 or has_status("stasis"):
 		velocity = Vector2.ZERO
 		return
 	if move_dir != Vector2.ZERO and not attack_starting and not attack_action_locked() and taunted_by() == null and feared_by() == null \

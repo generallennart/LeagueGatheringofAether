@@ -55,6 +55,7 @@ and lands when it arrives, at `leap_speed` (1800) - e.g. a buff `"attack": {"lea
 {"attack_range": 275}` (XxTheRealShadowSniperKing2(FirstWasTaken)xX's R).
 
 Attack feel (optional, numbers; all visual except `windup_ratio`) - Link's sword uses them:
+- `windup_time`: a fixed windup in seconds instead of a share, whatever the attack speed (Scuba's Q: 0.1).
 - `windup_ratio`: the share of each attack spent winding up (default 0.32 for champions, 0.4 for others;
   0.05-0.9). Lower = a snappier swing that lands sooner.
 - `lunge`: `{"max": 45, "max_vertical": 75, "bite": 12}` (or just a number): during the windup the sprite (never
@@ -1542,6 +1543,31 @@ scripted tests `characters/spearmint/TEST.md`).
 - The itemtest step `release:<slot>` also lets go of a charged ability.
 - Bots: CharBot `_spearmint` stabs from 250-700, throws E at a champion with nothing in between and lets go once the
   range covers it, and fires R at a low or crowd-controlled champion. BotKit reads `sweet_effects` too.
+
+## Scuba's kit (parts any character can use)
+
+Scuba (ScubaKit, `scripts/combat/scuba_kit.gd`; drawn effects `scripts/vfx/scuba_fx.gd`; captures `tools/scuba_fx/`;
+scripted tests `characters/scuba/TEST.md`).
+
+- `"rules": {"flat_block": [10, 55]}`: every instance of damage he takes loses this much after armor / MR (level 1 to 21,
+  evenly; true damage and every tick of damage over time too; never below 0). Counters `sc_block`, `sc_blocked`.
+- `"rules": {"attack_lunge": {"buff", "melee", "speed"}}`: while the status `buff` is up, a basic attack on a target
+  further away than `melee` dashes him to that distance and lands there.
+- `as_ability` {slot, effects}: runs `effects` with the rank and damage source of the ability in `slot`; for triggers of
+  a buff that an ability put on its caster ("my next attack ...").
+- `stacking_dot` {id, amount, add, max, interval, damage_type}: `amount` per second; every application adds `add`
+  seconds to what is left, up to `max`.
+- `harpoon` {range, speed, width, wall_width, end_radius, reel_speed, drag, gap, effects}: stops at the first enemy or
+  at terrain. Terrain pulls the caster there (never over it); an enemy takes `effects` and is stunned while both are
+  pulled together, it by `drag` units and the caster by the rest. Units that can't be moved stay, he flies all the way.
+- `undertow` {distance, speed, width, pull_time, stun, effects}: an unstoppable dash that stops at terrain; every enemy in
+  the lane takes `effects`, is pulled sideways onto the centre line in `pull_time` s, then stunned for `stun` s.
+- `scuba_vfx` {fx, at, ...}: one of ScubaFx's effects. `"rules": {"bubble": "<shield id>"}` draws that shield as a bubble.
+- Ability key `"move_while_casting": true`: he can walk during its `cast_time`.
+- Kit hook `mitigated` (champion, source, amount, type, hit) -> amount: the last word on every instance of damage, after
+  armor / MR and all modifiers, before shields.
+- Bots: CharBot `_scuba` opens with W from 260-690 with nothing in between, uses Q as a gap closer or between attacks, E
+  in melee or when bursted, and R on two champions or a low one.
 
 ## Izzetine's kit (red / blue colours and puddles)
 `scripts/combat/izzetine_kit.gd` (IzzetineKit) reads `rules.izzetine` in `characters/izzetine/character.json`; all

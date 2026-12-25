@@ -8,7 +8,7 @@ extends RefCounted
 ## focus. Brick bots are left alone (they play randomly on purpose).
 
 const THINK := 0.2
-const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan", "pokemage", "spearmint"]
+const ROUTINES := ["ava", "darkrai", "leg", "lilly", "null", "shadowsniper", "wynn", "scion", "sniff", "hackan", "pokemage", "spearmint", "scuba"]
 
 static var _state := {}   # champion net_id -> {t, hp: [[time, hp]...], ...}
 
@@ -61,6 +61,7 @@ static func tick(ch: Champion, delta: float) -> void:
 		"wynn": _wynn(ch, s)
 		"hackan": _hackan(ch, s)
 		"spearmint": _spearmint(ch, s)
+		"scuba": _scuba(ch, s)
 		"scion": _sion(ch, s)
 		"sniff": _sniff(ch, s)
 		"pokemage": _pokemage(ch, s)
@@ -442,6 +443,46 @@ static func _pokemage(ch: Champion, s: Dictionary) -> void:
 		var f := focus(ch)
 		if f != null and not f.dead and f.global_position.distance_to(ch.global_position) < 1300.0 and foes(ch, 450.0).is_empty():
 			ch.cast("r", f.global_position, f.net_id)
+
+
+## Scuba: harpoon to start a fight, Q as gap closer / stun between attacks, E once he is in melee, R on a group or a
+## target worth it.
+static func _scuba(ch: Champion, s: Dictionary) -> void:
+	for sl in ["q", "w", "e", "r"]:
+		ch.disabled_slots[sl] = true
+	var f := focus(ch)
+	if f == null or not fighting(ch):
+		# E also softens a gank or a tower dive on the way out.
+		if ready(ch, "e") and ch.mana >= 50.0 and lost(s, 1.0, ch.world.time) > ch.stats.max_hp * 0.12:
+			cast_gated(ch, "e", ch.global_position, 0)
+		return
+	var d: float = f.global_position.distance_to(ch.global_position)
+	if ready(ch, "r") and ch.mana >= 100.0 and d >= 150.0 and d <= 800.0:
+		var at := lead(f, 0.5 + d / 1600.0)
+		var dir: Vector2 = (at - ch.global_position).normalized()
+		var n := 0
+		for u in ch.world.query_line(ch.global_position, ch.global_position + dir * 1000.0, 125.0, ch.team, "enemies"):
+			if u.is_champion:
+				n += 1
+		if n >= 2 or low(f, 0.65) or low(ch, 0.5):
+			if cast_gated(ch, "r", at, f.net_id):
+				return
+	if ready(ch, "w") and ch.mana >= 80.0 and d >= 260.0 and d <= 690.0:
+		var to := lead(f, 0.25 + d / 1800.0)
+		var clear := to.distance_to(ch.global_position) <= 700.0 and ch.world.map.wall_distance(ch.global_position,
+			(to - ch.global_position).normalized(), to.distance_to(ch.global_position)) == INF
+		for u in ch.world.query_line(ch.global_position, to, 50.0, ch.team, "enemies"):
+			if u != f and u.global_position.distance_to(ch.global_position) < d - 20.0:
+				clear = false
+				break
+		if clear and cast_gated(ch, "w", to, f.net_id):
+			return
+	# (his melee reach is 125 + both radii = 255; Q's is 430). Q after an attack: it resets the timer.
+	if ready(ch, "q") and ch.mana >= 30.0 and d <= 430.0 and (d > 265.0 or ch.attack_cd > 0.25):
+		if cast_gated(ch, "q", ch.global_position, 0):
+			return
+	if ready(ch, "e") and ch.mana >= 50.0 and d <= 330.0 and (ch.attack_cd > 0.25 or lost(s, 1.0, ch.world.time) > 60.0):
+		cast_gated(ch, "e", ch.global_position, 0)
 
 
 ## Spearmint: E is a charged throw (hold, release) and R a 2 s standing charge, neither of which the generic logic can
