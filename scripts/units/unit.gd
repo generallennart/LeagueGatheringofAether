@@ -1583,7 +1583,9 @@ func _compute_flags() -> int:
 				# "quiet_fx" buffs (the kit's VFX layer shows them) set no flag: no status particles, here and on guests.
 				if not s.get("hidden", false) and not s.get("quiet_fx", false):
 					f |= F_DEBUFF if is_instance_valid(s.source) and s.source.team != team else F_BUFF
-			"dot": f |= F_DOT
+			"dot":
+				if not s.get("quiet_fx", false):
+					f |= F_DOT
 			"hot": f |= F_HOT
 			"stasis": f |= F_STASIS | F_INVULN
 			"stealth": f |= F_STEALTH

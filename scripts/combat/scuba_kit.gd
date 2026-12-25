@@ -114,6 +114,7 @@ static func _stacking_dot(e: Dictionary, ctx: Dictionary) -> void:
 		s = t.find_status(id, c)
 		if s.is_empty():
 			return
+		s["quiet_fx"] = true        # ScubaFx draws the bleed: no burning icon and tint on the target
 	else:
 		s.time = minf(float(s.time) + add, most)
 		s.amount = dps

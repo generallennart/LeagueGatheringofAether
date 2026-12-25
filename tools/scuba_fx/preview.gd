@@ -40,7 +40,7 @@ func _ready() -> void:
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	label.add_theme_constant_override("outline_size", 6)
 	cl.add_child(label)
-	await _sec(1.0)
+	await _sec(2.5)        # the sprite sheets load first
 	w = Game.world
 	c = w.local_champion
 	w.cam_locked = true
@@ -147,10 +147,10 @@ func _w(d: float) -> void:
 
 
 func _ww() -> void:
-	c.teleport(Vector2(700, 560))
+	c.teleport(Vector2(530, 960))
 	foe.teleport(Vector2(300, 1300))
 	await _sec(0.3)
-	c.cast("w", Vector2(900, 0), 0)
+	c.cast("w", Vector2(770, 480), 0)
 	await _sec(1.6)
 
 

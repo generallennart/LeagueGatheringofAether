@@ -226,6 +226,7 @@
      "target": "self",
      "id": "scuba_e_buff",
      "duration": 7,
+     "hidden": true,
      "quiet_fx": true,
      "add": {},
      "triggers": [

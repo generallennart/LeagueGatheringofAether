@@ -305,6 +305,11 @@ class ScLayer extends Node2D:
 			top = float(u.sprite_info.get("top", 100.0)) * float(u.sprite_info.get("scale", 1.0)) * float(u.stats.get("size", 1.0))
 		return u.global_position + Vector2(0, -clampf(top * 0.45, 28.0, 90.0))
 
+	## The middle of his whole body, tanks and fins included (what the pressure bubble encloses).
+	func _body(u: Unit) -> Vector2:
+		var ch := _chest(u)
+		return Vector2(lerpf(u.global_position.x, ch.x, 0.3), minf(u.global_position.y - 58.0, lerpf(ch.y, u.global_position.y - 58.0, 0.6)))
+
 	func _muzzle(u: Unit) -> Vector2:
 		return _socket(u, "muzzle", Vector2.from_angle(u.face_angle) * 50.0 + Vector2(0, -60)) if u != null else Vector2.INF
 
@@ -414,7 +419,7 @@ class ScLayer extends Node2D:
 				cb2.hold = float(d.get("dur", 0.3))
 				cable[cid] = cb2
 				var back: Vector2 = -Vector2(cb2.dir)
-				_anim("crack", 1.6, {"p": p + Vector2(0, -TIP_Z * 0.7), "a0": rng.randf() * TAU})
+				_anim("crack", 0.9, {"p": p + Vector2(0, -TIP_Z * 0.7), "a0": rng.randf() * TAU})
 				for i in 10:
 					var an2 := back.angle() + rng.randf_range(-1.1, 1.1)
 					_add("rock", p, TIP_Z, Vector2.from_angle(an2) * rng.randf_range(60, 240), rng.randf_range(60, 260), rng.randf_range(0.5, 0.9), rng.randf_range(3, 7), ROCK)
@@ -713,9 +718,9 @@ class ScLayer extends Node2D:
 		for i in cnt:
 			var fill := clampf(left / 2.0 - float(i), 0.0, 1.0)
 			var an := lerpf(PI * 0.86, PI * 0.14, (float(i) + 0.5) / cnt)
-			var q := p + Vector2(cos(an) * (u.radius + 20.0), sin(an) * (u.radius + 20.0) * SQ)
-			var h := 15.0 + (6.0 * float(b.pop) if fill > 0.0 else 0.0)
-			ScubaFx.drop(n, q, h, Color(INK, 0.35) if fill <= 0.0 else Color(BLOOD.lerp(Color(1, 0.35, 0.4), float(b.pop)), 0.45 + 0.55 * fill), Color(INK, 0.35 if fill <= 0.0 else 0.95))
+			var q := p + Vector2(cos(an) * (u.radius + 26.0), sin(an) * (u.radius + 26.0) * SQ)
+			var h := 20.0 + (7.0 * float(b.pop) if fill > 0.0 else 0.0)
+			ScubaFx.drop(n, q, h, Color(INK, 0.55) if fill <= 0.0 else Color(BLOOD.lerp(Color(1, 0.35, 0.4), float(b.pop)), 0.45 + 0.55 * fill), Color(1.0, 0.6, 0.65, 0.45) if fill <= 0.0 else Color(INK, 0.95))
 
 	func _lane(p: Vector2, dir: Vector2, x: float, y: float) -> Vector2:
 		return p + dir * x + dir.orthogonal() * y
@@ -835,8 +840,8 @@ class ScLayer extends Node2D:
 		if str(h.phase) == "hook" and u != null:
 			tip = _chest(u)
 		var d := tip - a
-		if d.length() < 6.0:
-			return
+		if d.length() < 6.0 or (str(h.phase) in ["wall", "hook"] and d.dot(Vector2(h.dir)) < 24.0):
+			return      # reeled in: the harpoon is back in the gun
 		var dir := d.normalized()
 		var s := dir.orthogonal()
 		var end := tip - dir * minf(66.0, d.length())
@@ -863,11 +868,11 @@ class ScLayer extends Node2D:
 				var c := ScubaFx.unit(a.c)
 				if not _shown(c):
 					return
-				var p := _chest(c)
+				var p := _body(c)
 				var k := float(a.k2)
 				var wide := 0.55 + 0.25 * k + (0.5 if a.full else 0.0)
 				var ang := float(a.ang)
-				var r := 50.0 + 8.0 * out
+				var r := 72.0 + 8.0 * out
 				ScubaFx.ring(n, p, r - 14.0 * k, r, Color(SKY, 0.0), Color(FOAM, 0.95 * (1.0 - f)), 1.0, ang - wide, ang + wide, 14)
 				ScubaFx.ring(n, p, r, r + 3.0, Color(SEA, 0.8 * (1.0 - f)), Color(SEA, 0.0), 1.0, ang - wide, ang + wide, 14)
 			"chip":
@@ -914,12 +919,13 @@ class ScLayer extends Node2D:
 			"crack":
 				var p6: Vector2 = a.p
 				var al := clampf((1.0 - f) * 2.0, 0.0, 1.0)
-				n.draw_circle(p6, 7.0, Color(INK, 0.75 * al))
-				for i in 6:
-					var v6 := Vector2.from_angle(float(a.a0) + TAU * i / 6.0 + 0.3 * sin(float(i) * 5.0))
-					var m := p6 + v6 * 15.0 + v6.orthogonal() * (4.0 if i % 2 == 0 else -4.0)
-					ScubaFx.band(n, p6, m, 5.0, 3.5, Color(INK, 0.8 * al), Color(INK, 0.8 * al))
-					ScubaFx.band(n, m, p6 + v6 * (26.0 + 8.0 * (i % 3)), 3.5, 0.0, Color(INK, 0.8 * al), Color(INK, 0.8 * al))
+				n.draw_circle(p6, 4.5, Color(INK, 0.7 * al))
+				for i in 5:
+					# short cracks with a lit edge, so they read as broken stone
+					var v6 := Vector2.from_angle(float(a.a0) + TAU * i / 5.0 + 0.4 * sin(float(i) * 5.0))
+					var tip6 := p6 + v6 * (13.0 + 5.0 * (i % 3)) + v6.orthogonal() * (3.0 if i % 2 == 0 else -3.0)
+					ScubaFx.band(n, p6 + Vector2(1, 1.5), tip6 + Vector2(1, 1.5), 4.5, 0.0, Color(0.85, 0.88, 0.92, 0.6 * al), Color(0.85, 0.88, 0.92, 0.6 * al))
+					ScubaFx.band(n, p6, tip6, 4.5, 0.0, Color(INK, 0.75 * al), Color(INK, 0.75 * al))
 			"column":
 				# a spout of water under the victim, then a slow whirl while the stun holds
 				var u := ScubaFx.unit(a.u)
@@ -933,10 +939,10 @@ class ScLayer extends Node2D:
 			"pop":
 				var cp := ScubaFx.unit(a.c)
 				if _shown(cp):
-					var c8 := _chest(cp)
+					var c8 := _body(cp)
 					for i in 10:
 						var an8 := TAU * i / 10.0 + 0.2
-						var v8 := Vector2(cos(an8) * 70.0, sin(an8) * 76.0) * (1.0 + 0.45 * out)
+						var v8 := Vector2(cos(an8) * 88.0, sin(an8) * 93.0) * (1.0 + 0.45 * out)
 						n.draw_arc(c8 + v8 * 0.12, v8.length(), an8 - 0.16 * (1.0 - f), an8 + 0.16 * (1.0 - f), 5, Color(FOAM, 1.0 - f), 3.0, true)
 
 	func _draw_state(n: DrawNode, c: Unit, s: Dictionary) -> void:
@@ -947,14 +953,14 @@ class ScLayer extends Node2D:
 			# the pressure bubble: thicker while more shield is left, dents when it is hit
 			var top := maxf(float(s.get("top", 1.0)), 1.0)
 			var left := clampf(float(s.d.get("s", 0.0)) / top, 0.12, 1.0)
-			var p := _chest(c) + Vector2(0, 2)
+			var p := _body(c)
 			var back := 1.0 + 0.18 * sin(minf(e, 1.0) * PI)
-			var r := 72.0 * e * back
+			var r := 88.0 * e * back
 			var wob := 0.028 * sin(clock * 4.2) + 0.10 * float(s.hit) * sin(clock * 40.0)
 			var sc2 := Vector2(1.0 + wob, 1.06 - wob)
 			n.draw_set_transform(p, 0.0, sc2)
 			n.draw_circle(Vector2.ZERO, r, Color(SEA, (0.09 + 0.08 * left) * e))
-			ScubaFx.ring(n, Vector2.ZERO, r * lerpf(0.86, 0.66, left), r, Color(SKY, 0.0), Color(SKY, (0.45 + 0.35 * left) * e), 1.0)
+			ScubaFx.ring(n, Vector2.ZERO, r * lerpf(0.86, 0.66, left), r, Color(SKY, 0.0), Color(SKY, (0.34 + 0.30 * left) * e), 1.0)
 			n.draw_arc(Vector2.ZERO, r, 0.0, TAU, 56, Color(INK, 0.55 * e), 4.5, true)
 			n.draw_arc(Vector2.ZERO, r, 0.0, TAU, 56, Color(FOAM, 0.95 * e), 2.0 + 1.2 * left, true)
 			# light on the glass: a big window highlight, a small one, and slow currents
