@@ -19,6 +19,7 @@ var label: Label
 var foe_hp := 1.0
 var my_hp := 1.0
 var foe_free := false
+var turn := 0.0            # --turn=<degrees>: every shot turned around him
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	turn = deg_to_rad(float(args.get("turn", "0")))
 	only = str(args.get("only", "aa,q,w,ww,wm,e,p,r")).split(",")
 	Game.cmdline = {"auto": "practice", "map": "arena", "char": "scuba", "bots_red": "1",
 		"red_char": str(args.get("red_char", "g")), "bots_blue": "0"}
@@ -113,13 +115,13 @@ func _reset() -> void:
 		ch.command("stop", [])
 	w.test_aim = null
 	c.teleport(base)
-	c.face_angle = 0.0
+	c.face_angle = turn
 	if is_instance_valid(foe):
 		foe.teleport(base + Vector2(400, 0))
 
 
 func _place(d: float, ang := 0.0) -> void:
-	foe.teleport(c.global_position + Vector2.from_angle(ang) * d)
+	foe.teleport(c.global_position + Vector2.from_angle(ang + turn) * d)
 
 
 func _aa() -> void:
@@ -157,7 +159,7 @@ func _ww() -> void:
 func _wm() -> void:
 	foe.teleport(Vector2(300, 1300))
 	await _sec(0.2)
-	c.cast("w", c.global_position + Vector2(500, 60), 0)
+	c.cast("w", c.global_position + Vector2(500, 60).rotated(turn), 0)
 	await _sec(1.3)
 
 
@@ -181,5 +183,5 @@ func _p() -> void:
 func _r() -> void:
 	_place(560.0, 0.16)
 	await _sec(0.2)
-	c.cast("r", c.global_position + Vector2(900, 0), 0)
+	c.cast("r", c.global_position + Vector2(900, 0).rotated(turn), 0)
 	await _sec(2.6)
